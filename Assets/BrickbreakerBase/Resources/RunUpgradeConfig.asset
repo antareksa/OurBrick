@@ -20,5 +20,19 @@ MonoBehaviour:
   Pool:
   - {fileID: 11400000, guid: 6187603782a094d42bafd43640a2362a, type: 2}
   - {fileID: 11400000, guid: 8241c713ad8891c439e2d3600d0fdd35, type: 2}
+  - {fileID: 11400000, guid: 0dfada848a44820438fea6ee8cf49bea, type: 2}
+  - {fileID: 11400000, guid: 51d2fcc95deb17e46a40e341ca7f5621, type: 2}
+  - {fileID: 11400000, guid: 01ee05680b5bb4249b42ef3ac46286a0, type: 2}
+  - {fileID: 11400000, guid: 5b4c4e6e353c5974da912513bc502e41, type: 2}
   ChainLightning: {fileID: 11400000, guid: 6187603782a094d42bafd43640a2362a, type: 2}
   Area: {fileID: 11400000, guid: 8241c713ad8891c439e2d3600d0fdd35, type: 2}
+  Explode: {fileID: 11400000, guid: 0dfada848a44820438fea6ee8cf49bea, type: 2}
+  RowBlast: {fileID: 11400000, guid: 51d2fcc95deb17e46a40e341ca7f5621, type: 2}
+  Barrier: {fileID: 11400000, guid: 01ee05680b5bb4249b42ef3ac46286a0, type: 2}
+  Vitality: {fileID: 11400000, guid: 5b4c4e6e353c5974da912513bc502e41, type: 2}
+  LightningLineDuration: 0.25
+  LightningLineWidth: 0.12
+  LightningLineColor: {r: 0.4, g: 0.9, b: 1, a: 1}
+  LightningLineSortingOrder: 6
+  LogChainLightning: 1
+  LogUpgradeEffects: 1

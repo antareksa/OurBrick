@@ -47,6 +47,7 @@ namespace BrickbreakerBase
             // Skills read their level from the run state on every hit, so adding the effect to
             // each ball here makes upgrades apply to every ball, including ones bought later.
             if (ball.GetComponent<ChainLightningHitEffect>() == null) ball.gameObject.AddComponent<ChainLightningHitEffect>();
+            if (ball.GetComponent<RowBlastHitEffect>() == null) ball.gameObject.AddComponent<RowBlastHitEffect>();
             ball.Configure(BallSpeed);
             ball.Stop();
             ball.name = $"Ball_{_balls.Count}";

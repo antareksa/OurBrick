@@ -40,6 +40,7 @@ namespace BrickbreakerBase
         private int _wave;
         private int _score;
         private int _hp;
+        private int _lastMaxHp;
         private int _totalBricksDestroyed;
         private float _runStartTime;
 
@@ -62,6 +63,13 @@ namespace BrickbreakerBase
             }
 
             RunUpgrades = new RunUpgradeState(UpgradeConfig);
+            _lastMaxHp = GetMaxHp();
+            RunUpgrades.OnChanged.AddListener(HandleUpgradesChanged);
+
+            // Placeholder skill feedback (Story 002). Created here so existing scenes get it without
+            // a prefab rebuild; its own GameObject keeps flashes at an identity transform. It only
+            // listens to RunUpgrades events; nothing in gameplay calls it.
+            if (FindAnyObjectByType<UpgradeVfx>() == null) new GameObject("UpgradeVfx").AddComponent<UpgradeVfx>();
 
             // Order matters: the launcher subscribes to the roster and to BrickManager.OnGameOver,
             // so both must exist before it initializes, and the roster is built last so the launcher
@@ -192,7 +200,36 @@ namespace BrickbreakerBase
         // ---- HP ----
 
         public int GetHp() => _hp;
-        public int GetMaxHp() => MaxHp;
+
+        /// <summary>Base MaxHp plus the Vitality bonus for the owned level (Story 002).</summary>
+        public int GetMaxHp()
+        {
+            if (RunUpgrades == null || UpgradeConfig.Vitality == null) return MaxHp;
+
+            return MaxHp + UpgradeConfig.Vitality.GetValues(RunUpgrades.GetLevel(UpgradeConfig.Vitality)).Amount;
+        }
+
+        // Vitality: when max HP grows, heal by the growth (1 per level); when it shrinks (restart
+        // clears the upgrade) re-clamp HP. SetHp raises OnHpChanged, which refreshes the HP pips.
+        private void HandleUpgradesChanged()
+        {
+            int max = GetMaxHp();
+            if (max == _lastMaxHp) return;
+
+            int previousMax = _lastMaxHp;
+            int growth = max - previousMax;
+            _lastMaxHp = max;
+            SetHp(growth > 0 ? _hp + growth : _hp);
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // Only a Vitality pick grows max HP; the restart shrink is not a trigger and is not logged.
+            if (growth > 0 && UpgradeConfig.LogUpgradeEffects)
+            {
+                Debug.Log("[Vitality] lvl " + RunUpgrades.GetLevel(UpgradeConfig.Vitality) + ": max HP " +
+                    previousMax + " -> " + max + ", healed to " + _hp);
+            }
+#endif
+        }
 
         public void SetHp(int hp)
         {

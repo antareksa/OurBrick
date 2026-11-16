@@ -61,6 +61,75 @@ namespace BrickbreakerBase.EditorTools
                 EditorUtility.SetDirty(area);
             }
 
+            // Story 002 definitions. PLACEHOLDER playtest values, like everything here.
+            UpgradeDefinition explode = LoadOrCreate<UpgradeDefinition>(UpgradeFolder + "/Explode.asset", out bool explodeNew);
+            if (explodeNew)
+            {
+                explode.Id = "explode";
+                explode.DisplayName = "Explode";
+                explode.Kind = UpgradeKind.Skill;
+                explode.Levels = new[]
+                {
+                    new UpgradeLevelValues { Damage = 2 },
+                    new UpgradeLevelValues { Damage = 3 },
+                    new UpgradeLevelValues { Damage = 4 },
+                    new UpgradeLevelValues { Damage = 5 },
+                    new UpgradeLevelValues { Damage = 6 },
+                };
+                EditorUtility.SetDirty(explode);
+            }
+
+            UpgradeDefinition rowBlast = LoadOrCreate<UpgradeDefinition>(UpgradeFolder + "/RowBlast.asset", out bool rowBlastNew);
+            if (rowBlastNew)
+            {
+                rowBlast.Id = "row_blast";
+                rowBlast.DisplayName = "Row Blast";
+                rowBlast.Kind = UpgradeKind.Skill;
+                rowBlast.Levels = new[]
+                {
+                    new UpgradeLevelValues { Interval = 10, Damage = 2 },
+                    new UpgradeLevelValues { Interval = 9, Damage = 3 },
+                    new UpgradeLevelValues { Interval = 8, Damage = 4 },
+                    new UpgradeLevelValues { Interval = 7, Damage = 5 },
+                    new UpgradeLevelValues { Interval = 6, Damage = 6 },
+                };
+                EditorUtility.SetDirty(rowBlast);
+            }
+
+            UpgradeDefinition barrier = LoadOrCreate<UpgradeDefinition>(UpgradeFolder + "/Barrier.asset", out bool barrierNew);
+            if (barrierNew)
+            {
+                barrier.Id = "barrier";
+                barrier.DisplayName = "Barrier";
+                barrier.Kind = UpgradeKind.Skill;
+                barrier.Levels = new[]
+                {
+                    new UpgradeLevelValues { Interval = 6 },
+                    new UpgradeLevelValues { Interval = 5 },
+                    new UpgradeLevelValues { Interval = 4 },
+                    new UpgradeLevelValues { Interval = 3 },
+                    new UpgradeLevelValues { Interval = 2 },
+                };
+                EditorUtility.SetDirty(barrier);
+            }
+
+            UpgradeDefinition vitality = LoadOrCreate<UpgradeDefinition>(UpgradeFolder + "/Vitality.asset", out bool vitalityNew);
+            if (vitalityNew)
+            {
+                vitality.Id = "vitality";
+                vitality.DisplayName = "Vitality";
+                vitality.Kind = UpgradeKind.Passive;
+                vitality.Levels = new[]
+                {
+                    new UpgradeLevelValues { Amount = 1 },
+                    new UpgradeLevelValues { Amount = 2 },
+                    new UpgradeLevelValues { Amount = 3 },
+                    new UpgradeLevelValues { Amount = 4 },
+                    new UpgradeLevelValues { Amount = 5 },
+                };
+                EditorUtility.SetDirty(vitality);
+            }
+
             RunUpgradeConfig config = LoadOrCreate<RunUpgradeConfig>(ConfigPath, out bool configNew);
             if (configNew)
             {
@@ -72,26 +141,42 @@ namespace BrickbreakerBase.EditorTools
             }
 
             // A definition that was just (re)created must be re-linked into an existing config.
-            if (config != null && (configNew || chainNew || areaNew))
+            // The Story 002 slots also link when an existing config simply has them empty (it
+            // predates them); a slot that is already set is left alone, so tuning survives.
+            bool linked = false;
+            if (config != null)
             {
-                if (chain != null)
-                {
-                    config.ChainLightning = chain;
-                    if (!config.Pool.Contains(chain)) config.Pool.Add(chain);
-                }
+                bool all = configNew;
+                linked |= Link(config, chain, all || chainNew, ref config.ChainLightning);
+                linked |= Link(config, area, all || areaNew, ref config.Area);
+                linked |= Link(config, explode, all || explodeNew, ref config.Explode);
+                linked |= Link(config, rowBlast, all || rowBlastNew, ref config.RowBlast);
+                linked |= Link(config, barrier, all || barrierNew, ref config.Barrier);
+                linked |= Link(config, vitality, all || vitalityNew, ref config.Vitality);
 
-                if (area != null)
+                if (linked || configNew)
                 {
-                    config.Area = area;
-                    if (!config.Pool.Contains(area)) config.Pool.Add(area);
+                    config.Pool.RemoveAll(definition => definition == null);
+                    EditorUtility.SetDirty(config);
                 }
-
-                config.Pool.RemoveAll(definition => definition == null);
-                EditorUtility.SetDirty(config);
             }
 
-            if (configNew || chainNew || areaNew) AssetDatabase.SaveAssets();
+            if (configNew || linked || chainNew || areaNew || explodeNew || rowBlastNew || barrierNew || vitalityNew)
+            {
+                AssetDatabase.SaveAssets();
+            }
             return config;
+        }
+
+        // Points a config slot at a definition and adds it to the Pool. Only acts when the
+        // definition was just created or the slot is empty. Returns true if it changed anything.
+        private static bool Link(RunUpgradeConfig config, UpgradeDefinition definition, bool justCreated, ref UpgradeDefinition slot)
+        {
+            if (definition == null || !(justCreated || slot == null)) return false;
+
+            slot = definition;
+            if (!config.Pool.Contains(definition)) config.Pool.Add(definition);
+            return true;
         }
 
         private static UpgradeLevelValues Level(int jumps, float damagePercent, float radius)

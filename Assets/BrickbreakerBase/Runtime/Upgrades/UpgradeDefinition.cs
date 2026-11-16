@@ -12,8 +12,11 @@ namespace BrickbreakerBase
 
     /// <summary>
     /// One level's tuning numbers. Which fields matter depends on the upgrade: Chain Lightning
-    /// uses all three (arc count, damage fraction of the ball's hit, arc reach in world units);
-    /// Area uses Jumps and Radius as BONUSES added to Chain Lightning's.
+    /// uses Jumps, DamagePercent and Radius (arc count, damage fraction of the ball's hit, arc reach
+    /// in world units); Area uses Jumps and Radius as BONUSES added to Chain Lightning's, and reads
+    /// its Jumps again for the new skills (Explode: Jumps >= 1 adds diagonals; Row Blast: Jumps =
+    /// extra rows on each side). Explode, Row Blast, Barrier and Vitality use Damage, Interval and
+    /// Amount (Story 002); unused fields stay 0.
     /// </summary>
     [Serializable]
     public struct UpgradeLevelValues
@@ -26,6 +29,15 @@ namespace BrickbreakerBase
 
         /// <summary>Reach in world units (Chain Lightning) or extra reach (Area).</summary>
         public float Radius;
+
+        /// <summary>Flat damage per brick hit by the effect (Explode, Row Blast).</summary>
+        public int Damage;
+
+        /// <summary>Row Blast: ball hits between blasts. Barrier: waves to recharge after absorbing a breach.</summary>
+        public int Interval;
+
+        /// <summary>Vitality: total max-HP bonus at this level (cumulative, so +1 per level = 1,2,3...).</summary>
+        public int Amount;
     }
 
     /// <summary>

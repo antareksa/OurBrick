@@ -36,6 +36,30 @@ namespace BrickbreakerBase
         /// <summary>Raised when XP, level or owned upgrades change.</summary>
         public UnityEvent OnChanged = new UnityEvent();
 
+        // ---- Skill feedback events (Story 002). Raised by the skills AFTER their damage is
+        // applied, so a listener failure can never skip damage. UpgradeVfx listens. ----
+
+        /// <summary>Raised with the world position of a brick that exploded (Explode).</summary>
+        public UnityEvent<Vector3> OnExploded = new UnityEvent<Vector3>();
+
+        /// <summary>Raised with the world position of each neighbour an explosion hit.</summary>
+        public UnityEvent<Vector3> OnExplodeHit = new UnityEvent<Vector3>();
+
+        /// <summary>Raised with the grid row of each row a Row Blast hit.</summary>
+        public UnityEvent<int> OnRowBlasted = new UnityEvent<int>();
+
+        /// <summary>Raised with BarrierCharged whenever it may have changed (pick, absorb, recharge, reset).</summary>
+        public UnityEvent<bool> OnBarrierChanged = new UnityEvent<bool>();
+
+        /// <summary>Raised when the Barrier absorbs a breach (after OnBarrierChanged(false)).</summary>
+        public UnityEvent OnBarrierAbsorbed = new UnityEvent();
+
+        /// <summary>Raised at the end of Reset, so presentation can clear anything left from the last run.</summary>
+        public UnityEvent OnRunReset = new UnityEvent();
+
+        /// <summary>True while the Barrier is owned and ready to absorb a breach.</summary>
+        public bool BarrierCharged => GetLevel(Config.Barrier) > 0 && _barrierWavesLeft == 0;
+
         public RunUpgradeConfig Config { get; }
         public int Xp { get; private set; }
         public int Level { get; private set; } = 1;
@@ -52,6 +76,10 @@ namespace BrickbreakerBase
         public int DraftUiCount { get; set; }
 
         private bool _loggedMissingDraftUi;
+
+        // Per-run skill counters (not per ball); cleared by Reset.
+        private int _rowBlastHits;
+        private int _barrierWavesLeft;
 
         private readonly Dictionary<UpgradeDefinition, int> _owned = new Dictionary<UpgradeDefinition, int>();
         private readonly List<UpgradeOffer> _offers = new List<UpgradeOffer>();
@@ -134,6 +162,64 @@ namespace BrickbreakerBase
 
             OnDraftClosed?.Invoke();
             OnChanged?.Invoke();
+
+            if (definition == Config.Barrier) OnBarrierChanged?.Invoke(BarrierCharged);
+        }
+
+        /// <summary>
+        /// Counts one ball hit (from any ball) toward Row Blast. Returns true, and restarts the
+        /// count, when the hit is the interval-th one.
+        /// </summary>
+        public bool TryTriggerRowBlast(int interval)
+        {
+            interval = Mathf.Max(1, interval);
+            RowBlastHitTotal++;
+            _rowBlastHits++;
+            if (_rowBlastHits < interval) return false;
+
+            _rowBlastHits = 0;
+            return true;
+        }
+
+        /// <summary>Ball hits counted toward Row Blast this run (for the debug log); cleared by Reset.</summary>
+        public int RowBlastHitTotal { get; private set; }
+
+        /// <summary>
+        /// Barrier: when owned and charged, uses the charge and returns true (the breach costs no
+        /// HP); the recharge countdown then starts. Callers must NOT call this for a boss breach.
+        /// Raises no events itself: the caller raises OnBarrierChanged(false) and OnBarrierAbsorbed
+        /// once the breach is resolved, so a feedback failure can never undo the save.
+        /// </summary>
+        public bool TryAbsorbBreach()
+        {
+            UpgradeDefinition barrier = Config.Barrier;
+            int level = GetLevel(barrier);
+            if (level == 0 || _barrierWavesLeft > 0) return false;
+
+            _barrierWavesLeft = Mathf.Max(1, barrier.GetValues(level).Interval);
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (Config.LogUpgradeEffects)
+            {
+                Debug.Log("[Barrier] lvl " + level + ": absorbed breach — no HP lost, recharging for " +
+                    _barrierWavesLeft + " waves");
+            }
+#endif
+            return true;
+        }
+
+        /// <summary>Call once per wave advance: counts the Barrier recharge down.</summary>
+        public void AdvanceBarrierRecharge()
+        {
+            if (_barrierWavesLeft <= 0) return;
+
+            _barrierWavesLeft--;
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (_barrierWavesLeft == 0 && Config.LogUpgradeEffects) Debug.Log("[Barrier] recharged");
+#endif
+
+            if (_barrierWavesLeft == 0) OnBarrierChanged?.Invoke(BarrierCharged);
         }
 
         /// <summary>Back to a fresh run: level 1, no XP, nothing owned, no draft open.</summary>
@@ -145,11 +231,16 @@ namespace BrickbreakerBase
             Level = 1;
             PendingLevelUps = 0;
             IsDraftOpen = false;
+            _rowBlastHits = 0;
+            RowBlastHitTotal = 0;
+            _barrierWavesLeft = 0;
             _owned.Clear();
             _offers.Clear();
 
             if (wasOpen) OnDraftClosed?.Invoke();
             OnChanged?.Invoke();
+            OnBarrierChanged?.Invoke(false);
+            OnRunReset?.Invoke();
         }
 
         private int CountOwned(UpgradeKind kind)

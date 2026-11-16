@@ -111,6 +111,7 @@ namespace BrickbreakerBase
 
             gm.StateMachine.ChangeState(GameState.AdvanceWave);
             gm.AdvanceWave();
+            gm.RunUpgrades.AdvanceBarrierRecharge();
             gm.SoundManager.Play(SoundType.WaveClear);
             yield return DescendBricksRoutine();
 
@@ -153,11 +154,24 @@ namespace BrickbreakerBase
 
             yield return new WaitForSeconds(BottomRowClearDelay);
 
-            bool survived = GameManager.Instance.TakeHit();
+            // Barrier (Story 002) absorbs a normal breach: no HP loss, bottom rows still clear.
+            // HOOK for Story 003/004: when a boss reaches the bottom, set this true (or save it
+            // separately, e.g. Fortress) so the Barrier is neither consumed nor applied to it.
+            bool isBossBreach = false;
+            bool absorbed = !isBossBreach && GameManager.Instance.RunUpgrades.TryAbsorbBreach();
+
+            bool survived = absorbed || GameManager.Instance.TakeHit();
 
             if (survived)
             {
                 ClearBottomRows(BottomRowsClearedOnBreach);
+
+                // Feedback after the save is fully resolved.
+                if (absorbed)
+                {
+                    GameManager.Instance.RunUpgrades.OnBarrierChanged?.Invoke(false);
+                    GameManager.Instance.RunUpgrades.OnBarrierAbsorbed?.Invoke();
+                }
             }
             else
             {
@@ -256,6 +270,61 @@ namespace BrickbreakerBase
             GameManager.Instance.AddBrickDestroyed();
             GameManager.Instance.RunUpgrades.AddXp(GameManager.Instance.UpgradeConfig.XpPerBrick);
             GameManager.Instance.CoinManager.SpawnCoin(brick.transform.position, brick.IsGold);
+
+            Explode(brick);
+        }
+
+        // Explode skill (design/run-upgrades.md, "Skills"): a killed brick damages its neighbours,
+        // and a neighbour it kills explodes in turn (this method recurses through OnDestroyed).
+        // Terminates because a brick fires OnDestroyed once (DamageBrick ignores dead bricks) and
+        // is already out of the grid, so each brick explodes at most once per chain. Damage goes
+        // through DamageBrick, so score, coins and XP are awarded as for ball damage. Area at
+        // Jumps >= 1 adds the diagonal neighbours.
+        private void Explode(BrickController brick)
+        {
+            RunUpgradeState upgrades = GameManager.Instance.RunUpgrades;
+            RunUpgradeConfig config = upgrades.Config;
+
+            int level = upgrades.GetLevel(config.Explode);
+            if (level == 0) return;
+
+            int damage = config.Explode.GetValues(level).Damage;
+            bool diagonals = config.Area != null && config.Area.GetValues(upgrades.GetLevel(config.Area)).Jumps >= 1;
+
+            // The dead brick's GridPosition is still valid for the lookup although it left the grid.
+            List<BrickController> targets = GetNeighbors(brick, false);
+            if (diagonals) targets.AddRange(GetNeighbors(brick, true));
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // Logged before the damage so a cascade reads in order: this brick, then the ones it kills.
+            if (config.LogUpgradeEffects)
+            {
+                int hitCount = 0;
+                foreach (BrickController target in targets)
+                {
+                    if (target != null && !target.IsDead) hitCount++;
+                }
+
+                int areaLevel = config.Area != null ? upgrades.GetLevel(config.Area) : 0;
+                Debug.Log("[Explode] lvl " + level + " (+Area lvl " + areaLevel + "): brick at (" +
+                    brick.GridPosition.x + "," + brick.GridPosition.y + ") exploded, diagonals " +
+                    (diagonals ? "yes" : "no") + ", hit " + hitCount + " neighbours, damage " + damage);
+            }
+#endif
+
+            foreach (BrickController target in targets)
+            {
+                if (target != null && !target.IsDead) target.DamageBrick(damage);
+            }
+
+            // Feedback only after all damage is applied. Destroy is deferred to end of frame, so
+            // killed bricks' transforms are still readable here. Every target was alive when
+            // GetNeighbors ran (dead bricks are out of the grid), so each one was hit this chain.
+            foreach (BrickController target in targets)
+            {
+                if (target != null) upgrades.OnExplodeHit?.Invoke(target.transform.position);
+            }
+            upgrades.OnExploded?.Invoke(brick.transform.position);
         }
 
         private void GameOver()
