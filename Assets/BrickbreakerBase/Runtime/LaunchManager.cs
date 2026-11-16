@@ -11,6 +11,9 @@ namespace BrickbreakerBase
     {
         public LauncherController LauncherController;
 
+        // Spawned once per ball in the roster.
+        public BallController BallPrefab;
+
         public float BallSpeed = 7f;
 
         // Flat per-bundle costs, not a per-ball rate -- 6 balls isn't just 6x the 1-ball price,
@@ -39,7 +42,12 @@ namespace BrickbreakerBase
 
         public BallController AddBall()
         {
-            BallController ball = WorldFactory.CreateBall(transform, BallSpeed);
+            BallController ball = Instantiate(BallPrefab, transform);
+
+            // Skills read their level from the run state on every hit, so adding the effect to
+            // each ball here makes upgrades apply to every ball, including ones bought later.
+            if (ball.GetComponent<ChainLightningHitEffect>() == null) ball.gameObject.AddComponent<ChainLightningHitEffect>();
+            ball.Configure(BallSpeed);
             ball.Stop();
             ball.name = $"Ball_{_balls.Count}";
 

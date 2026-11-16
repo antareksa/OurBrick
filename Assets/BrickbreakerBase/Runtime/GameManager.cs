@@ -4,7 +4,9 @@ using UnityEngine.Events;
 namespace BrickbreakerBase
 {
     // Run-wide state (coin, wave, score, HP) and the references every other system looks each
-    // other up through. Built and wired by BrickbreakerBootstrap.
+    // other up through. Lives on the Managers prefab; the scene instance also points at the
+    // Launcher and the Field's CollectPoint. Runs first so every other script can use Instance.
+    [DefaultExecutionOrder(-1000)]
     public class GameManager : MonoBehaviour
     {
         public static GameManager Instance { get; private set; }
@@ -14,6 +16,12 @@ namespace BrickbreakerBase
         public CoinManager CoinManager;
         public SoundManager SoundManager;
         public GameStateMachine StateMachine;
+
+        // XP / upgrade tuning. If left empty, Resources/RunUpgradeConfig is used.
+        public RunUpgradeConfig UpgradeConfig;
+
+        // XP, level and owned upgrades for the current run; reset on restart.
+        public RunUpgradeState RunUpgrades { get; private set; }
 
         // Where spawned coins animate to before their value gets added.
         public Transform CollectPoint;
@@ -44,6 +52,61 @@ namespace BrickbreakerBase
             }
 
             Instance = this;
+
+            if (UpgradeConfig == null) UpgradeConfig = Resources.Load<RunUpgradeConfig>("RunUpgradeConfig");
+
+            if (!HasAllReferences())
+            {
+                enabled = false;
+                return;
+            }
+
+            RunUpgrades = new RunUpgradeState(UpgradeConfig);
+
+            // Order matters: the launcher subscribes to the roster and to BrickManager.OnGameOver,
+            // so both must exist before it initializes, and the roster is built last so the launcher
+            // is already listening for the first ball.
+            LauncherController launcher = LaunchManager.LauncherController;
+            BrickManager.Initialize(launcher);
+            launcher.InitializeLauncher(LaunchManager);
+            LaunchManager.ResetRoster();
+        }
+
+        private bool HasAllReferences()
+        {
+            bool ok = true;
+
+            void Check(Object value, string field)
+            {
+                if (value != null) return;
+                Debug.LogError("[Brickbreaker Base] Missing reference: " + field + ". Recreate the game via " +
+                    "GameObject > Brickbreaker Base > Game, or assign it in the Inspector.", this);
+                ok = false;
+            }
+
+            Check(StateMachine, "GameManager.StateMachine");
+            Check(SoundManager, "GameManager.SoundManager");
+            Check(CoinManager, "GameManager.CoinManager");
+            Check(BrickManager, "GameManager.BrickManager");
+            Check(LaunchManager, "GameManager.LaunchManager");
+            Check(CollectPoint, "GameManager.CollectPoint");
+            Check(UpgradeConfig, "GameManager.UpgradeConfig (or Resources/RunUpgradeConfig; Tools > Brickbreaker Base > Run Setup creates it)");
+
+            if (LaunchManager != null)
+            {
+                Check(LaunchManager.LauncherController, "LaunchManager.LauncherController");
+                Check(LaunchManager.BallPrefab, "LaunchManager.BallPrefab");
+            }
+
+            if (BrickManager != null) Check(BrickManager.BrickPrefab, "BrickManager.BrickPrefab");
+
+            if (CoinManager != null)
+            {
+                Check(CoinManager.SilverCoinPrefab, "CoinManager.SilverCoinPrefab");
+                Check(CoinManager.GoldCoinPrefab, "CoinManager.GoldCoinPrefab");
+            }
+
+            return ok;
         }
 
         private void OnDestroy()

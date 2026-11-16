@@ -26,6 +26,7 @@ namespace BrickbreakerBase.EditorTools
             if (Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode) return;
 
             EnsureBouncyTag();
+            UpgradeAssetBuilder.EnsureAssets();
             CheckTextMeshProEssentials(false);
         }
 
@@ -33,18 +34,8 @@ namespace BrickbreakerBase.EditorTools
         private static void RunSetupFromMenu()
         {
             EnsureBouncyTag();
+            UpgradeAssetBuilder.EnsureAssets();
             CheckTextMeshProEssentials(true);
-        }
-
-        [MenuItem("GameObject/Brickbreaker Base/Game Bootstrap", false, 10)]
-        private static void CreateBootstrap(MenuCommand command)
-        {
-            GameObject go = new GameObject("Brickbreaker Bootstrap");
-            go.AddComponent<BrickbreakerBootstrap>();
-
-            GameObjectUtility.SetParentAndAlign(go, command.context as GameObject);
-            Undo.RegisterCreatedObjectUndo(go, "Create Brickbreaker Bootstrap");
-            Selection.activeObject = go;
         }
 
         private static void EnsureBouncyTag()

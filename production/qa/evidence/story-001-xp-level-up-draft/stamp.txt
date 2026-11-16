@@ -1,0 +1,12 @@
+Reviewed-Content-Hash: Assets/BrickbreakerBase/Runtime/Upgrades/ChainLightningHitEffect.cs 095432de8978ae5e3545912260ee20bf25425b18
+Reviewed-Content-Hash: Assets/BrickbreakerBase/Runtime/Upgrades/RunUpgradeConfig.cs 8ddb3a880f1c128ef70ef25b10ba2e450af7ef9a
+Reviewed-Content-Hash: Assets/BrickbreakerBase/Runtime/Upgrades/RunUpgradeState.cs 36e969cc765191ba9a6fbb1e633f421ab2cfb4c1
+Reviewed-Content-Hash: Assets/BrickbreakerBase/Runtime/Upgrades/UpgradeDefinition.cs 2a57383300893e73f8e58be4a4fe8704ef76149c
+Reviewed-Content-Hash: Assets/BrickbreakerBase/Runtime/HUD/DraftHUD.cs 12099b97a8d042e7cf5d68b3b8f522dca6c07f5c
+Reviewed-Content-Hash: Assets/BrickbreakerBase/Editor/UpgradeAssetBuilder.cs 0bcfd526a1469a7b622b826a86f2e05825fb1b26
+Reviewed-Content-Hash: Assets/BrickbreakerBase/Runtime/GameState.cs 57e581d931a4dfb9129763c7420792bd773112bb
+Reviewed-Content-Hash: Assets/BrickbreakerBase/Runtime/GameManager.cs 884ae34cf3b3ab5877ecd81fa869409652736e1d
+Reviewed-Content-Hash: Assets/BrickbreakerBase/Runtime/BrickManager.cs 802c80953c3ac606777d7dbf00617460e7ffe9e0
+Reviewed-Content-Hash: Assets/BrickbreakerBase/Runtime/BrickController.cs 3d576b06053fb2396351df796af105414c4c7be7
+Reviewed-Content-Hash: Assets/BrickbreakerBase/Runtime/LaunchManager.cs 7f6f70e97302338095e2a39968484327dca00636
+Reviewed-Content-Hash: Assets/BrickbreakerBase/Runtime/HudBuilder.cs a33667f72684a2ca535280633208c3bb599c827e

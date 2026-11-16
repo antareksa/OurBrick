@@ -4,10 +4,11 @@ using UnityEngine.UI;
 
 namespace BrickbreakerBase
 {
-    // Builds the whole UI in code and wires the HUD components to it: the in-game HUD (score,
+    // Used by the editor prefab builder (Tools > Brickbreaker Base > Build Prefabs) to generate
+    // the HUD prefab. Builds the whole UI and wires the HUD components to it: the in-game HUD (score,
     // wave, HP pips, coin + buy-ball buttons, skip buttons), the main menu, and the game-over
     // screen. Layout is in 1920x1080 reference pixels.
-    internal static class HudBuilder
+    public static class HudBuilder
     {
         private static readonly Color Light = Color.white;
         private static readonly Color Dim = new Color(0.8f, 0.85f, 0.95f, 1f);
@@ -49,15 +50,15 @@ namespace BrickbreakerBase
 
             healthHud.PipContainer = pips;
 
-            // ---- Bottom-left: coins + buy-ball buttons ----
+            // ---- Bottom-left: coins + buy-ball buttons (stacked, so they stay clear of the field on 4:3 tablets) ----
             ballHud.CoinCountText = UIFactory.CreateText(gameHud, "Coin", "COIN 0", 40f, TextAlignmentOptions.BottomLeft, new Color(1f, 0.84f, 0.1f, 1f));
-            UIFactory.Anchor(ballHud.CoinCountText.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(40f, 190f), new Vector2(500f, 50f));
+            UIFactory.Anchor(ballHud.CoinCountText.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(40f, 280f), new Vector2(500f, 50f));
 
             ballHud.AddOneBallButton = UIFactory.CreateButton(gameHud, "BuyOne", "BUY 1", new Vector2(260f, 70f), out ballHud.AddOneBallLabel);
             UIFactory.Anchor((RectTransform)ballHud.AddOneBallButton.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(40f, 100f), new Vector2(260f, 70f));
 
             ballHud.AddSixBallButton = UIFactory.CreateButton(gameHud, "BuySix", "BUY 6", new Vector2(260f, 70f), out ballHud.AddSixBallLabel);
-            UIFactory.Anchor((RectTransform)ballHud.AddSixBallButton.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(320f, 100f), new Vector2(260f, 70f));
+            UIFactory.Anchor((RectTransform)ballHud.AddSixBallButton.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(40f, 190f), new Vector2(260f, 70f));
 
             // ---- Bottom-right: skip buttons ----
             scoreHud.SkipWaveButton = UIFactory.CreateButton(gameHud, "SkipWave", "SKIP WAVE", new Vector2(260f, 70f), out TMP_Text skipWaveLabel);
@@ -98,6 +99,27 @@ namespace BrickbreakerBase
 
             Button menuButton = UIFactory.CreateButton(overPanel.transform, "Menu", "MENU", new Vector2(340f, 90f), out TMP_Text menuLabel);
             UIFactory.Anchor((RectTransform)menuButton.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(200f, -150f), new Vector2(340f, 90f));
+
+            // ---- Level-up draft (placeholder, Story 001; the real screen is Story 006) ----
+            Image draftPanel = UIFactory.CreatePanel(canvasRoot, "LevelUpDraft");
+
+            TMP_Text draftTitle = UIFactory.CreateText(draftPanel.transform, "Title", "LEVEL UP - PICK ONE", 80f, TextAlignmentOptions.Center, Light);
+            UIFactory.Anchor(draftTitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 300f), new Vector2(1400f, 110f));
+
+            DraftHUD draftHud = controllers.AddComponent<DraftHUD>();
+            draftHud.PopupRoot = draftPanel.gameObject;
+            draftHud.OptionButtons = new Button[3];
+            draftHud.OptionLabels = new TMP_Text[3];
+
+            for (int i = 0; i < 3; i++)
+            {
+                Button option = UIFactory.CreateButton(draftPanel.transform, "Option" + i, "", new Vector2(480f, 220f), out TMP_Text optionLabel);
+                UIFactory.Anchor((RectTransform)option.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2((i - 1) * 520f, 0f), new Vector2(480f, 220f));
+                draftHud.OptionButtons[i] = option;
+                draftHud.OptionLabels[i] = optionLabel;
+            }
+
+            draftPanel.gameObject.SetActive(false);
 
             // ---- Menu + game-over controllers ----
             MainMenuHUD mainMenuHud = controllers.AddComponent<MainMenuHUD>();

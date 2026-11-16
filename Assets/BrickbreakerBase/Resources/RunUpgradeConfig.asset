@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 62da5319e2ad3944087281ad52c913eb, type: 3}
+  m_Name: RunUpgradeConfig
+  m_EditorClassIdentifier: 
+  XpPerBrick: 1
+  XpToNextLevel: 080000000c000000100000001400000018000000
+  MaxSkills: 4
+  MaxPassives: 3
+  OfferCount: 3
+  Pool:
+  - {fileID: 11400000, guid: 6187603782a094d42bafd43640a2362a, type: 2}
+  - {fileID: 11400000, guid: 8241c713ad8891c439e2d3600d0fdd35, type: 2}
+  ChainLightning: {fileID: 11400000, guid: 6187603782a094d42bafd43640a2362a, type: 2}
+  Area: {fileID: 11400000, guid: 8241c713ad8891c439e2d3600d0fdd35, type: 2}

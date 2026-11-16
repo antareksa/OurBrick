@@ -5,8 +5,8 @@ using UnityEngine.Events;
 
 namespace BrickbreakerBase
 {
-    // One brick: HP, color-by-HP-tier, and the cosmetic scale-in / move / hit-punch motion. Built
-    // by WorldFactory.CreateBrick, which assigns HitPointText and SpriteRenderer.
+    // One brick: HP, color-by-HP-tier, and the cosmetic scale-in / move / hit-punch motion. Spawned
+    // from the Brick prefab, which has HitPointText and SpriteRenderer assigned.
     public class BrickController : MonoBehaviour
     {
         public TMP_Text HitPointText;
@@ -21,6 +21,9 @@ namespace BrickbreakerBase
 
         public Vector2Int GridPosition { get; private set; }
         public bool IsGold { get; private set; }
+
+        // True from the hit that kills it, even though Unity removes the object at end of frame.
+        public bool IsDead => _isDead;
 
         public UnityEvent<BrickController> OnDestroyed = new UnityEvent<BrickController>();
 

@@ -12,6 +12,9 @@ namespace BrickbreakerBase
     {
         public LauncherController Launcher;
 
+        // Spawned once per brick each wave.
+        public BrickController BrickPrefab;
+
         // World position of grid cell (0,0), and world distance between adjacent cells. Columns
         // 1-6 at x = -2.5..2.5, rows 0 (bottom) to SpawnRow (top).
         [Header("Grid")]
@@ -38,6 +41,13 @@ namespace BrickbreakerBase
         // Snapshot copy -- callers that destroy bricks while iterating would break on the live dictionary.
         public List<BrickController> GetAllBricks() => new List<BrickController>(_bricks.Values);
 
+        // Non-allocating snapshot: clears into, then fills it with every brick.
+        public void GetAllBricks(List<BrickController> into)
+        {
+            into.Clear();
+            into.AddRange(_bricks.Values);
+        }
+
         public void Initialize(LauncherController launcher)
         {
             Launcher = launcher;
@@ -62,6 +72,7 @@ namespace BrickbreakerBase
             gm.ResetScore();
             gm.ResetPlayDuration();
             gm.ResetBricksDestroyed();
+            gm.RunUpgrades.Reset();
             gm.CoinManager.ResetCoins();
             gm.SetHp(gm.GetMaxHp());
             _isGameOver = false;
@@ -89,6 +100,14 @@ namespace BrickbreakerBase
 
             gm.StateMachine.ChangeState(GameState.CheckCoin);
             yield return gm.CoinManager.CollectAllCoins();
+
+            // One draft per level-up earned this shot, back to back, each waiting for its pick.
+            // Input stays blocked: the state is never Aiming here.
+            while (gm.RunUpgrades.TryOpenDraft())
+            {
+                gm.StateMachine.ChangeState(GameState.LevelUp);
+                yield return new WaitWhile(() => gm.RunUpgrades.IsDraftOpen);
+            }
 
             gm.StateMachine.ChangeState(GameState.AdvanceWave);
             gm.AdvanceWave();
@@ -198,7 +217,7 @@ namespace BrickbreakerBase
                 // The first tankCount bricks spawned this wave are tanks (2x HP).
                 int hp = i < tankCount ? tankHp : baseHp;
 
-                BrickController brick = WorldFactory.CreateBrick(transform);
+                BrickController brick = Instantiate(BrickPrefab, transform);
                 brick.transform.position = GridToWorld(gridPosition);
                 brick.Spawn(hp, gridPosition);
                 brick.OnDestroyed.AddListener(HandleBrickDestroyed);
@@ -235,6 +254,7 @@ namespace BrickbreakerBase
             _bricks.Remove(brick.GridPosition);
 
             GameManager.Instance.AddBrickDestroyed();
+            GameManager.Instance.RunUpgrades.AddXp(GameManager.Instance.UpgradeConfig.XpPerBrick);
             GameManager.Instance.CoinManager.SpawnCoin(brick.transform.position, brick.IsGold);
         }
 
