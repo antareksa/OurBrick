@@ -126,6 +126,71 @@ namespace BrickbreakerBase
         /// <summary>Vitality: colour the new pip flashes, fading to the normal filled colour.</summary>
         public Color VitalityPipFlashColor = new Color(0.3f, 1f, 0.4f, 1f);
 
+        [Header("Story 003 boss brick (placeholder playtest values)")]
+        /// <summary>A boss spawns every Nth wave by the HUD count (10 = HUD waves 10, 20, 30; 0-indexed 9, 19, 29).</summary>
+        public int BossWaveInterval = 10;
+
+        /// <summary>Boss HP = that wave's base HP x this. Placeholder: about 5 volleys to kill at wave 10.</summary>
+        public float BossHpMultiplier = 4f;
+
+        /// <summary>Regenerating: fraction of max HP the boss heals at each wave advance (0.1 = 10%), at least 1 HP.</summary>
+        [Range(0f, 1f)] public float BossRegenPercent = 0.1f;
+
+        /// <summary>The boss is flagged as in danger when it is within this many descends of the bottom row (normal bricks: 1).</summary>
+        public int BossDangerLeadWaves = 2;
+
+        /// <summary>Chest: coins added to the player's coins when the boss's chest opens.</summary>
+        public int ChestCoinBonus = 150;
+
+        /// <summary>Chest: seconds the reveal flash plays before the free draft opens.</summary>
+        public float ChestRevealDuration = 0.6f;
+
+        /// <summary>Boss look: brick scale relative to a normal brick (1.1 x 0.9 = fills the cell).</summary>
+        public float BossScale = 1.1f;
+
+        /// <summary>Boss look: brick colour (replaces the HP-tier colour).</summary>
+        public Color BossColor = new Color(0.45f, 0.1f, 0.55f, 1f);
+
+        /// <summary>Boss look: colour of the outline frame behind the brick.</summary>
+        public Color BossOutlineColor = new Color(1f, 0.84f, 0.1f, 1f);
+
+        /// <summary>Boss look: outline frame size relative to the brick (1.2 = a thin border).</summary>
+        public float BossOutlineScale = 1.2f;
+
+        /// <summary>Boss look: marker text shown on the brick.</summary>
+        public string BossLabel = "BOSS";
+
+        /// <summary>Boss look: marker text colour.</summary>
+        public Color BossLabelColor = new Color(1f, 0.84f, 0.1f, 1f);
+
+        /// <summary>Regenerating feedback: colour of the flash over the boss when it heals.</summary>
+        public Color BossHealFlashColor = new Color(0.3f, 1f, 0.4f, 0.8f);
+
+        /// <summary>Regenerating feedback: seconds the heal flash lasts.</summary>
+        public float BossHealFlashDuration = 0.5f;
+
+        /// <summary>Chest feedback: colour of the gold flash at the boss's position.</summary>
+        public Color ChestFlashColor = new Color(1f, 0.85f, 0.2f, 0.9f);
+
+        /// <summary>Chest feedback: seconds the chest flash lasts.</summary>
+        public float ChestFlashDuration = 0.6f;
+
+        /// <summary>Chest feedback: flash size in grid cells at the start, growing to ChestFlashEndScale.</summary>
+        public float ChestFlashStartScale = 1f;
+
+        /// <summary>Chest feedback: flash size in grid cells when fully faded.</summary>
+        public float ChestFlashEndScale = 3f;
+
+        /// <summary>When true, boss spawn, regeneration, danger, breach and chest write console lines (editor / development builds only).</summary>
+        public bool LogBossEvents = true;
+
+        /// <summary>
+        /// DEBUG / TESTING AID, not a design value. 0 = off. A HUD wave number (e.g. 2) that also
+        /// spawns a boss, on top of the normal cadence, so bosses can be tested without reaching
+        /// wave 10. Ignored in release builds.
+        /// </summary>
+        public int DebugForceBossWave = 0;
+
         /// <summary>XP needed at the given 1-based level to reach the next one; int.MaxValue (no level-ups) when no thresholds are set.</summary>
         public int GetXpToNextLevel(int level)
         {

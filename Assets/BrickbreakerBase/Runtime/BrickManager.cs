@@ -34,6 +34,11 @@ namespace BrickbreakerBase
         public UnityEvent OnGameOver = new UnityEvent();
 
         private bool _isGameOver;
+
+        // World positions where bosses died this shot; each is a chest not yet opened (Story 003).
+        // Opened in HandleShotFinishedRoutine after the coins are collected. Cleared on restart.
+        private readonly List<Vector3> _pendingChests = new List<Vector3>();
+
         private readonly Dictionary<Vector2Int, BrickController> _bricks = new Dictionary<Vector2Int, BrickController>();
 
         public int GetBrickCount() => _bricks.Count;
@@ -65,6 +70,7 @@ namespace BrickbreakerBase
                 if (brick != null) Destroy(brick.gameObject);
             }
             _bricks.Clear();
+            _pendingChests.Clear();
 
             GameManager gm = GameManager.Instance;
             gm.ResetWave();
@@ -101,6 +107,16 @@ namespace BrickbreakerBase
             gm.StateMachine.ChangeState(GameState.CheckCoin);
             yield return gm.CoinManager.CollectAllCoins();
 
+            // Story 003: boss chests open after the coins land and before the drafts, so the free
+            // draft queued here is picked up by the loop below. The wait lets the reveal flash be
+            // seen (the draft opening clears flashes).
+            if (_pendingChests.Count > 0)
+            {
+                foreach (Vector3 chestPosition in _pendingChests) ResolveChestReward(chestPosition);
+                _pendingChests.Clear();
+                yield return new WaitForSeconds(gm.UpgradeConfig.ChestRevealDuration);
+            }
+
             // One draft per level-up earned this shot, back to back, each waiting for its pick.
             // Input stays blocked: the state is never Aiming here.
             while (gm.RunUpgrades.TryOpenDraft())
@@ -116,6 +132,10 @@ namespace BrickbreakerBase
             yield return DescendBricksRoutine();
 
             if (_isGameOver) yield break;
+
+            // Once per wave advance, after the descend so the heal flash sits on the boss's new
+            // cell, and before SpawnWaveBricks so a boss spawned this wave doesn't heal.
+            RegenerateBosses();
 
             gm.StateMachine.ChangeState(GameState.SpawnWave);
             SpawnWaveBricks();
@@ -154,10 +174,30 @@ namespace BrickbreakerBase
 
             yield return new WaitForSeconds(BottomRowClearDelay);
 
-            // Barrier (Story 002) absorbs a normal breach: no HP loss, bottom rows still clear.
-            // HOOK for Story 003/004: when a boss reaches the bottom, set this true (or save it
-            // separately, e.g. Fortress) so the Barrier is neither consumed nor applied to it.
+            // Story 003: a boss at or below the bottom row ends the run, regardless of its HP and
+            // the Barrier. Checked from the actual grid after the descend. The Barrier is neither
+            // consumed nor applied, and there is no TakeHit and no ClearBottomRows.
+            // HOOK for Story 004: Fortress saves the player from a boss here (e.g. consume it and
+            // fall through to the normal path / clear the boss instead of calling GameOver).
             bool isBossBreach = false;
+            foreach (KeyValuePair<Vector2Int, BrickController> entry in _bricks)
+            {
+                if (entry.Value != null && entry.Value.IsBoss && entry.Key.y <= BottomRow) isBossBreach = true;
+            }
+
+            if (isBossBreach)
+            {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (GameManager.Instance.UpgradeConfig.LogBossEvents)
+                {
+                    Debug.Log("[Boss] breached the bottom row: instant game over (Barrier ignored)");
+                }
+#endif
+                GameOver();
+                yield break;
+            }
+
+            // Barrier (Story 002) absorbs a normal breach: no HP loss, bottom rows still clear.
             bool absorbed = !isBossBreach && GameManager.Instance.RunUpgrades.TryAbsorbBreach();
 
             bool survived = absorbed || GameManager.Instance.TakeHit();
@@ -183,12 +223,67 @@ namespace BrickbreakerBase
         // player aims -- hence the predictive y - 1.
         private void RefreshDangerState()
         {
+            RunUpgradeConfig config = GameManager.Instance.UpgradeConfig;
+
             foreach (KeyValuePair<Vector2Int, BrickController> entry in _bricks)
             {
-                if (entry.Value == null) continue;
+                BrickController brick = entry.Value;
+                if (brick == null) continue;
 
-                entry.Value.SetDanger(entry.Key.y - 1 <= BottomRow);
+                // Story 003: a boss gets a longer warning (BossDangerLeadWaves descends).
+                int lead = brick.IsBoss ? config.BossDangerLeadWaves : 1;
+                bool danger = entry.Key.y - lead <= BottomRow;
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (brick.IsBoss && danger && !brick.IsInDanger && config.LogBossEvents)
+                {
+                    Debug.Log("[Boss] danger warning: at row " + entry.Key.y + ", breaches in " +
+                        (entry.Key.y - BottomRow) + " descends or fewer");
+                }
+#endif
+                brick.SetDanger(danger);
             }
+        }
+
+        // Regenerating (Story 003): each wave advance, every boss heals BossRegenPercent of its
+        // max HP (at least 1), capped at max. Called from HandleShotFinishedRoutine after the
+        // descend (run still going) and before the new wave spawns.
+        private void RegenerateBosses()
+        {
+            RunUpgradeState upgrades = GameManager.Instance.RunUpgrades;
+            RunUpgradeConfig config = upgrades.Config;
+
+            foreach (BrickController brick in _bricks.Values)
+            {
+                if (brick == null || !brick.IsBoss || brick.IsDead) continue;
+
+                int amount = Mathf.Max(1, Mathf.RoundToInt(brick.MaxHitPoint * config.BossRegenPercent));
+                int healed = brick.Heal(amount);
+                if (healed <= 0) continue;
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (config.LogBossEvents) Debug.Log("[Boss] regenerated +" + healed + " HP (max " + brick.MaxHitPoint + ")");
+#endif
+                upgrades.OnBossRegenerated?.Invoke(brick.transform.position, healed);
+            }
+        }
+
+        // Boss chest (Story 003): one coin bonus plus one free draft. Story 004 HOOK: add the
+        // evolution branch here (an evolution offer instead of / on top of the free draft).
+        // QueueFreeDraft only queues; the draft loop in HandleShotFinishedRoutine opens it, and
+        // skips it when the pool has no valid options (the coin bonus still applies).
+        private void ResolveChestReward(Vector3 position)
+        {
+            GameManager gm = GameManager.Instance;
+            int coins = gm.UpgradeConfig.ChestCoinBonus;
+
+            gm.AddCoin(coins);
+            gm.RunUpgrades.QueueFreeDraft();
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (gm.UpgradeConfig.LogBossEvents) Debug.Log("[Boss] chest opened: +" + coins + " coins, free draft queued");
+#endif
+            gm.RunUpgrades.OnChestOpened?.Invoke(position, coins);
         }
 
         // Post-shift check -- bricks have already moved, so this tests where they ARE.
@@ -209,6 +304,10 @@ namespace BrickbreakerBase
             {
                 foreach (BrickController brick in GetBricksInRow(BottomRow + i))
                 {
+                    // Story 003: the boss is a must-kill gate, so a breach never clears it; it
+                    // stays and keeps descending.
+                    if (brick.IsBoss) continue;
+
                     _bricks.Remove(brick.GridPosition);
                     if (brick != null) Destroy(brick.gameObject);
                 }
@@ -223,6 +322,37 @@ namespace BrickbreakerBase
             int tankCount = BrickConfig.GetTankCount(wave);
             int tankHp = BrickConfig.GetTankHP(wave);
             bool isGoldWave = BrickConfig.IsGoldWave(wave);
+
+            // Story 003: HUD wave = wave + 1, so HUD wave 10 is wave 9. The boss takes the place of
+            // one normal brick (spawnCount stays the same), and is placed first so it always gets
+            // a free cell. It never takes slot 0, so the gold brick still spawns on HUD wave 10.
+            RunUpgradeConfig config = GameManager.Instance.UpgradeConfig;
+            int hudWave = wave + 1;
+            bool isBossWave = config.BossWaveInterval > 0 && hudWave % config.BossWaveInterval == 0;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (config.DebugForceBossWave > 0 && hudWave == config.DebugForceBossWave) isBossWave = true;
+#endif
+            if (isBossWave && TryPickFreeSpawnPosition(out Vector2Int bossPosition))
+            {
+                int bossHp = Mathf.Max(1, Mathf.RoundToInt(baseHp * config.BossHpMultiplier));
+
+                BrickController boss = Instantiate(BrickPrefab, transform);
+                boss.transform.position = GridToWorld(bossPosition);
+                boss.SetBoss(config);
+                boss.Spawn(bossHp, bossPosition);
+                boss.OnDestroyed.AddListener(HandleBrickDestroyed);
+                _bricks[bossPosition] = boss;
+
+                spawnCount = Mathf.Max(0, spawnCount - 1);
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (config.LogBossEvents)
+                {
+                    Debug.Log("[Boss] spawned at HUD wave " + hudWave + ": HP " + bossHp + " (base " + baseHp +
+                        " x " + config.BossHpMultiplier + "), cell (" + bossPosition.x + "," + bossPosition.y + ")");
+                }
+#endif
+            }
 
             for (int i = 0; i < spawnCount; i++)
             {
@@ -270,6 +400,9 @@ namespace BrickbreakerBase
             GameManager.Instance.AddBrickDestroyed();
             GameManager.Instance.RunUpgrades.AddXp(GameManager.Instance.UpgradeConfig.XpPerBrick);
             GameManager.Instance.CoinManager.SpawnCoin(brick.transform.position, brick.IsGold);
+
+            // Boss: normal kill rewards above, plus a chest opened after the shot (Story 003).
+            if (brick.IsBoss) _pendingChests.Add(brick.transform.position);
 
             Explode(brick);
         }

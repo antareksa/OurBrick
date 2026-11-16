@@ -52,6 +52,8 @@ namespace BrickbreakerBase
             _upgrades.OnBarrierChanged.AddListener(HandleBarrierChanged);
             _upgrades.OnBarrierAbsorbed.AddListener(HandleBarrierAbsorbed);
             _upgrades.OnRunReset.AddListener(ClearFlashes);
+            _upgrades.OnBossRegenerated.AddListener(HandleBossRegenerated);
+            _upgrades.OnChestOpened.AddListener(HandleChestOpened);
             _stateMachine.OnStateChanged.AddListener(HandleStateChanged);
 
             HandleBarrierChanged(_upgrades.BarrierCharged);
@@ -67,6 +69,8 @@ namespace BrickbreakerBase
                 _upgrades.OnBarrierChanged.RemoveListener(HandleBarrierChanged);
                 _upgrades.OnBarrierAbsorbed.RemoveListener(HandleBarrierAbsorbed);
                 _upgrades.OnRunReset.RemoveListener(ClearFlashes);
+                _upgrades.OnBossRegenerated.RemoveListener(HandleBossRegenerated);
+                _upgrades.OnChestOpened.RemoveListener(HandleChestOpened);
             }
 
             if (_stateMachine != null) _stateMachine.OnStateChanged.RemoveListener(HandleStateChanged);
@@ -146,6 +150,20 @@ namespace BrickbreakerBase
             // pooled flash in its place fades out to read as the barrier breaking.
             Vector2 size = new Vector2(GridWidth(), _bricks.CellSize.y * _config.BarrierFlashThickness);
             ShowFlash(BreachLineCenter(), size, size, _config.BarrierFlashColor, _config.BarrierFlashDuration);
+        }
+
+        // Story 003 placeholders: green flash over a healing boss, gold burst where the chest opens.
+        private void HandleBossRegenerated(Vector3 position, int healed)
+        {
+            Vector2 size = _bricks.CellSize * _config.BossScale * _config.BossOutlineScale;
+            ShowFlash(position, size, size, _config.BossHealFlashColor, _config.BossHealFlashDuration);
+        }
+
+        private void HandleChestOpened(Vector3 position, int coins)
+        {
+            Vector2 cell = _bricks.CellSize;
+            ShowFlash(position, cell * _config.ChestFlashStartScale, cell * _config.ChestFlashEndScale,
+                _config.ChestFlashColor, _config.ChestFlashDuration);
         }
 
         private void HandleStateChanged(GameState state)

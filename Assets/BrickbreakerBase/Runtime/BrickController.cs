@@ -51,6 +51,7 @@ namespace BrickbreakerBase
         private bool _isDead;
         private bool _isInDanger;
         private Color _baseColor = Color.white;
+        private Color _bossColor;
         private Vector3 _baseScale;
         private Coroutine _moveRoutine;
         private Coroutine _scaleRoutine;
@@ -70,6 +71,7 @@ namespace BrickbreakerBase
         public void Spawn(int hitPoint, Vector2Int gridPosition)
         {
             _hitPoint = hitPoint;
+            MaxHitPoint = hitPoint;
             GridPosition = gridPosition;
             HitPointText.text = _hitPoint.ToString();
 
@@ -88,6 +90,73 @@ namespace BrickbreakerBase
             RefreshColor();
         }
 
+        /// <summary>True for the Story 003 boss brick (Regenerating, instant game over on breach, drops a chest).</summary>
+        public bool IsBoss { get; private set; }
+
+        /// <summary>Full HP the boss heals back up to (the HP it spawned with).</summary>
+        public int MaxHitPoint { get; private set; }
+
+        /// <summary>True while the danger warning is showing.</summary>
+        public bool IsInDanger => _isInDanger;
+
+        /// <summary>
+        /// Makes this brick a boss: bigger, boss colour, a gold outline frame and a marker label,
+        /// all built at runtime from config so the Brick prefab needs no rebuild. Call BEFORE
+        /// Spawn, so the spawn scale-in grows to the boss scale.
+        /// </summary>
+        public void SetBoss(RunUpgradeConfig config)
+        {
+            IsBoss = true;
+            _bossColor = config.BossColor;
+            _baseScale *= config.BossScale;
+            transform.localScale = _baseScale;
+
+            // Outline: a larger gold square behind the brick (sorting 0, brick is 1). Children
+            // inherit the brick's scale, so it grows and punches with it.
+            GameObject outline = new GameObject("BossOutline");
+            outline.transform.SetParent(transform, false);
+            outline.transform.localScale = Vector3.one * config.BossOutlineScale;
+            SpriteRenderer outlineRenderer = outline.AddComponent<SpriteRenderer>();
+            outlineRenderer.sprite = SpriteRenderer.sprite;
+            outlineRenderer.sharedMaterial = SpriteRenderer.sharedMaterial;
+            outlineRenderer.color = config.BossOutlineColor;
+            outlineRenderer.sortingOrder = 0;
+
+            // Marker label across the top of the brick, above the HP number.
+            GameObject label = new GameObject("BossLabel");
+            label.transform.SetParent(transform, false);
+            // AddComponent<TextMeshPro> swaps in a RectTransform, so position it afterwards.
+            TextMeshPro labelText = label.AddComponent<TextMeshPro>();
+            labelText.rectTransform.localPosition = new Vector3(0f, 0.32f, 0f);
+            labelText.text = config.BossLabel;
+            labelText.alignment = TextAlignmentOptions.Center;
+            labelText.color = config.BossLabelColor;
+            labelText.fontStyle = FontStyles.Bold;
+            labelText.rectTransform.sizeDelta = new Vector2(0.9f, 0.3f);
+            labelText.enableAutoSizing = true;
+            labelText.fontSizeMin = 1f;
+            labelText.fontSizeMax = 3f;
+            labelText.sortingOrder = 3;
+
+            // HP number moves down so the label has room.
+            HitPointText.rectTransform.localPosition = new Vector3(0f, -0.1f, 0f);
+            HitPointText.rectTransform.sizeDelta = new Vector2(0.9f, 0.55f);
+
+            RefreshColor();
+        }
+
+        /// <summary>Heals up to max HP and refreshes the HP text. Returns the HP actually restored.</summary>
+        public int Heal(int amount)
+        {
+            if (_isDead) return 0;
+
+            int healed = Mathf.Clamp(amount, 0, MaxHitPoint - _hitPoint);
+            _hitPoint += healed;
+            HitPointText.text = _hitPoint.ToString();
+            RefreshColor();
+            return healed;
+        }
+
         // Pulses toward DangerColor while this brick will breach the bottom on the next descend.
         public void SetDanger(bool isInDanger)
         {
@@ -101,7 +170,8 @@ namespace BrickbreakerBase
 
         private void RefreshColor()
         {
-            _baseColor = IsGold ? GoldColor : GetHpColor(_hitPoint);
+            _baseColor = IsBoss ? _bossColor
+                : IsGold ? GoldColor : GetHpColor(_hitPoint);
 
             if (SpriteRenderer != null && !_isInDanger)
             {

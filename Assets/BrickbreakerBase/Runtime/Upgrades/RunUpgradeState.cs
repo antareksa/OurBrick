@@ -54,6 +54,14 @@ namespace BrickbreakerBase
         /// <summary>Raised when the Barrier absorbs a breach (after OnBarrierChanged(false)).</summary>
         public UnityEvent OnBarrierAbsorbed = new UnityEvent();
 
+        // ---- Boss feedback events (Story 003). Raised by BrickManager AFTER the state change. ----
+
+        /// <summary>Raised with the boss's world position and the HP it healed (Regenerating).</summary>
+        public UnityEvent<Vector3, int> OnBossRegenerated = new UnityEvent<Vector3, int>();
+
+        /// <summary>Raised with the world position where the boss died and the coin bonus given (chest opened).</summary>
+        public UnityEvent<Vector3, int> OnChestOpened = new UnityEvent<Vector3, int>();
+
         /// <summary>Raised at the end of Reset, so presentation can clear anything left from the last run.</summary>
         public UnityEvent OnRunReset = new UnityEvent();
 
@@ -107,6 +115,16 @@ namespace BrickbreakerBase
                 PendingLevelUps++;
             }
 
+            OnChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// Queues one extra draft without XP (boss chest, Story 003). Opens through the normal
+        /// TryOpenDraft loop, and is skipped there when the pool has no valid option.
+        /// </summary>
+        public void QueueFreeDraft()
+        {
+            PendingLevelUps++;
             OnChanged?.Invoke();
         }
 
