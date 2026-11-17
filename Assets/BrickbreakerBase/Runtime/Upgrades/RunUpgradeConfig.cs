@@ -243,6 +243,13 @@ namespace BrickbreakerBase
         /// <summary>When true, every Storm trigger (each ball hit) writes a [Storm] line. Off by default: it is per hit (editor / development builds only).</summary>
         public bool LogStormHits = false;
 
+        [Header("Story 005 meta-progression unlocks (placeholder playtest values)")]
+        /// <summary>Explode stays out of the draft until the player has reached this HUD wave in any run.</summary>
+        public int ExplodeUnlockWave = 20;
+
+        /// <summary>Barrier stays out of the draft until the player has killed this many bosses in total, across runs.</summary>
+        public int BarrierUnlockBossKills = 1;
+
         [Header("DEBUG: start loadout (editor / development builds only)")]
         /// <summary>
         /// DEBUG / TESTING AID. When true, every run (each Play / restart) starts with the upgrades in

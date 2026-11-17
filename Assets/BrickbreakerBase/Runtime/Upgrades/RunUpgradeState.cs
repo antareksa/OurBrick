@@ -97,6 +97,9 @@ namespace BrickbreakerBase
         public int PendingEvolutions { get; private set; }
 
         public RunUpgradeConfig Config { get; }
+
+        /// <summary>Saved bests and unlocks (Story 005). The draft filters its pool through its run-start snapshot.</summary>
+        public MetaProgression Meta { get; }
         public int Xp { get; private set; }
         public int Level { get; private set; } = 1;
 
@@ -130,6 +133,7 @@ namespace BrickbreakerBase
         public RunUpgradeState(RunUpgradeConfig config)
         {
             Config = config;
+            Meta = new MetaProgression(new PlayerPrefsSaveData(), config);
         }
 
         /// <summary>Owned level of an upgrade, 0 when not owned.</summary>
@@ -460,6 +464,7 @@ namespace BrickbreakerBase
         {
             bool wasOpen = IsDraftOpen;
 
+            Meta.BeginRun();
             Xp = 0;
             Level = 1;
             PendingLevelUps = 0;
@@ -501,7 +506,7 @@ namespace BrickbreakerBase
 
             foreach (UpgradeDefinition definition in Config.Pool)
             {
-                if (definition == null || _evolvedFrom.Contains(definition)) continue;
+                if (definition == null || _evolvedFrom.Contains(definition) || !Meta.IsUnlocked(definition)) continue;
 
                 int level = GetLevel(definition);
                 if (level >= definition.MaxLevel) continue;

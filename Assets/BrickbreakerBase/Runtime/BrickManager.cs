@@ -131,6 +131,7 @@ namespace BrickbreakerBase
 
             gm.StateMachine.ChangeState(GameState.AdvanceWave);
             gm.AdvanceWave();
+            gm.RunUpgrades.Meta.RecordWaveReached(gm.GetWave() + 1); // HUD wave = wave + 1
             gm.RunUpgrades.AdvanceBarrierRecharge();
             gm.SoundManager.Play(SoundType.WaveClear);
             yield return DescendBricksRoutine();
@@ -518,7 +519,11 @@ namespace BrickbreakerBase
             GameManager.Instance.CoinManager.SpawnCoin(brick.transform.position, brick.IsGold);
 
             // Boss: normal kill rewards above, plus a chest opened after the shot (Story 003).
-            if (brick.IsBoss) _pendingChests.Add(brick.transform.position);
+            if (brick.IsBoss)
+            {
+                _pendingChests.Add(brick.transform.position);
+                GameManager.Instance.RunUpgrades.Meta.RecordBossKill();
+            }
 
             Explode(brick);
         }
@@ -579,6 +584,8 @@ namespace BrickbreakerBase
         private void GameOver()
         {
             _isGameOver = true;
+            GameManager.Instance.RunUpgrades.Meta.RecordGameOver(
+                GameManager.Instance.GetScore(), GameManager.Instance.GetWave() + 1);
             GameManager.Instance.StateMachine.ChangeState(GameState.GameOver);
             OnGameOver?.Invoke();
         }
