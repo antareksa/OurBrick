@@ -16,7 +16,9 @@ namespace BrickbreakerBase
     /// in world units); Area uses Jumps and Radius as BONUSES added to Chain Lightning's, and reads
     /// its Jumps again for the new skills (Explode: Jumps >= 1 adds diagonals; Row Blast: Jumps =
     /// extra rows on each side). Explode, Row Blast, Barrier and Vitality use Damage, Interval and
-    /// Amount (Story 002); unused fields stay 0.
+    /// Amount (Story 002); unused fields stay 0. Evolutions (Story 004, one level each): Storm uses
+    /// Radius and DamagePercent (Area's Radius is added); Fortress uses Amount = charges,
+    /// Interval = waves to recharge ONE charge, Jumps = rows a saved boss is knocked back.
     /// </summary>
     [Serializable]
     public struct UpgradeLevelValues

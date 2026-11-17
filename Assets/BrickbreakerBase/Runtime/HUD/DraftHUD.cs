@@ -57,6 +57,13 @@ namespace BrickbreakerBase
 
                 UpgradeOffer offer = offers[i];
                 _shown[i] = offer.Definition;
+                if (offer.EvolvesFrom != null)
+                {
+                    // Story 004 evolution offer, e.g. "Chain Lightning > Storm".
+                    OptionLabels[i].text = "EVOLVE\n" + offer.EvolvesFrom.DisplayName + " > " + offer.Definition.DisplayName;
+                    continue;
+                }
+
                 OptionLabels[i].text = offer.CurrentLevel == 0
                     ? offer.Definition.DisplayName + "\nNEW  Lv 1"
                     : offer.Definition.DisplayName + "\nLv " + offer.CurrentLevel + " > " + offer.NextLevel;

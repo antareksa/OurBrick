@@ -79,12 +79,12 @@ namespace BrickbreakerBase
         }
 
         /// <summary>Shows a pooled line from one point to another, reusing a finished line when one exists.</summary>
-        private void ShowArc(Vector3 from, Vector3 to, RunUpgradeConfig config)
+        private void ShowArc(Vector3 from, Vector3 to, RunUpgradeConfig config, Color color, float width, int maxLines)
         {
             if (!EnsureLineMaterial()) return;
 
             _fadeDuration = Mathf.Max(0.01f, config.LightningLineDuration);
-            _lineColor = config.LightningLineColor;
+            _lineColor = color;
 
             int index = -1;
             for (int i = 0; i < _remaining.Count; i++)
@@ -98,6 +98,9 @@ namespace BrickbreakerBase
 
             if (index < 0)
             {
+                // Pool is full and at its cap: the arc is not drawn (its damage was already applied).
+                if (_lines.Count >= maxLines) return;
+
                 index = _lines.Count;
                 _lines.Add(CreateLine());
                 _remaining.Add(0f);
@@ -108,8 +111,8 @@ namespace BrickbreakerBase
             to.z = 0f;
             line.SetPosition(0, from);
             line.SetPosition(1, to);
-            line.startWidth = config.LightningLineWidth;
-            line.endWidth = config.LightningLineWidth;
+            line.startWidth = width;
+            line.endWidth = width;
             line.sortingOrder = config.LightningLineSortingOrder;
             line.startColor = _lineColor;
             line.endColor = _lineColor;
@@ -158,6 +161,51 @@ namespace BrickbreakerBase
             return line;
         }
 
+        // Storm (Story 004, evolved Chain Lightning): every brick within a wide radius of the hit
+        // brick takes a fraction of the ball's damage, with one arc line each (up to StormMaxLines
+        // drawn per ball). Radius = Storm radius + Area's reach, so Area keeps helping. Reuses the
+        // Chain Lightning buffers and line pool: no allocation per hit after warm-up.
+        private void ResolveStorm(BrickController hit, GameManager gm, int stormLevel)
+        {
+            RunUpgradeState upgrades = gm.RunUpgrades;
+            RunUpgradeConfig config = upgrades.Config;
+
+            UpgradeLevelValues storm = config.Storm.GetValues(stormLevel);
+            UpgradeLevelValues area = config.Area != null
+                ? config.Area.GetValues(upgrades.GetLevel(config.Area))
+                : default;
+
+            float radius = storm.Radius + area.Radius;
+            float radiusSqr = radius * radius;
+            int baseDamage = _basicHit != null ? _basicHit.AttackDamage : AttackDamage;
+            int damage = Mathf.Max(1, Mathf.RoundToInt(baseDamage * storm.DamagePercent));
+
+            gm.BrickManager.GetAllBricks(_candidates);
+            Vector3 origin = hit.transform.position;
+            int landed = 0;
+
+            foreach (BrickController candidate in _candidates)
+            {
+                if (candidate == null || candidate.IsDead || candidate == hit) continue;
+
+                Vector3 target = candidate.transform.position;
+                if ((target - origin).sqrMagnitude > radiusSqr) continue;
+
+                // Damage first, then the visual, so a visuals failure can never skip damage.
+                candidate.DamageBrick(damage);
+                landed++;
+                ShowArc(origin, target, config, config.StormLineColor, config.StormLineWidth, config.StormMaxLines);
+            }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (config.LogStormHits)
+            {
+                Debug.Log("[Storm] radius " + radius.ToString("0.##") + " (" + storm.Radius.ToString("0.##") + "+" +
+                    area.Radius.ToString("0.##") + "), damage " + damage + ", arcs landed " + landed);
+            }
+#endif
+        }
+
         protected override void ResolveHit(BrickController brickController)
         {
             if (brickController == null) return;
@@ -168,6 +216,14 @@ namespace BrickbreakerBase
 
             RunUpgradeState upgrades = gm.RunUpgrades;
             RunUpgradeConfig config = upgrades.Config;
+
+            // Story 004: Storm replaces Chain Lightning once evolved (the original is no longer owned).
+            int stormLevel = upgrades.GetLevel(config.Storm);
+            if (stormLevel > 0)
+            {
+                ResolveStorm(brickController, gm, stormLevel);
+                return;
+            }
 
             int level = upgrades.GetLevel(config.ChainLightning);
             if (level == 0) return;
@@ -213,7 +269,7 @@ namespace BrickbreakerBase
                 Vector3 target = next.transform.position;
                 next.DamageBrick(damage);
                 landed++;
-                ShowArc(origin, target, config);
+                ShowArc(origin, target, config, config.LightningLineColor, config.LightningLineWidth, int.MaxValue);
                 origin = target;
             }
 

@@ -21,14 +21,22 @@ namespace BrickbreakerBase
         public AudioClip Clip;
     }
 
-    // Ships with an empty clip list on purpose (no audio in the package) -- add entries through
-    // BrickbreakerBootstrap.Sounds, or at runtime via SetClip. Playing a type with no clip is a no-op.
+    // Ships with an empty clip list on purpose (no audio in the package) -- add entries to Sounds
+    // on the Managers prefab, or at runtime via SetClip. Playing a type with no clip is a no-op.
     public class SoundManager : MonoBehaviour
     {
         public AudioSource AudioSource;
         public List<SoundEntry> Sounds = new List<SoundEntry>();
 
         private readonly Dictionary<SoundType, AudioClip> _clipsByType = new Dictionary<SoundType, AudioClip>();
+
+        // Frame HitBlock last played; Storm can hit dozens of bricks in one frame, so it plays at most once per frame.
+        private int _lastHitBlockFrame = -1;
+
+        private void Awake()
+        {
+            SetClips(Sounds);
+        }
 
         public void SetClips(List<SoundEntry> entries)
         {
@@ -52,6 +60,12 @@ namespace BrickbreakerBase
         public void Play(SoundType type)
         {
             if (AudioSource == null) return;
+
+            if (type == SoundType.HitBlock)
+            {
+                if (_lastHitBlockFrame == Time.frameCount) return;
+                _lastHitBlockFrame = Time.frameCount;
+            }
 
             if (_clipsByType.TryGetValue(type, out AudioClip clip) && clip != null)
             {

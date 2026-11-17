@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 63c1849eae6f7714d9ab6b459505bbe4, type: 3}
+  m_Name: Storm
+  m_EditorClassIdentifier: 
+  Id: storm
+  DisplayName: Storm
+  Kind: 0
+  Levels:
+  - Jumps: 0
+    DamagePercent: 0.5
+    Radius: 3
+    Damage: 0
+    Interval: 0
+    Amount: 0

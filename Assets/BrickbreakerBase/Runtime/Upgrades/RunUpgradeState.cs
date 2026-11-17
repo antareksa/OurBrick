@@ -10,10 +10,14 @@ namespace BrickbreakerBase
         public readonly UpgradeDefinition Definition;
         public readonly int CurrentLevel;
 
-        public UpgradeOffer(UpgradeDefinition definition, int currentLevel)
+        /// <summary>Story 004: for an evolution offer, the skill that will be replaced by Definition; null for a normal offer.</summary>
+        public readonly UpgradeDefinition EvolvesFrom;
+
+        public UpgradeOffer(UpgradeDefinition definition, int currentLevel, UpgradeDefinition evolvesFrom = null)
         {
             Definition = definition;
             CurrentLevel = currentLevel;
+            EvolvesFrom = evolvesFrom;
         }
 
         /// <summary>The level the upgrade will have after it is picked.</summary>
@@ -65,8 +69,32 @@ namespace BrickbreakerBase
         /// <summary>Raised at the end of Reset, so presentation can clear anything left from the last run.</summary>
         public UnityEvent OnRunReset = new UnityEvent();
 
-        /// <summary>True while the Barrier is owned and ready to absorb a breach.</summary>
-        public bool BarrierCharged => GetLevel(Config.Barrier) > 0 && _barrierWavesLeft == 0;
+        // ---- Evolution events (Story 004). Raised AFTER the state change. ----
+
+        /// <summary>Raised with the original skill and the evolved one, after a skill evolved.</summary>
+        public UnityEvent<UpgradeDefinition, UpgradeDefinition> OnEvolved = new UnityEvent<UpgradeDefinition, UpgradeDefinition>();
+
+        /// <summary>Raised with the boss's new world position after Fortress saved the player from a boss breach.</summary>
+        public UnityEvent<Vector3> OnBossSaved = new UnityEvent<Vector3>();
+
+        /// <summary>
+        /// Charges ready to absorb a breach: Fortress (0..its Amount) when evolved, else 1 when the
+        /// Barrier is owned and recharged, else 0.
+        /// </summary>
+        public int BarrierCharges
+        {
+            get
+            {
+                if (GetLevel(Config.Fortress) > 0) return _fortressCharges;
+                return GetLevel(Config.Barrier) > 0 && _barrierWavesLeft == 0 ? 1 : 0;
+            }
+        }
+
+        /// <summary>True while a Barrier or Fortress charge is ready to absorb a breach.</summary>
+        public bool BarrierCharged => BarrierCharges > 0;
+
+        /// <summary>Evolution drafts queued by boss chests that have not been opened yet.</summary>
+        public int PendingEvolutions { get; private set; }
 
         public RunUpgradeConfig Config { get; }
         public int Xp { get; private set; }
@@ -88,6 +116,13 @@ namespace BrickbreakerBase
         // Per-run skill counters (not per ball); cleared by Reset.
         private int _rowBlastHits;
         private int _barrierWavesLeft;
+
+        // Fortress: charges ready, and waves until the NEXT charge returns (0 = no recharge running).
+        private int _fortressCharges;
+        private int _fortressWavesLeft;
+
+        // Skills that were evolved this run; they never return through the draft.
+        private readonly HashSet<UpgradeDefinition> _evolvedFrom = new HashSet<UpgradeDefinition>();
 
         private readonly Dictionary<UpgradeDefinition, int> _owned = new Dictionary<UpgradeDefinition, int>();
         private readonly List<UpgradeOffer> _offers = new List<UpgradeOffer>();
@@ -129,16 +164,105 @@ namespace BrickbreakerBase
         }
 
         /// <summary>
-        /// Consumes queued level-ups until one has at least one valid option, then opens that
-        /// draft and returns true. Level-ups with no valid options are skipped. Returns false
-        /// when none are left.
+        /// Boss chest reward (Story 004): when more skills are eligible to evolve than evolution
+        /// drafts are already queued, queues an evolution draft and returns true; otherwise queues
+        /// the free draft and returns false.
+        /// </summary>
+        public bool QueueChestReward()
+        {
+            if (CountEligibleEvolutions() > PendingEvolutions)
+            {
+                PendingEvolutions++;
+                OnChanged?.Invoke();
+                return true;
+            }
+
+            QueueFreeDraft();
+            return false;
+        }
+
+        /// <summary>Number of recipes whose skill and passive requirements are met and whose evolution is not owned.</summary>
+        public int CountEligibleEvolutions()
+        {
+            int count = 0;
+            foreach (EvolutionRecipe recipe in Config.Evolutions)
+            {
+                if (IsEligible(recipe)) count++;
+            }
+            return count;
+        }
+
+        private bool IsEligible(EvolutionRecipe recipe)
+        {
+            return recipe != null && recipe.Skill != null && recipe.Passive != null && recipe.Evolved != null &&
+                // RequiredSkillLevel <= 0 (e.g. a recipe added in the Inspector) means the skill's max level.
+                GetLevel(recipe.Skill) >= (recipe.RequiredSkillLevel > 0 ? recipe.RequiredSkillLevel : Mathf.Max(1, recipe.Skill.MaxLevel)) &&
+                GetLevel(recipe.Passive) > 0 &&
+                GetLevel(recipe.Evolved) == 0;
+        }
+
+        /// <summary>
+        /// DEBUG (editor / development builds): grants Config.DebugStartLoadout when
+        /// DebugGrantStartLoadout is on. Call after Reset. Does nothing in release builds.
+        /// </summary>
+        public void GrantDebugStartLoadout()
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (!Config.DebugGrantStartLoadout) return;
+
+            foreach (DebugLoadoutEntry entry in Config.DebugStartLoadout)
+            {
+                if (entry == null || entry.Upgrade == null || entry.Upgrade.MaxLevel <= 0) continue;
+
+                _owned[entry.Upgrade] = Mathf.Clamp(entry.Level, 1, entry.Upgrade.MaxLevel);
+            }
+
+            InitFortress();
+            OnChanged?.Invoke();
+            OnBarrierChanged?.Invoke(BarrierCharged);
+            Debug.Log("[Debug] start loadout granted (" + _owned.Count + " upgrades)");
+#endif
+        }
+
+        // Fortress starts (or restarts) with all its charges and no recharge running.
+        private void InitFortress()
+        {
+            int level = GetLevel(Config.Fortress);
+            _fortressCharges = level > 0 ? Mathf.Max(1, Config.Fortress.GetValues(level).Amount) : 0;
+            _fortressWavesLeft = 0;
+        }
+
+        // Evolution offers: one per eligible recipe ("Skill > Evolved").
+        private void BuildEvolutionOffers()
+        {
+            _offers.Clear();
+
+            foreach (EvolutionRecipe recipe in Config.Evolutions)
+            {
+                if (IsEligible(recipe)) _offers.Add(new UpgradeOffer(recipe.Evolved, 0, recipe.Skill));
+            }
+        }
+
+        /// <summary>
+        /// Consumes queued evolution drafts first, then level-ups, until one has at least one valid
+        /// option, then opens that draft and returns true. Drafts with no valid options are skipped
+        /// (an empty evolution draft falls back to a free draft). Returns false when none are left.
         /// </summary>
         public bool TryOpenDraft()
         {
-            while (PendingLevelUps > 0)
+            while (PendingEvolutions > 0 || PendingLevelUps > 0)
             {
-                PendingLevelUps--;
-                BuildOffers();
+                if (PendingEvolutions > 0)
+                {
+                    PendingEvolutions--;
+                    BuildEvolutionOffers();
+                    if (_offers.Count == 0) PendingLevelUps++;
+                }
+                else
+                {
+                    PendingLevelUps--;
+                    BuildOffers();
+                }
 
                 if (_offers.Count == 0) continue;
 
@@ -168,20 +292,51 @@ namespace BrickbreakerBase
             if (!IsDraftOpen) return;
 
             bool offered = false;
+            UpgradeDefinition evolvesFrom = null;
             foreach (UpgradeOffer offer in _offers)
             {
-                if (offer.Definition == definition) offered = true;
+                if (offer.Definition != definition) continue;
+
+                offered = true;
+                evolvesFrom = offer.EvolvesFrom;
             }
             if (!offered) return;
 
-            _owned[definition] = GetLevel(definition) + 1;
+            if (evolvesFrom != null)
+            {
+                // Evolution: the evolved skill takes the original's slot (one removed, one added).
+                _owned.Remove(evolvesFrom);
+                _owned[definition] = 1;
+                _evolvedFrom.Add(evolvesFrom);
+                if (definition == Config.Fortress) InitFortress();
+            }
+            else
+            {
+                _owned[definition] = GetLevel(definition) + 1;
+
+                // Fortress is never in the Pool, but if a config puts it there it still starts charged.
+                if (definition == Config.Fortress) InitFortress();
+            }
+
             IsDraftOpen = false;
             _offers.Clear();
 
             OnDraftClosed?.Invoke();
             OnChanged?.Invoke();
 
-            if (definition == Config.Barrier) OnBarrierChanged?.Invoke(BarrierCharged);
+            if (definition == Config.Barrier || definition == Config.Fortress) OnBarrierChanged?.Invoke(BarrierCharged);
+
+            if (evolvesFrom != null)
+            {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (Config.LogEvolutions)
+                {
+                    Debug.Log("[Evolve] " + evolvesFrom.DisplayName + " (lvl " + Mathf.Max(1, evolvesFrom.MaxLevel) +
+                        ") -> " + definition.DisplayName + ": replaces it in its slot, passive stays");
+                }
+#endif
+                OnEvolved?.Invoke(evolvesFrom, definition);
+            }
         }
 
         /// <summary>
@@ -210,6 +365,8 @@ namespace BrickbreakerBase
         /// </summary>
         public bool TryAbsorbBreach()
         {
+            if (GetLevel(Config.Fortress) > 0) return TryUseFortressCharge("absorbed a normal breach");
+
             UpgradeDefinition barrier = Config.Barrier;
             int level = GetLevel(barrier);
             if (level == 0 || _barrierWavesLeft > 0) return false;
@@ -226,9 +383,67 @@ namespace BrickbreakerBase
             return true;
         }
 
-        /// <summary>Call once per wave advance: counts the Barrier recharge down.</summary>
+        /// <summary>
+        /// Fortress only (Story 004): when evolved and a charge is ready, uses it and returns true
+        /// (the boss breach is saved). The plain Barrier never saves from a boss: returns false.
+        /// Raises no events; the caller does after the save is resolved.
+        /// </summary>
+        public bool TryAbsorbBossBreach()
+        {
+            return GetLevel(Config.Fortress) > 0 && TryUseFortressCharge("saved from a boss breach");
+        }
+
+        // Spends one Fortress charge; the recharge countdown starts if none is running, so charges
+        // come back ONE at a time, Interval waves each.
+        private bool TryUseFortressCharge(string reason)
+        {
+            UpgradeDefinition fortress = Config.Fortress;
+            int level = GetLevel(fortress);
+            if (level == 0 || _fortressCharges <= 0) return false;
+
+            _fortressCharges--;
+            if (_fortressWavesLeft <= 0) _fortressWavesLeft = Mathf.Max(1, fortress.GetValues(level).Interval);
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (Config.LogEvolutions)
+            {
+                Debug.Log("[Fortress] charge used (" + reason + "): " + _fortressCharges + " left, next charge in " +
+                    _fortressWavesLeft + " waves");
+            }
+#endif
+            return true;
+        }
+
+        /// <summary>Call once per wave advance: counts the Barrier (or Fortress) recharge down.</summary>
         public void AdvanceBarrierRecharge()
         {
+            int fortressLevel = GetLevel(Config.Fortress);
+            if (fortressLevel > 0)
+            {
+                UpgradeLevelValues values = Config.Fortress.GetValues(fortressLevel);
+
+                // Safety net: below max with no countdown running (should not happen) starts one;
+                // this wave counts toward it.
+                if (_fortressWavesLeft <= 0 && _fortressCharges < Mathf.Max(1, values.Amount))
+                {
+                    _fortressWavesLeft = Mathf.Max(1, values.Interval);
+                }
+
+                if (_fortressWavesLeft <= 0) return;
+
+                _fortressWavesLeft--;
+                if (_fortressWavesLeft > 0) return;
+
+                _fortressCharges = Mathf.Min(_fortressCharges + 1, Mathf.Max(1, values.Amount));
+                if (_fortressCharges < Mathf.Max(1, values.Amount)) _fortressWavesLeft = Mathf.Max(1, values.Interval);
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (Config.LogEvolutions) Debug.Log("[Fortress] recharged: " + _fortressCharges + " charges");
+#endif
+                OnBarrierChanged?.Invoke(BarrierCharged);
+                return;
+            }
+
             if (_barrierWavesLeft <= 0) return;
 
             _barrierWavesLeft--;
@@ -252,6 +467,10 @@ namespace BrickbreakerBase
             _rowBlastHits = 0;
             RowBlastHitTotal = 0;
             _barrierWavesLeft = 0;
+            _fortressCharges = 0;
+            _fortressWavesLeft = 0;
+            PendingEvolutions = 0;
+            _evolvedFrom.Clear();
             _owned.Clear();
             _offers.Clear();
 
@@ -282,7 +501,7 @@ namespace BrickbreakerBase
 
             foreach (UpgradeDefinition definition in Config.Pool)
             {
-                if (definition == null) continue;
+                if (definition == null || _evolvedFrom.Contains(definition)) continue;
 
                 int level = GetLevel(definition);
                 if (level >= definition.MaxLevel) continue;

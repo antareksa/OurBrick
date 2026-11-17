@@ -191,6 +191,68 @@ namespace BrickbreakerBase
         /// </summary>
         public int DebugForceBossWave = 0;
 
+        [Header("Story 004 evolutions (placeholder playtest values)")]
+        /// <summary>Evolution recipes: skill at level + owned passive -> evolved definition. Evolved definitions are not in Pool.</summary>
+        public List<EvolutionRecipe> Evolutions = new List<EvolutionRecipe>();
+
+        /// <summary>Evolved Chain Lightning: arcs to every brick in a wide radius. Values on its definition (Radius, DamagePercent).</summary>
+        public UpgradeDefinition Storm;
+
+        /// <summary>Evolved Barrier: charges, faster recharge, saves from a boss breach. Values on its definition (Amount, Interval, Jumps).</summary>
+        public UpgradeDefinition Fortress;
+
+        /// <summary>Storm: max arc lines visible at once PER BALL (extra arcs still deal damage, they just aren't drawn).</summary>
+        public int StormMaxLines = 12;
+
+        /// <summary>Storm: world-unit width of an arc line.</summary>
+        public float StormLineWidth = 0.09f;
+
+        /// <summary>Storm: arc colour at full strength.</summary>
+        public Color StormLineColor = new Color(0.75f, 0.5f, 1f, 1f);
+
+        /// <summary>Fortress: colour of each charge line along the breach line.</summary>
+        public Color FortressLineColor = new Color(1f, 0.85f, 0.3f, 0.95f);
+
+        /// <summary>Fortress: charge line thickness as a fraction of a grid cell (thicker than Barrier).</summary>
+        public float FortressLineThickness = 0.2f;
+
+        /// <summary>Fortress: vertical gap between stacked charge lines, as a fraction of a grid cell.</summary>
+        public float FortressLineSpacing = 0.3f;
+
+        /// <summary>Fortress: colour of the flash when it saves the player from a boss.</summary>
+        public Color FortressSaveFlashColor = new Color(1f, 0.95f, 0.5f, 1f);
+
+        /// <summary>Fortress: seconds the boss-save flash lasts.</summary>
+        public float FortressSaveFlashDuration = 0.7f;
+
+        /// <summary>Fortress: boss-save flash size in grid cells at the start, growing to the end scale.</summary>
+        public float FortressSaveFlashStartScale = 1f;
+
+        /// <summary>Fortress: boss-save flash size in grid cells when fully faded.</summary>
+        public float FortressSaveFlashEndScale = 4f;
+
+        /// <summary>Evolution flash: colour of the bright flash over the grid when a skill evolves.</summary>
+        public Color EvolveFlashColor = new Color(1f, 1f, 1f, 0.85f);
+
+        /// <summary>Evolution flash: seconds it lasts.</summary>
+        public float EvolveFlashDuration = 0.8f;
+
+        /// <summary>When true, [Evolve] and [Fortress] write console lines (editor / development builds only).</summary>
+        public bool LogEvolutions = true;
+
+        /// <summary>When true, every Storm trigger (each ball hit) writes a [Storm] line. Off by default: it is per hit (editor / development builds only).</summary>
+        public bool LogStormHits = false;
+
+        [Header("DEBUG: start loadout (editor / development builds only)")]
+        /// <summary>
+        /// DEBUG / TESTING AID. When true, every run (each Play / restart) starts with the upgrades in
+        /// DebugStartLoadout, so an evolution can be tested fast with DebugForceBossWave. Ignored in release builds.
+        /// </summary>
+        public bool DebugGrantStartLoadout = false;
+
+        /// <summary>DEBUG: upgrades granted at run start (level is clamped to the upgrade's max level). Only used when DebugGrantStartLoadout is on.</summary>
+        public List<DebugLoadoutEntry> DebugStartLoadout = new List<DebugLoadoutEntry>();
+
         /// <summary>XP needed at the given 1-based level to reach the next one; int.MaxValue (no level-ups) when no thresholds are set.</summary>
         public int GetXpToNextLevel(int level)
         {

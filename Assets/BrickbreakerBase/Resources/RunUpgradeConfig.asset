@@ -36,3 +36,69 @@ MonoBehaviour:
   LightningLineSortingOrder: 6
   LogChainLightning: 1
   LogUpgradeEffects: 1
+  UpgradeVfxSortingOrder: 6
+  ExplodeFlashColor: {r: 1, g: 0.55, b: 0.1, a: 0.85}
+  ExplodeFlashDuration: 0.25
+  ExplodeFlashStartScale: 1
+  ExplodeFlashEndScale: 1.5
+  ExplodeHitFlashColor: {r: 1, g: 0.65, b: 0.2, a: 0.6}
+  ExplodeHitFlashDuration: 0.15
+  ExplodeHitFlashScale: 0.9
+  RowBlastBarColor: {r: 1, g: 0.92, b: 0.2, a: 0.7}
+  RowBlastBarDuration: 0.2
+  RowBlastBarHeight: 0.4
+  BarrierLineColor: {r: 0.3, g: 0.65, b: 1, a: 0.9}
+  BarrierLineThickness: 0.12
+  BarrierFlashColor: {r: 0.8, g: 0.95, b: 1, a: 1}
+  BarrierFlashDuration: 0.4
+  BarrierFlashThickness: 0.35
+  VitalityPipPopScale: 1.5
+  VitalityPipPopDuration: 0.35
+  VitalityPipFlashColor: {r: 0.3, g: 1, b: 0.4, a: 1}
+  BossWaveInterval: 10
+  BossHpMultiplier: 4
+  BossRegenPercent: 0.1
+  BossDangerLeadWaves: 2
+  ChestCoinBonus: 150
+  ChestRevealDuration: 0.6
+  BossScale: 1.1
+  BossColor: {r: 0.45, g: 0.1, b: 0.55, a: 1}
+  BossOutlineColor: {r: 1, g: 0.84, b: 0.1, a: 1}
+  BossOutlineScale: 1.2
+  BossLabel: BOSS
+  BossLabelColor: {r: 1, g: 0.84, b: 0.1, a: 1}
+  BossHealFlashColor: {r: 0.3, g: 1, b: 0.4, a: 0.8}
+  BossHealFlashDuration: 0.5
+  ChestFlashColor: {r: 1, g: 0.85, b: 0.2, a: 0.9}
+  ChestFlashDuration: 0.6
+  ChestFlashStartScale: 1
+  ChestFlashEndScale: 3
+  LogBossEvents: 1
+  DebugForceBossWave: 0
+  Evolutions:
+  - Skill: {fileID: 11400000, guid: 6187603782a094d42bafd43640a2362a, type: 2}
+    RequiredSkillLevel: 5
+    Passive: {fileID: 11400000, guid: 8241c713ad8891c439e2d3600d0fdd35, type: 2}
+    Evolved: {fileID: 11400000, guid: 8c2bf326908178749bb302825f25ff68, type: 2}
+  - Skill: {fileID: 11400000, guid: 01ee05680b5bb4249b42ef3ac46286a0, type: 2}
+    RequiredSkillLevel: 5
+    Passive: {fileID: 11400000, guid: 5b4c4e6e353c5974da912513bc502e41, type: 2}
+    Evolved: {fileID: 11400000, guid: 32df5da0a7c005c43a9c582e2da9ee6c, type: 2}
+  Storm: {fileID: 11400000, guid: 8c2bf326908178749bb302825f25ff68, type: 2}
+  Fortress: {fileID: 11400000, guid: 32df5da0a7c005c43a9c582e2da9ee6c, type: 2}
+  StormMaxLines: 12
+  StormLineWidth: 0.09
+  StormLineColor: {r: 0.75, g: 0.5, b: 1, a: 1}
+  FortressLineColor: {r: 1, g: 0.85, b: 0.3, a: 0.95}
+  FortressLineThickness: 0.2
+  FortressLineSpacing: 0.3
+  FortressSaveFlashColor: {r: 1, g: 0.95, b: 0.5, a: 1}
+  FortressSaveFlashDuration: 0.7
+  FortressSaveFlashStartScale: 1
+  FortressSaveFlashEndScale: 4
+  EvolveFlashColor: {r: 1, g: 1, b: 1, a: 0.85}
+  EvolveFlashDuration: 0.8
+  LogEvolutions: 1
+  LogStormHits: 0
+  DebugGrantStartLoadout: 0
+  DebugStartLoadout: []

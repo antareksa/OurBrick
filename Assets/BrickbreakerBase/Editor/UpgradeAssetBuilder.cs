@@ -130,6 +130,28 @@ namespace BrickbreakerBase.EditorTools
                 EditorUtility.SetDirty(vitality);
             }
 
+            // Story 004 evolved skills (one level each). NOT linked into the draft Pool.
+            UpgradeDefinition storm = LoadOrCreate<UpgradeDefinition>(UpgradeFolder + "/Storm.asset", out bool stormNew);
+            if (stormNew)
+            {
+                storm.Id = "storm";
+                storm.DisplayName = "Storm";
+                storm.Kind = UpgradeKind.Skill;
+                storm.Levels = new[] { new UpgradeLevelValues { Radius = 3f, DamagePercent = 0.5f } };
+                EditorUtility.SetDirty(storm);
+            }
+
+            UpgradeDefinition fortress = LoadOrCreate<UpgradeDefinition>(UpgradeFolder + "/Fortress.asset", out bool fortressNew);
+            if (fortressNew)
+            {
+                fortress.Id = "fortress";
+                fortress.DisplayName = "Fortress";
+                fortress.Kind = UpgradeKind.Skill;
+                // Amount = charges, Interval = waves per charge recharge, Jumps = boss knockback rows.
+                fortress.Levels = new[] { new UpgradeLevelValues { Amount = 2, Interval = 3, Jumps = 3 } };
+                EditorUtility.SetDirty(fortress);
+            }
+
             RunUpgradeConfig config = LoadOrCreate<RunUpgradeConfig>(ConfigPath, out bool configNew);
             if (configNew)
             {
@@ -153,6 +175,12 @@ namespace BrickbreakerBase.EditorTools
                 linked |= Link(config, rowBlast, all || rowBlastNew, ref config.RowBlast);
                 linked |= Link(config, barrier, all || barrierNew, ref config.Barrier);
                 linked |= Link(config, vitality, all || vitalityNew, ref config.Vitality);
+                linked |= Link(config, storm, all || stormNew, ref config.Storm, false);
+                linked |= Link(config, fortress, all || fortressNew, ref config.Fortress, false);
+
+                // Recipes are added only when no recipe already produces that evolution, so edits survive.
+                linked |= AddRecipe(config, chain, 5, area, storm);
+                linked |= AddRecipe(config, barrier, 5, vitality, fortress);
 
                 if (linked || configNew)
                 {
@@ -161,7 +189,7 @@ namespace BrickbreakerBase.EditorTools
                 }
             }
 
-            if (configNew || linked || chainNew || areaNew || explodeNew || rowBlastNew || barrierNew || vitalityNew)
+            if (configNew || linked || chainNew || areaNew || explodeNew || rowBlastNew || barrierNew || vitalityNew || stormNew || fortressNew)
             {
                 AssetDatabase.SaveAssets();
             }
@@ -170,12 +198,26 @@ namespace BrickbreakerBase.EditorTools
 
         // Points a config slot at a definition and adds it to the Pool. Only acts when the
         // definition was just created or the slot is empty. Returns true if it changed anything.
-        private static bool Link(RunUpgradeConfig config, UpgradeDefinition definition, bool justCreated, ref UpgradeDefinition slot)
+        private static bool Link(RunUpgradeConfig config, UpgradeDefinition definition, bool justCreated, ref UpgradeDefinition slot, bool addToPool = true)
         {
             if (definition == null || !(justCreated || slot == null)) return false;
 
             slot = definition;
-            if (!config.Pool.Contains(definition)) config.Pool.Add(definition);
+            if (addToPool && !config.Pool.Contains(definition)) config.Pool.Add(definition);
+            return true;
+        }
+
+        // Adds a recipe unless the config already has one producing the same evolved definition.
+        private static bool AddRecipe(RunUpgradeConfig config, UpgradeDefinition skill, int level, UpgradeDefinition passive, UpgradeDefinition evolved)
+        {
+            if (skill == null || passive == null || evolved == null) return false;
+
+            foreach (EvolutionRecipe recipe in config.Evolutions)
+            {
+                if (recipe != null && recipe.Evolved == evolved) return false;
+            }
+
+            config.Evolutions.Add(new EvolutionRecipe { Skill = skill, RequiredSkillLevel = level, Passive = passive, Evolved = evolved });
             return true;
         }
 

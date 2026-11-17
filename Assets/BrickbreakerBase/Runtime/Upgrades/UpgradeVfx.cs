@@ -30,7 +30,8 @@ namespace BrickbreakerBase
 
         private readonly List<Flash> _flashes = new List<Flash>();
         private int _activeFlashes;
-        private SpriteRenderer _barrierLine;
+        // One line per ready Barrier / Fortress charge (pooled, never destroyed until this object is).
+        private readonly List<SpriteRenderer> _barrierLines = new List<SpriteRenderer>();
         private Material _material;
 
         // Set when neither sprite shader is found; visuals are then skipped for this lifetime.
@@ -54,6 +55,8 @@ namespace BrickbreakerBase
             _upgrades.OnRunReset.AddListener(ClearFlashes);
             _upgrades.OnBossRegenerated.AddListener(HandleBossRegenerated);
             _upgrades.OnChestOpened.AddListener(HandleChestOpened);
+            _upgrades.OnEvolved.AddListener(HandleEvolved);
+            _upgrades.OnBossSaved.AddListener(HandleBossSaved);
             _stateMachine.OnStateChanged.AddListener(HandleStateChanged);
 
             HandleBarrierChanged(_upgrades.BarrierCharged);
@@ -71,6 +74,8 @@ namespace BrickbreakerBase
                 _upgrades.OnRunReset.RemoveListener(ClearFlashes);
                 _upgrades.OnBossRegenerated.RemoveListener(HandleBossRegenerated);
                 _upgrades.OnChestOpened.RemoveListener(HandleChestOpened);
+                _upgrades.OnEvolved.RemoveListener(HandleEvolved);
+                _upgrades.OnBossSaved.RemoveListener(HandleBossSaved);
             }
 
             if (_stateMachine != null) _stateMachine.OnStateChanged.RemoveListener(HandleStateChanged);
@@ -123,25 +128,57 @@ namespace BrickbreakerBase
             ShowFlash(center, size, size, _config.RowBlastBarColor, _config.RowBlastBarDuration);
         }
 
+        // One line per ready charge: a Barrier shows one thin blue line; a Fortress shows a thicker
+        // gold line per charge, stacked downward from the breach line. Reads the charge count from
+        // the state, so the bool is only the trigger.
         private void HandleBarrierChanged(bool charged)
         {
-            if (!charged)
+            int charges = _upgrades.BarrierCharges;
+            bool fortress = _upgrades.GetLevel(_config.Fortress) > 0;
+
+            for (int i = 0; i < _barrierLines.Count; i++)
             {
-                if (_barrierLine != null) _barrierLine.enabled = false;
-                return;
+                if (i >= charges) _barrierLines[i].enabled = false;
             }
 
-            if (_barrierLine == null)
-            {
-                if (!EnsureMaterial()) return;
-                _barrierLine = CreateRenderer("BarrierLine");
-            }
+            if (charges <= 0 || !EnsureMaterial()) return;
 
-            _barrierLine.transform.position = BreachLineCenter();
-            _barrierLine.transform.localScale = new Vector3(GridWidth(), _bricks.CellSize.y * _config.BarrierLineThickness, 1f);
-            _barrierLine.color = _config.BarrierLineColor;
-            _barrierLine.sortingOrder = _config.UpgradeVfxSortingOrder;
-            _barrierLine.enabled = true;
+            float thickness = fortress ? _config.FortressLineThickness : _config.BarrierLineThickness;
+            Color color = fortress ? _config.FortressLineColor : _config.BarrierLineColor;
+
+            while (_barrierLines.Count < charges) _barrierLines.Add(CreateRenderer("BarrierLine"));
+
+            for (int i = 0; i < charges; i++)
+            {
+                SpriteRenderer line = _barrierLines[i];
+                Vector3 position = BreachLineCenter();
+                position.y -= i * _bricks.CellSize.y * _config.FortressLineSpacing;
+                line.transform.position = position;
+                line.transform.localScale = new Vector3(GridWidth(), _bricks.CellSize.y * thickness, 1f);
+                line.color = color;
+                line.sortingOrder = _config.UpgradeVfxSortingOrder;
+                line.enabled = true;
+            }
+        }
+
+        // Placeholder evolution reveal (real UI is Story 006): a bright flash over the whole grid.
+        private void HandleEvolved(UpgradeDefinition from, UpgradeDefinition to)
+        {
+            float width = GridWidth();
+            float height = (_bricks.SpawnRow - _bricks.BottomRow + 1) * _bricks.CellSize.y;
+            Vector3 center = (RowCenter(_bricks.BottomRow) + RowCenter(_bricks.SpawnRow)) * 0.5f;
+            ShowFlash(center, new Vector2(width, height), new Vector2(width, height), _config.EvolveFlashColor, _config.EvolveFlashDuration);
+        }
+
+        // Fortress boss save: a big pulse where the boss landed plus a thick burst on the breach line.
+        private void HandleBossSaved(Vector3 position)
+        {
+            Vector2 cell = _bricks.CellSize;
+            ShowFlash(position, cell * _config.FortressSaveFlashStartScale, cell * _config.FortressSaveFlashEndScale,
+                _config.FortressSaveFlashColor, _config.FortressSaveFlashDuration);
+
+            Vector2 size = new Vector2(GridWidth(), cell.y * _config.BarrierFlashThickness);
+            ShowFlash(BreachLineCenter(), size, size, _config.FortressSaveFlashColor, _config.FortressSaveFlashDuration);
         }
 
         private void HandleBarrierAbsorbed()
@@ -171,7 +208,10 @@ namespace BrickbreakerBase
             if (state == GameState.LevelUp || state == GameState.GameOver || state == GameState.MainMenu) ClearFlashes();
 
             // The Barrier line is a status, so it stays up during the draft, but not on the menus.
-            if ((state == GameState.GameOver || state == GameState.MainMenu) && _barrierLine != null) _barrierLine.enabled = false;
+            if (state == GameState.GameOver || state == GameState.MainMenu)
+            {
+                foreach (SpriteRenderer line in _barrierLines) line.enabled = false;
+            }
         }
 
         /// <summary>Hides every running flash at once.</summary>

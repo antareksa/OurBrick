@@ -39,6 +39,9 @@ namespace BrickbreakerBase
         // Opened in HandleShotFinishedRoutine after the coins are collected. Cleared on restart.
         private readonly List<Vector3> _pendingChests = new List<Vector3>();
 
+        // Bosses at the bottom row during a breach check (Story 004); reused to avoid allocating.
+        private readonly List<BrickController> _breachBosses = new List<BrickController>();
+
         private readonly Dictionary<Vector2Int, BrickController> _bricks = new Dictionary<Vector2Int, BrickController>();
 
         public int GetBrickCount() => _bricks.Count;
@@ -79,6 +82,7 @@ namespace BrickbreakerBase
             gm.ResetPlayDuration();
             gm.ResetBricksDestroyed();
             gm.RunUpgrades.Reset();
+            gm.RunUpgrades.GrantDebugStartLoadout(); // DEBUG only: no-op unless the config option is on
             gm.CoinManager.ResetCoins();
             gm.SetHp(gm.GetMaxHp());
             _isGameOver = false;
@@ -177,23 +181,34 @@ namespace BrickbreakerBase
             // Story 003: a boss at or below the bottom row ends the run, regardless of its HP and
             // the Barrier. Checked from the actual grid after the descend. The Barrier is neither
             // consumed nor applied, and there is no TakeHit and no ClearBottomRows.
-            // HOOK for Story 004: Fortress saves the player from a boss here (e.g. consume it and
-            // fall through to the normal path / clear the boss instead of calling GameOver).
-            bool isBossBreach = false;
+            // Story 004: an evolved Fortress CAN save from a boss (a charge per boss, the boss is
+            // knocked back up); the plain Barrier still cannot.
+            _breachBosses.Clear();
             foreach (KeyValuePair<Vector2Int, BrickController> entry in _bricks)
             {
-                if (entry.Value != null && entry.Value.IsBoss && entry.Key.y <= BottomRow) isBossBreach = true;
+                if (entry.Value != null && entry.Value.IsBoss && entry.Key.y <= BottomRow) _breachBosses.Add(entry.Value);
             }
+            bool isBossBreach = _breachBosses.Count > 0;
 
             if (isBossBreach)
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                if (GameManager.Instance.UpgradeConfig.LogBossEvents)
+                if (!TrySaveFromBossBreach())
                 {
-                    Debug.Log("[Boss] breached the bottom row: instant game over (Barrier ignored)");
-                }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                    if (GameManager.Instance.UpgradeConfig.LogBossEvents)
+                    {
+                        Debug.Log("[Boss] breached the bottom row: instant game over (Barrier ignored, no Fortress charge)");
+                    }
 #endif
-                GameOver();
+                    GameOver();
+                    yield break;
+                }
+
+                // Let the knockback ease finish. DELIBERATE DESIGN DECISION (Story 004): one Fortress
+                // charge covers the whole breach that wave, so normal bricks breaching alongside the
+                // boss are cleared with no HP loss and no extra charge.
+                yield return new WaitForSeconds(DescendMoveDuration);
+                if (AnyNonBossAtBottom()) ClearBottomRows(BottomRowsClearedOnBreach);
                 yield break;
             }
 
@@ -209,7 +224,8 @@ namespace BrickbreakerBase
                 // Feedback after the save is fully resolved.
                 if (absorbed)
                 {
-                    GameManager.Instance.RunUpgrades.OnBarrierChanged?.Invoke(false);
+                    // Fortress may still hold a charge, so report the real state, not "empty".
+                    GameManager.Instance.RunUpgrades.OnBarrierChanged?.Invoke(GameManager.Instance.RunUpgrades.BarrierCharged);
                     GameManager.Instance.RunUpgrades.OnBarrierAbsorbed?.Invoke();
                 }
             }
@@ -217,6 +233,103 @@ namespace BrickbreakerBase
             {
                 GameOver();
             }
+        }
+
+        // Fortress boss save (Story 004). Every boss in _breachBosses needs one charge and a free
+        // cell to be knocked into; returns false (game over) if any boss can't be saved. A boss with
+        // no free cell is not saved and no charge is spent for it.
+        private bool TrySaveFromBossBreach()
+        {
+            RunUpgradeState upgrades = GameManager.Instance.RunUpgrades;
+            RunUpgradeConfig config = upgrades.Config;
+            int fortressLevel = upgrades.GetLevel(config.Fortress);
+            if (fortressLevel == 0) return false;
+
+            int rows = config.Fortress.GetValues(fortressLevel).Jumps;
+            bool anySaved = false;
+            bool allSaved = true;
+
+            foreach (BrickController boss in _breachBosses)
+            {
+                Vector2Int from = boss.GridPosition;
+                if (!TryFindKnockbackCell(from, rows, out Vector2Int cell) || !upgrades.TryAbsorbBossBreach())
+                {
+                    allSaved = false;
+                    break;
+                }
+
+                _bricks.Remove(from);
+                boss.SetGridPosition(cell);
+                boss.MoveTo(GridToWorld(cell), DescendMoveDuration);
+                _bricks[cell] = boss;
+                anySaved = true;
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (config.LogEvolutions)
+                {
+                    Debug.Log("[Fortress] boss knocked back from (" + from.x + "," + from.y + ") to (" + cell.x + "," +
+                        cell.y + "), " + (cell.y - from.y) + " rows up (wanted " + Mathf.Max(1, rows) + ")");
+                }
+#endif
+            }
+
+            // Feedback only after the saves are fully applied.
+            if (anySaved)
+            {
+                upgrades.OnBarrierChanged?.Invoke(upgrades.BarrierCharged);
+                foreach (BrickController boss in _breachBosses)
+                {
+                    if (boss != null && boss.GridPosition.y > BottomRow) upgrades.OnBossSaved?.Invoke(GridToWorld(boss.GridPosition));
+                }
+            }
+
+            return allSaved;
+        }
+
+        // Where a saved boss goes: `rows` (config) above its cell, capped at SpawnRow. If that cell
+        // is taken: the nearest free cell above it in the same column, then the nearest free cell
+        // below it that is still above the boss's old row, then the nearest free column on the
+        // target row. Returns false when none of those is free.
+        private bool TryFindKnockbackCell(Vector2Int from, int rows, out Vector2Int cell)
+        {
+            int target = Mathf.Min(SpawnRow, from.y + Mathf.Max(1, rows));
+
+            for (int y = target; y <= SpawnRow; y++)
+            {
+                cell = new Vector2Int(from.x, y);
+                if (!_bricks.ContainsKey(cell)) return true;
+            }
+
+            for (int y = target - 1; y > from.y; y--)
+            {
+                cell = new Vector2Int(from.x, y);
+                if (!_bricks.ContainsKey(cell)) return true;
+            }
+
+            int width = SpawnColumnRange.y - SpawnColumnRange.x + 1;
+            for (int distance = 1; distance <= width; distance++)
+            {
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    int x = from.x + side * distance;
+                    if (x < SpawnColumnRange.x || x > SpawnColumnRange.y) continue;
+
+                    cell = new Vector2Int(x, target);
+                    if (!_bricks.ContainsKey(cell)) return true;
+                }
+            }
+
+            cell = default;
+            return false;
+        }
+
+        private bool AnyNonBossAtBottom()
+        {
+            foreach (KeyValuePair<Vector2Int, BrickController> entry in _bricks)
+            {
+                if (entry.Value != null && !entry.Value.IsBoss && entry.Key.y <= BottomRow) return true;
+            }
+            return false;
         }
 
         // Flags every brick that will breach on the NEXT descend, so the warning is up while the
@@ -268,20 +381,23 @@ namespace BrickbreakerBase
             }
         }
 
-        // Boss chest (Story 003): one coin bonus plus one free draft. Story 004 HOOK: add the
-        // evolution branch here (an evolution offer instead of / on top of the free draft).
-        // QueueFreeDraft only queues; the draft loop in HandleShotFinishedRoutine opens it, and
-        // skips it when the pool has no valid options (the coin bonus still applies).
+        // Boss chest (Story 003/004): the coin bonus always applies. If a skill is eligible to
+        // evolve the chest queues an evolution draft INSTEAD of the free draft (the player picks
+        // when two are eligible); otherwise the free draft. Queuing only: the draft loop in
+        // HandleShotFinishedRoutine opens it, and skips a free draft when the pool has no valid options.
         private void ResolveChestReward(Vector3 position)
         {
             GameManager gm = GameManager.Instance;
             int coins = gm.UpgradeConfig.ChestCoinBonus;
 
             gm.AddCoin(coins);
-            gm.RunUpgrades.QueueFreeDraft();
+            bool evolution = gm.RunUpgrades.QueueChestReward();
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (gm.UpgradeConfig.LogBossEvents) Debug.Log("[Boss] chest opened: +" + coins + " coins, free draft queued");
+            if (gm.UpgradeConfig.LogBossEvents)
+            {
+                Debug.Log("[Boss] chest opened: +" + coins + " coins, " + (evolution ? "evolution draft queued" : "free draft queued"));
+            }
 #endif
             gm.RunUpgrades.OnChestOpened?.Invoke(position, coins);
         }

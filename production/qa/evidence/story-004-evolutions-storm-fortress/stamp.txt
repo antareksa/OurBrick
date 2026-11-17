@@ -1,0 +1,10 @@
+Reviewed-Content-Hash: Assets/BrickbreakerBase/Runtime/Upgrades/EvolutionRecipe.cs fab2dd589220c82539d10e0b8ea2bbf564f7c32b
+Reviewed-Content-Hash: Assets/BrickbreakerBase/Runtime/Upgrades/RunUpgradeConfig.cs 2d35e22af639fe6034f6a708069c33ca60ba1f67
+Reviewed-Content-Hash: Assets/BrickbreakerBase/Runtime/Upgrades/UpgradeDefinition.cs d3dc27e2717108022a21c6a2832f0eaebb8a2c00
+Reviewed-Content-Hash: Assets/BrickbreakerBase/Runtime/Upgrades/RunUpgradeState.cs fe98326f7ab91084e618bdc1122b608af85c542a
+Reviewed-Content-Hash: Assets/BrickbreakerBase/Runtime/Upgrades/ChainLightningHitEffect.cs bc82ff1f9d4a3b94ff5961907d0fcde445147a9f
+Reviewed-Content-Hash: Assets/BrickbreakerBase/Runtime/Upgrades/UpgradeVfx.cs 20ef4114375aaf42d27cb155bd289a3335fb0acc
+Reviewed-Content-Hash: Assets/BrickbreakerBase/Runtime/BrickManager.cs aeccfbb5ca5236c550edbdecb82e3e1f166dd70d
+Reviewed-Content-Hash: Assets/BrickbreakerBase/Runtime/HUD/DraftHUD.cs bbdf6d3b99d0327be29dbb570f74512f72756022
+Reviewed-Content-Hash: Assets/BrickbreakerBase/Runtime/SoundManager.cs e5c06831fc56efff4c26805230477d423e7fc826
+Reviewed-Content-Hash: Assets/BrickbreakerBase/Editor/UpgradeAssetBuilder.cs 15659c1f45f9ebcd56566d37997e06efced681f4
