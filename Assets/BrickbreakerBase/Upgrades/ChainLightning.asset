@@ -19,15 +19,30 @@ MonoBehaviour:
   - Jumps: 1
     DamagePercent: 0.5
     Radius: 1.5
-  - Jumps: 1
-    DamagePercent: 0.6
-    Radius: 1.5
+    Damage: 0
+    Interval: 0
+    Amount: 0
   - Jumps: 2
     DamagePercent: 0.6
     Radius: 1.5
-  - Jumps: 2
-    DamagePercent: 0.7
-    Radius: 1.5
+    Damage: 0
+    Interval: 0
+    Amount: 0
   - Jumps: 3
-    DamagePercent: 0.8
+    DamagePercent: 0.6
     Radius: 1.5
+    Damage: 0
+    Interval: 0
+    Amount: 0
+  - Jumps: 3
+    DamagePercent: 0.7
+    Radius: 2
+    Damage: 0
+    Interval: 0
+    Amount: 0
+  - Jumps: 4
+    DamagePercent: 0.8
+    Radius: 2
+    Damage: 0
+    Interval: 0
+    Amount: 0

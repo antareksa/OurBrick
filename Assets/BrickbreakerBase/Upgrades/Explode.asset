@@ -19,30 +19,30 @@ MonoBehaviour:
   - Jumps: 0
     DamagePercent: 0
     Radius: 0
-    Damage: 2
+    Damage: 8
     Interval: 0
     Amount: 0
   - Jumps: 0
     DamagePercent: 0
     Radius: 0
-    Damage: 3
+    Damage: 11
     Interval: 0
     Amount: 0
   - Jumps: 0
     DamagePercent: 0
     Radius: 0
-    Damage: 4
+    Damage: 14
     Interval: 0
     Amount: 0
   - Jumps: 0
     DamagePercent: 0
     Radius: 0
-    Damage: 5
+    Damage: 17
     Interval: 0
     Amount: 0
   - Jumps: 0
     DamagePercent: 0
     Radius: 0
-    Damage: 6
+    Damage: 20
     Interval: 0
     Amount: 0

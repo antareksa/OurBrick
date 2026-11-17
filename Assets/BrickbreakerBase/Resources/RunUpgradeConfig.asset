@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 62da5319e2ad3944087281ad52c913eb, type: 3}
   m_Name: RunUpgradeConfig
   m_EditorClassIdentifier: 
-  XpPerBrick: 1
-  XpToNextLevel: 080000000c000000100000001400000018000000
+  XpPerBrick: 2
+  XpToNextLevel: 070000000a0000000e0000001200000016000000
   MaxSkills: 4
   MaxPassives: 3
   OfferCount: 3
@@ -74,7 +74,7 @@ MonoBehaviour:
   ChestFlashStartScale: 1
   ChestFlashEndScale: 3
   LogBossEvents: 1
-  DebugForceBossWave: 0
+  DebugForceBossWave: 2
   Evolutions:
   - Skill: {fileID: 11400000, guid: 6187603782a094d42bafd43640a2362a, type: 2}
     RequiredSkillLevel: 5
@@ -100,5 +100,44 @@ MonoBehaviour:
   EvolveFlashDuration: 0.8
   LogEvolutions: 1
   LogStormHits: 0
-  DebugGrantStartLoadout: 0
-  DebugStartLoadout: []
+  ExplodeUnlockWave: 20
+  BarrierUnlockBossKills: 1
+  UiSkillColor: {r: 0.35, g: 0.6, b: 1, a: 1}
+  UiPassiveColor: {r: 0.4, g: 0.85, b: 0.5, a: 1}
+  UiEvolutionColor: {r: 1, g: 0.84, b: 0.1, a: 1}
+  SkillLabel: SKILL
+  PassiveLabel: PASSIVE
+  EvolutionLabel: EVOLUTION
+  DraftTitle: LEVEL UP - PICK ONE
+  EvolutionDraftTitle: EVOLUTION - PICK ONE
+  DraftNewLevelFormat: NEW  Lv {0}
+  DraftLevelFormat: Lv {0} > {1}
+  XpLevelFormat: LV {0}
+  XpProgressFormat: '{0} / {1}'
+  XpBarFillColor: {r: 0.35, g: 0.8, b: 1, a: 1}
+  XpBarBackColor: {r: 0.15, g: 0.17, b: 0.22, a: 0.9}
+  SlotLevelFormat: Lv {0}
+  SlotMaxLabel: MAX
+  EmptySlotLabel: '-'
+  EmptySlotColor: {r: 0.2, g: 0.22, b: 0.28, a: 0.6}
+  BossWarningText: BOSS REACHES THE BOTTOM IN {0} WAVES
+  BossWarningNextText: BOSS REACHES THE BOTTOM NEXT WAVE
+  BossWarningColor: {r: 1, g: 0.35, b: 0.3, a: 1}
+  ChestEvolutionText: 'BOSS CHEST: EVOLUTION + {0} COINS'
+  ChestFreeDraftText: 'BOSS CHEST: FREE UPGRADE + {0} COINS'
+  EvolvedText: 'EVOLVED: {0} > {1}'
+  ChestBannerColor: {r: 1, g: 0.84, b: 0.1, a: 1}
+  ChestBannerSeconds: 3
+  BestScoreText: 'Best score: {0}'
+  BestWaveText: 'Best wave: {0}'
+  NewUnlockText: 'NEW UNLOCK: {0}'
+  DebugGrantStartLoadout: 1
+  DebugStartLoadout:
+  - Upgrade: {fileID: 11400000, guid: 6187603782a094d42bafd43640a2362a, type: 2}
+    Level: 5
+  - Upgrade: {fileID: 11400000, guid: 8241c713ad8891c439e2d3600d0fdd35, type: 2}
+    Level: 1
+  - Upgrade: {fileID: 11400000, guid: 01ee05680b5bb4249b42ef3ac46286a0, type: 2}
+    Level: 5
+  - Upgrade: {fileID: 11400000, guid: 5b4c4e6e353c5974da912513bc502e41, type: 2}
+    Level: 1
