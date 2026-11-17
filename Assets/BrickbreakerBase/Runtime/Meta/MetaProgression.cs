@@ -48,6 +48,23 @@ namespace BrickbreakerBase
             return true;
         }
 
+        /// <summary>
+        /// True when the upgrade's unlock is met by the saved progress but was not at run start,
+        /// i.e. it was earned during the current run (the game over screen announces it).
+        /// </summary>
+        public bool IsNewlyUnlocked(UpgradeDefinition definition)
+        {
+            if (definition == _config.Explode)
+            {
+                return !_explodeUnlocked && _save.GetInt(MaxWaveReachedKey, 0) >= _config.ExplodeUnlockWave;
+            }
+            if (definition == _config.Barrier)
+            {
+                return !_barrierUnlocked && _save.GetInt(BossKillsKey, 0) >= _config.BarrierUnlockBossKills;
+            }
+            return false;
+        }
+
         /// <summary>Records the HUD wave the run has reached; saved at once, effective next run.</summary>
         public void RecordWaveReached(int hudWave)
         {

@@ -69,7 +69,7 @@ Brick HP grows quadratically with the wave. Tank bricks (2× HP) start at wave 5
 - [x] HP breach (lose 1 HP, clear the bottom 3 rows) and game over
 - [x] Coins and the ball shop (1 ball for 40, 6 balls for 220)
 - [x] Main menu, HUD (score, wave, coins, HP, balls), game over screen
-- [ ] XP and the level-up draft: 9 skills, 4 passives, 4 + 3 slots, level 5 cap
+- [x] XP and the level-up draft: 9 skills, 4 passives, 4 + 3 slots, level 5 cap
 - [x] Boss bricks (2×2, every 10 waves, random rule) with chest evolutions (thin stand-in)
 
 ## Your systems

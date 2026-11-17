@@ -71,6 +71,33 @@ namespace BrickbreakerBase
             ballCountText = UIFactory.CreateText(gameHud, "BallCount", "x0", 44f, TextAlignmentOptions.Center, Light);
             UIFactory.Anchor(ballCountText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(300f, 60f));
 
+            // ---- Top, under score/wave: XP bar + level (Story 006) ----
+            XpHUD xpHud = controllers.AddComponent<XpHUD>();
+
+            xpHud.LevelText = UIFactory.CreateText(gameHud, "XpLevel", "LV 1", 34f, TextAlignmentOptions.MidlineLeft, Light);
+            UIFactory.Anchor(xpHud.LevelText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -150f), new Vector2(150f, 42f));
+
+            xpHud.BackImage = UIFactory.CreateImage(gameHud, "XpBar", Color.white);
+            UIFactory.SetAnchors(xpHud.BackImage.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(200f, -192f), new Vector2(-40f, -150f));
+
+            xpHud.FillImage = UIFactory.CreateImage(xpHud.BackImage.transform, "Fill", Color.white);
+            UIFactory.SetAnchors(xpHud.FillImage.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+
+            xpHud.ProgressText = UIFactory.CreateText(xpHud.BackImage.transform, "Progress", "", 26f, TextAlignmentOptions.Center, Light);
+            UIFactory.Stretch(xpHud.ProgressText.rectTransform);
+
+            // ---- Top, under the XP bar: owned skills (4) and passives (3) ----
+            UpgradesHUD upgradesHud = controllers.AddComponent<UpgradesHUD>();
+            upgradesHud.SkillContainer = CreateSlotRow(gameHud, "SkillSlots", -205f);
+            upgradesHud.PassiveContainer = CreateSlotRow(gameHud, "PassiveSlots", -279f);
+
+            // ---- Top, under the slots: boss danger warning and chest / evolution banner (hidden until needed) ----
+            BossWarningHUD bossWarningHud = controllers.AddComponent<BossWarningHUD>();
+            bossWarningHud.WarningRoot = CreateBanner(gameHud, "BossWarning", -360f, 64f, 34f, out bossWarningHud.WarningText);
+
+            ChestHUD chestHud = controllers.AddComponent<ChestHUD>();
+            chestHud.BannerRoot = CreateBanner(gameHud, "ChestBanner", -440f, 110f, 38f, out chestHud.BannerText);
+
             // ---- Main menu (drawn above the game HUD) ----
             Image menuPanel = UIFactory.CreatePanel(canvasRoot, "MainMenu");
 
@@ -94,29 +121,38 @@ namespace BrickbreakerBase
             TMP_Text time = CreateStatLine(overPanel.transform, "Time", 50f);
             TMP_Text bricks = CreateStatLine(overPanel.transform, "Bricks", -10f);
 
+            // Story 006: saved bests and the new-unlock message, between the run stats and the buttons.
+            TMP_Text bestScore = CreateStatLine(overPanel.transform, "BestScore", -90f);
+            TMP_Text bestWave = CreateStatLine(overPanel.transform, "BestWave", -150f);
+
+            TMP_Text newUnlock = UIFactory.CreateText(overPanel.transform, "NewUnlock", "", 52f, TextAlignmentOptions.Center, new Color(1f, 0.84f, 0.1f, 1f));
+            UIFactory.Anchor(newUnlock.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -225f), new Vector2(1000f, 70f));
+            newUnlock.enableAutoSizing = true;
+            newUnlock.fontSizeMin = 28f;
+            newUnlock.fontSizeMax = 52f;
+            newUnlock.fontStyle = FontStyles.Bold;
+
             Button restartButton = UIFactory.CreateButton(overPanel.transform, "Restart", "RESTART", new Vector2(340f, 90f), out TMP_Text restartLabel);
-            UIFactory.Anchor((RectTransform)restartButton.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-200f, -150f), new Vector2(340f, 90f));
+            UIFactory.Anchor((RectTransform)restartButton.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-200f, -340f), new Vector2(340f, 90f));
 
             Button menuButton = UIFactory.CreateButton(overPanel.transform, "Menu", "MENU", new Vector2(340f, 90f), out TMP_Text menuLabel);
-            UIFactory.Anchor((RectTransform)menuButton.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(200f, -150f), new Vector2(340f, 90f));
+            UIFactory.Anchor((RectTransform)menuButton.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(200f, -340f), new Vector2(340f, 90f));
 
-            // ---- Level-up draft (placeholder, Story 001; the real screen is Story 006) ----
+            // ---- Level-up draft (Story 006): three tall cards stacked vertically so they fit portrait and landscape ----
             Image draftPanel = UIFactory.CreatePanel(canvasRoot, "LevelUpDraft");
-
-            TMP_Text draftTitle = UIFactory.CreateText(draftPanel.transform, "Title", "LEVEL UP - PICK ONE", 80f, TextAlignmentOptions.Center, Light);
-            UIFactory.Anchor(draftTitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 300f), new Vector2(1400f, 110f));
 
             DraftHUD draftHud = controllers.AddComponent<DraftHUD>();
             draftHud.PopupRoot = draftPanel.gameObject;
-            draftHud.OptionButtons = new Button[3];
-            draftHud.OptionLabels = new TMP_Text[3];
+            draftHud.TitleText = UIFactory.CreateText(draftPanel.transform, "Title", "", 70f, TextAlignmentOptions.Center, Light);
+            UIFactory.Anchor(draftHud.TitleText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 440f), new Vector2(1000f, 100f));
+            draftHud.TitleText.enableAutoSizing = true;
+            draftHud.TitleText.fontSizeMin = 36f;
+            draftHud.TitleText.fontSizeMax = 70f;
 
+            draftHud.Cards = new DraftCard[3];
             for (int i = 0; i < 3; i++)
             {
-                Button option = UIFactory.CreateButton(draftPanel.transform, "Option" + i, "", new Vector2(480f, 220f), out TMP_Text optionLabel);
-                UIFactory.Anchor((RectTransform)option.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2((i - 1) * 520f, 0f), new Vector2(480f, 220f));
-                draftHud.OptionButtons[i] = option;
-                draftHud.OptionLabels[i] = optionLabel;
+                draftHud.Cards[i] = CreateDraftCard(draftPanel.transform, i, (1 - i) * 250f);
             }
 
             draftPanel.gameObject.SetActive(false);
@@ -137,8 +173,79 @@ namespace BrickbreakerBase
             gameOverHud.TotalWaveText = wave;
             gameOverHud.DurationText = time;
             gameOverHud.TotalBricksDestroyedText = bricks;
+            gameOverHud.BestScoreText = bestScore;
+            gameOverHud.BestWaveText = bestWave;
+            gameOverHud.NewUnlockText = newUnlock;
 
             overPanel.gameObject.SetActive(false);
+        }
+
+        // A left-aligned row of upgrade slot chips; UpgradesHUD fills it.
+        private static RectTransform CreateSlotRow(Transform parent, string name, float y)
+        {
+            RectTransform row = UIFactory.CreateRect(name, parent);
+            UIFactory.Anchor(row, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, y), new Vector2(1000f, 64f));
+
+            HorizontalLayoutGroup layout = row.gameObject.AddComponent<HorizontalLayoutGroup>();
+            layout.spacing = 10f;
+            layout.childAlignment = TextAnchor.UpperLeft;
+            layout.childControlWidth = false;
+            layout.childControlHeight = false;
+            layout.childForceExpandWidth = false;
+            layout.childForceExpandHeight = false;
+            return row;
+        }
+
+        // A top-center text banner on a dark backdrop, inactive until its HUD shows it. Returns the backdrop.
+        private static GameObject CreateBanner(Transform parent, string name, float y, float height, float fontSize, out TMP_Text text)
+        {
+            Image backdrop = UIFactory.CreateImage(parent, name, new Color(0f, 0f, 0f, 0.65f));
+            UIFactory.Anchor(backdrop.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(1000f, height));
+
+            text = UIFactory.CreateText(backdrop.transform, "Text", "", fontSize, TextAlignmentOptions.Center, Light);
+            UIFactory.SetAnchors(text.rectTransform, Vector2.zero, Vector2.one, new Vector2(12f, 4f), new Vector2(-12f, -4f));
+            text.enableAutoSizing = true;
+            text.fontSizeMin = 20f;
+            text.fontSizeMax = fontSize;
+            text.fontStyle = FontStyles.Bold;
+
+            backdrop.gameObject.SetActive(false);
+            return backdrop.gameObject;
+        }
+
+        // One draft card (880x230): accent stripe on the left; name on top, kind + level below it,
+        // then what the next level changes. The Button's own empty label is left unused.
+        private static DraftCard CreateDraftCard(Transform parent, int index, float y)
+        {
+            DraftCard card = new DraftCard();
+            card.Button = UIFactory.CreateButton(parent, "Card" + index, "", new Vector2(880f, 230f), out TMP_Text unusedLabel);
+            UIFactory.Anchor((RectTransform)card.Button.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(880f, 230f));
+            Transform cardRoot = card.Button.transform;
+
+            card.Accent = UIFactory.CreateImage(cardRoot, "Accent", Color.white);
+            UIFactory.SetAnchors(card.Accent.rectTransform, Vector2.zero, new Vector2(0f, 1f), Vector2.zero, new Vector2(16f, 0f));
+
+            card.NameText = UIFactory.CreateText(cardRoot, "Name", "", 44f, TextAlignmentOptions.MidlineLeft, Light);
+            UIFactory.SetAnchors(card.NameText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(40f, -64f), new Vector2(-24f, -8f));
+            card.NameText.enableAutoSizing = true;
+            card.NameText.fontSizeMin = 24f;
+            card.NameText.fontSizeMax = 44f;
+            card.NameText.fontStyle = FontStyles.Bold;
+
+            card.KindText = UIFactory.CreateText(cardRoot, "Kind", "", 28f, TextAlignmentOptions.MidlineLeft, Dim);
+            UIFactory.SetAnchors(card.KindText.rectTransform, new Vector2(0f, 1f), new Vector2(0.5f, 1f), new Vector2(40f, -104f), new Vector2(0f, -66f));
+            card.KindText.fontStyle = FontStyles.Bold;
+
+            card.LevelText = UIFactory.CreateText(cardRoot, "Level", "", 28f, TextAlignmentOptions.MidlineRight, Light);
+            UIFactory.SetAnchors(card.LevelText.rectTransform, new Vector2(0.5f, 1f), new Vector2(1f, 1f), new Vector2(0f, -104f), new Vector2(-24f, -66f));
+
+            card.ChangeText = UIFactory.CreateText(cardRoot, "Change", "", 28f, TextAlignmentOptions.TopLeft, Dim);
+            UIFactory.SetAnchors(card.ChangeText.rectTransform, Vector2.zero, new Vector2(1f, 1f), new Vector2(40f, 8f), new Vector2(-24f, -110f));
+            card.ChangeText.enableAutoSizing = true;
+            card.ChangeText.fontSizeMin = 18f;
+            card.ChangeText.fontSizeMax = 28f;
+
+            return card;
         }
 
         private static TMP_Text CreateStatLine(Transform parent, string name, float y)

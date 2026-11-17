@@ -250,6 +250,94 @@ namespace BrickbreakerBase
         /// <summary>Barrier stays out of the draft until the player has killed this many bosses in total, across runs.</summary>
         public int BarrierUnlockBossKills = 1;
 
+        [Header("Story 006 upgrade UI (placeholder playtest values)")]
+        /// <summary>UI accent colour for skills (draft card stripe, HUD slot tint).</summary>
+        public Color UiSkillColor = new Color(0.35f, 0.6f, 1f, 1f);
+
+        /// <summary>UI accent colour for passives.</summary>
+        public Color UiPassiveColor = new Color(0.4f, 0.85f, 0.5f, 1f);
+
+        /// <summary>UI accent colour for evolved skills and evolution draft cards.</summary>
+        public Color UiEvolutionColor = new Color(1f, 0.84f, 0.1f, 1f);
+
+        /// <summary>Kind tag shown on a skill card.</summary>
+        public string SkillLabel = "SKILL";
+
+        /// <summary>Kind tag shown on a passive card.</summary>
+        public string PassiveLabel = "PASSIVE";
+
+        /// <summary>Kind tag shown on an evolution card.</summary>
+        public string EvolutionLabel = "EVOLUTION";
+
+        /// <summary>Draft screen title for a level-up or free draft.</summary>
+        public string DraftTitle = "LEVEL UP - PICK ONE";
+
+        /// <summary>Draft screen title when the options are evolutions (boss chest).</summary>
+        public string EvolutionDraftTitle = "EVOLUTION - PICK ONE";
+
+        /// <summary>Level line of a card for an upgrade the player does not own yet. {0} = the level it starts at.</summary>
+        public string DraftNewLevelFormat = "NEW  Lv {0}";
+
+        /// <summary>Level line of a card for an owned upgrade. {0} = current level, {1} = next level.</summary>
+        public string DraftLevelFormat = "Lv {0} > {1}";
+
+        /// <summary>HUD XP bar level label. {0} = character level.</summary>
+        public string XpLevelFormat = "LV {0}";
+
+        /// <summary>HUD XP bar progress label. {0} = XP into this level, {1} = XP needed for the next.</summary>
+        public string XpProgressFormat = "{0} / {1}";
+
+        /// <summary>HUD XP bar fill colour.</summary>
+        public Color XpBarFillColor = new Color(0.35f, 0.8f, 1f, 1f);
+
+        /// <summary>HUD XP bar background colour.</summary>
+        public Color XpBarBackColor = new Color(0.15f, 0.17f, 0.22f, 0.9f);
+
+        /// <summary>HUD slot level label. {0} = level.</summary>
+        public string SlotLevelFormat = "Lv {0}";
+
+        /// <summary>HUD slot level label at the upgrade's max level.</summary>
+        public string SlotMaxLabel = "MAX";
+
+        /// <summary>HUD label of a slot with nothing in it.</summary>
+        public string EmptySlotLabel = "-";
+
+        /// <summary>HUD colour of an empty slot.</summary>
+        public Color EmptySlotColor = new Color(0.2f, 0.22f, 0.28f, 0.6f);
+
+        /// <summary>Boss warning shown while a boss is within BossDangerLeadWaves of the bottom. {0} = waves left (2 or more).</summary>
+        public string BossWarningText = "BOSS REACHES THE BOTTOM IN {0} WAVES";
+
+        /// <summary>Boss warning when the boss will breach on the very next wave.</summary>
+        public string BossWarningNextText = "BOSS REACHES THE BOTTOM NEXT WAVE";
+
+        /// <summary>Boss warning text colour.</summary>
+        public Color BossWarningColor = new Color(1f, 0.35f, 0.3f, 1f);
+
+        /// <summary>Chest banner when the chest queued an evolution draft. {0} = coin bonus.</summary>
+        public string ChestEvolutionText = "BOSS CHEST: EVOLUTION + {0} COINS";
+
+        /// <summary>Chest banner when the chest gave a free draft. {0} = coin bonus.</summary>
+        public string ChestFreeDraftText = "BOSS CHEST: FREE UPGRADE + {0} COINS";
+
+        /// <summary>Banner line after a skill evolved. {0} = old name, {1} = new name.</summary>
+        public string EvolvedText = "EVOLVED: {0} > {1}";
+
+        /// <summary>Chest / evolution banner text colour.</summary>
+        public Color ChestBannerColor = new Color(1f, 0.84f, 0.1f, 1f);
+
+        /// <summary>Seconds the chest / evolution banner stays up. Does not count down while a draft is open.</summary>
+        public float ChestBannerSeconds = 3f;
+
+        /// <summary>Game over line for the saved best score. {0} = score.</summary>
+        public string BestScoreText = "Best score: {0}";
+
+        /// <summary>Game over line for the saved best wave. {0} = HUD wave.</summary>
+        public string BestWaveText = "Best wave: {0}";
+
+        /// <summary>Game over message for an unlock earned this run. {0} = upgrade name(s), comma separated.</summary>
+        public string NewUnlockText = "NEW UNLOCK: {0}";
+
         [Header("DEBUG: start loadout (editor / development builds only)")]
         /// <summary>
         /// DEBUG / TESTING AID. When true, every run (each Play / restart) starts with the upgrades in

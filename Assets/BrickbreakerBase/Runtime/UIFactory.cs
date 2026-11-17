@@ -46,6 +46,15 @@ namespace BrickbreakerBase
             rect.sizeDelta = size;
         }
 
+        // Anchors the rect to a (possibly stretched) region of its parent; offsets are pixel insets from those anchors.
+        public static void SetAnchors(RectTransform rect, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax)
+        {
+            rect.anchorMin = anchorMin;
+            rect.anchorMax = anchorMax;
+            rect.offsetMin = offsetMin;
+            rect.offsetMax = offsetMax;
+        }
+
         public static void Stretch(RectTransform rect)
         {
             rect.anchorMin = Vector2.zero;

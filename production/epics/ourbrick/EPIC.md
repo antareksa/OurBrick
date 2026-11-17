@@ -22,5 +22,5 @@ evolutions, then meta, UI polish last. Story 005 (meta) is the first to drop if 
 | 003 | Boss brick (1×1, Regenerating, chest) | Integration | Complete | N/A |
 | 004 | Evolutions: Storm and Fortress | Logic | Complete | N/A |
 | 005 | Meta-progression: saved bests and two unlocks | Integration | Complete | N/A |
-| 006 | Upgrade UI | UI | Ready | N/A |
+| 006 | Upgrade UI | UI | Complete | N/A |
 | 007 | Tuning pass | Config/Data | Ready | N/A |
