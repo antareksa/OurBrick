@@ -24,3 +24,4 @@ evolutions, then meta, UI polish last. Story 005 (meta) is the first to drop if 
 | 005 | Meta-progression: saved bests and two unlocks | Integration | Complete | N/A |
 | 006 | Upgrade UI | UI | Complete | N/A |
 | 007 | Tuning pass | Config/Data | Complete | N/A |
+| 008 | Adjust the game field (taller field, pull-to-aim) | Integration | Complete | N/A |

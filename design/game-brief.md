@@ -71,6 +71,7 @@ Brick HP grows quadratically with the wave. Tank bricks (2× HP) start at wave 5
 - [x] Main menu, HUD (score, wave, coins, HP, balls), game over screen
 - [x] XP and the level-up draft: 9 skills, 4 passives, 4 + 3 slots, level 5 cap
 - [x] Boss bricks (2×2, every 10 waves, random rule) with chest evolutions (thin stand-in)
+- [x] Taller field and pull-to-aim: breach line one row lower, spawn row and top wall one row higher, aim by pulling along the bottom row (slingshot)
 
 ## Your systems
 - run upgrades · thin stand-in (by 2026-12-16: 4 skills, 2 passives — see `design/run-upgrades.md` → Deadline scope)

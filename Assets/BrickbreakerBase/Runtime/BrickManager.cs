@@ -16,12 +16,16 @@ namespace BrickbreakerBase
         public BrickController BrickPrefab;
 
         // World position of grid cell (0,0), and world distance between adjacent cells. Columns
-        // 1-6 at x = -2.5..2.5, rows 0 (bottom) to SpawnRow (top).
+        // 1-6 at x = -2.5..2.5, rows 0 (bottom) to SpawnRow (top). Story 008: 9 rows (0..8); row 0
+        // is the breach row (centre y = -4.5, the danger line sits under it at y = -5).
         [Header("Grid")]
-        public Vector2 GridOrigin = new Vector2(-3.5f, -3.5f);
+        [Tooltip("World position of cell (0,0). Y is the centre of the breach row (BottomRow).")]
+        public Vector2 GridOrigin = new Vector2(-3.5f, -4.5f);
         public Vector2 CellSize = new Vector2(1f, 1f);
-        public int SpawnRow = 6;
+        [Tooltip("Row new bricks spawn on; with BottomRow it sets the row count (SpawnRow - BottomRow + 1).")]
+        public int SpawnRow = 8;
         public Vector2Int SpawnColumnRange = new Vector2Int(1, 6);
+        [Tooltip("Lowest grid row: bricks that reach it breach.")]
         public int BottomRow = 0;
 
         [Header("Descend")]

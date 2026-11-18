@@ -20,15 +20,22 @@ namespace BrickbreakerBase.EditorTools
         // There is deliberately no floor -- balls fall out the bottom and are returned.
         private static readonly Color WallColor = new Color(0.18f, 0.2f, 0.28f, 1f);
         private static readonly Color DangerLineColor = new Color(1f, 1f, 1f, 0.25f);
-        private static readonly Vector3 CollectPointPosition = new Vector3(-4.6f, -5.4f, 0f);
+        private static readonly Vector3 CollectPointPosition = new Vector3(-4.6f, -6.4f, 0f);
         private static readonly Color PipColor = new Color(0.9f, 0.25f, 0.3f, 1f);
-        private const float LauncherY = -4.4f;
+
+        // Story 008: 8 brick rows (y -4.5..3.5 centres, breach row at -4.5), danger line at -5, top
+        // wall one row higher (centre 5.5). The launcher sits in the strip under the danger line.
+        private const float DangerLineY = -5f;
+        private const float TopWallY = 5.5f;
+        private const float LauncherY = -5.5f;
         private const float AimDotsPerUnit = 4f;
         private const float BallSpeed = 7f;
 
         // Camera framing the field (orthographic).
-        private const float CameraSize = 5.8f;
-        private static readonly Vector3 CameraPosition = new Vector3(0f, -0.25f, -10f);
+        // Shows y -6.2..6.2: top wall (up to 6), launcher strip (down to -6) with margin. Width at
+        // 9:16 is 6.98, still more than the 6-wide playfield.
+        private const float CameraSize = 6.2f;
+        private static readonly Vector3 CameraPosition = new Vector3(0f, 0f, -10f);
         private static readonly Color BackgroundColor = new Color(0.07f, 0.08f, 0.12f, 1f);
 
         private static Sprite _square;
@@ -180,10 +187,10 @@ namespace BrickbreakerBase.EditorTools
 
             WorldFactory.CreateWall("WallLeft", new Vector2(-3.5f, 0f), new Vector2(1f, 14f), WallColor, world);
             WorldFactory.CreateWall("WallRight", new Vector2(3.5f, 0f), new Vector2(1f, 14f), WallColor, world);
-            WorldFactory.CreateWall("WallTop", new Vector2(0f, 4.5f), new Vector2(8f, 1f), WallColor, world);
+            WorldFactory.CreateWall("WallTop", new Vector2(0f, TopWallY), new Vector2(8f, 1f), WallColor, world);
 
             // Danger line under the bottom brick row -- visual only.
-            WorldFactory.CreateLine("DangerLine", new Vector2(0f, -4f), new Vector2(6f, 0.04f), DangerLineColor, world);
+            WorldFactory.CreateLine("DangerLine", new Vector2(0f, DangerLineY), new Vector2(6f, 0.04f), DangerLineColor, world);
 
             Transform collectPoint = new GameObject("CollectPoint").transform;
             collectPoint.SetParent(world, false);

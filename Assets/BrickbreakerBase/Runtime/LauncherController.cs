@@ -6,8 +6,8 @@ using UnityEngine.EventSystems;
 
 namespace BrickbreakerBase
 {
-    // Aiming, input and firing. Drag inside the field to aim (a dotted preview line shows where
-    // the ball will hit), release to fire every ball one after another from the launch point.
+    // Aiming, input and firing. Press on the bottom row strip and pull sideways like a slingshot to
+    // aim (a dotted preview line shows where the ball will hit), release to fire every ball one after another from the launch point.
     public class LauncherController : MonoBehaviour
     {
         public Transform LaunchPosition;
@@ -27,10 +27,19 @@ namespace BrickbreakerBase
         public SpriteRenderer AimEndMarker;
         public float AimLineMaxDistance = 20f;
 
-        // Aiming can only START inside this rectangle (roughly the playable field).
-        [Header("Input restriction")]
-        public Vector2 InputZoneMin = new Vector2(-3f, -6f);
-        public Vector2 InputZoneMax = new Vector2(3f, 4f);
+        // Slingshot aiming (Story 008): a press must START on the bottom-most row strip -- the strip
+        // under the breach line that holds the launcher -- and the horizontal pull away from the
+        // press point sets the angle, opposite to the drag direction.
+        [Header("Slingshot aiming")]
+        [Tooltip("Half the height (world units) of the start strip, centred on the launcher's Y.")]
+        public float StripHalfHeight = 0.5f;
+        [Tooltip("Half the width (world units) of the start strip, centred on x = 0 (the playfield is 6 wide).")]
+        public float StripHalfWidth = 3f;
+        [Tooltip("Degrees of aim tilt per world unit of horizontal pull.")]
+        public float AimDegreesPerUnit = 20f;
+        [Tooltip("Pulls shorter than this (world units) are not a valid aim, so a tap does not fire.")]
+        public float MinPullDistance = 0.2f;
+        [Tooltip("Largest aim tilt from straight up, in degrees; longer pulls are clamped to it.")]
         public float MaxAimAngle = 75f;
 
         public UnityEvent OnShotFinished = new UnityEvent();
@@ -39,6 +48,7 @@ namespace BrickbreakerBase
         private Vector2 _direction;
         private bool _isPickingTarget;
         private bool _isAimValid;
+        private float _pressX;
 
         private int _activeBallCount;
         private bool _allLaunchedThisShot;
@@ -53,6 +63,8 @@ namespace BrickbreakerBase
         public void InitializeLauncher(LaunchManager launchManager)
         {
             _launchManager = launchManager;
+            if (Camera == null) Camera = Camera.main;
+            if (LaunchPosition == null) LaunchPosition = transform;
             _launchManager.OnBallAdded.AddListener(HandleBallAdded);
 
             _initialLaunchPosition = LaunchPosition.position;
@@ -82,25 +94,25 @@ namespace BrickbreakerBase
             if (PointerInput.PressedThisFrame)
             {
                 bool overUI = IsPointerOverUI();
-                bool withinZone = IsWithinInputZone();
+                bool onStrip = IsOnStartStrip();
                 bool isAiming = GameManager.Instance.StateMachine.CurrentState == GameState.Aiming;
-                _isPickingTarget = !overUI && withinZone && isAiming;
+                _isPickingTarget = !overUI && onStrip && isAiming;
+                if (_isPickingTarget) _pressX = Camera.ScreenToWorldPoint(PointerInput.Position).x;
+                _isAimValid = false;
             }
 
             if (_isPickingTarget && PointerInput.IsPressed)
             {
-                Vector3 worldPos = Camera.ScreenToWorldPoint(PointerInput.Position);
-                worldPos.z = LaunchPosition.position.z;
-                Vector2 rawDirection = ((Vector2)worldPos - (Vector2)LaunchPosition.position).normalized;
+                // Slingshot: pulling left (negative pull) tilts the shot right (negative angle),
+                // pulling right tilts it left. Angle is measured CCW from straight up.
+                float pull = Camera.ScreenToWorldPoint(PointerInput.Position).x - _pressX;
+                _isAimValid = Mathf.Abs(pull) >= MinPullDistance;
 
-                float angle = Vector2.SignedAngle(Vector2.up, rawDirection);
-                _isAimValid = angle >= -MaxAimAngle && angle <= MaxAimAngle;
-
-                // Out of range disables aiming entirely (no clamp-to-edge) -- direction/line just
-                // freeze at the last valid value until the drag comes back within MaxAimAngle.
+                // Too short a pull is not a valid aim: no line, and releasing does not fire.
                 if (_isAimValid)
                 {
-                    _direction = rawDirection;
+                    float angle = Mathf.Clamp(pull * AimDegreesPerUnit, -MaxAimAngle, MaxAimAngle);
+                    _direction = Quaternion.Euler(0f, 0f, angle) * Vector2.up;
                     UpdateAimLine();
                 }
                 else
@@ -126,12 +138,13 @@ namespace BrickbreakerBase
             return EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
         }
 
-        private bool IsWithinInputZone()
+        // The start strip: the bottom-most row, centred on the launcher's Y (below the breach line).
+        private bool IsOnStartStrip()
         {
             Vector3 worldPos = Camera.ScreenToWorldPoint(PointerInput.Position);
 
-            return worldPos.x >= InputZoneMin.x && worldPos.x <= InputZoneMax.x
-                && worldPos.y >= InputZoneMin.y && worldPos.y <= InputZoneMax.y;
+            return Mathf.Abs(worldPos.x) <= StripHalfWidth
+                && Mathf.Abs(worldPos.y - LaunchPosition.position.y) <= StripHalfHeight;
         }
 
         // Shows where the ball will actually hit -- not just a straight line to wherever the
