@@ -5,7 +5,6 @@ namespace BrickbreakerBase
         MainMenu,
         Aiming,
         Shooting,
-        CheckCoin,
         AdvanceWave,
         SpawnWave,
         GameOver,

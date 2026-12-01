@@ -4,31 +4,27 @@ using UnityEngine.Events;
 
 namespace BrickbreakerBase
 {
-    // Owns the roster of balls available to launch -- separate from LauncherController, which owns
-    // aiming/input/firing. The place to plug in different ball types later (e.g. a gacha roll in
-    // AddBall instead of always creating a basic ball).
+    // Owns the balls -- the permanent roster plus a pool of temporary phantom balls -- separate
+    // from LauncherController, which owns aiming/input/firing.
     public class LaunchManager : MonoBehaviour
     {
         public LauncherController LauncherController;
 
-        // Spawned once per ball in the roster.
+        // Spawned once per ball.
         public BallController BallPrefab;
 
         public float BallSpeed = 7f;
 
-        // Flat per-bundle costs, not a per-ball rate -- 6 balls isn't just 6x the 1-ball price,
-        // it's a discounted bundle.
-        public int OneBallCost = 40;
-        public int SixBallCost = 220;
-
         public UnityEvent<BallController> OnBallAdded = new UnityEvent<BallController>();
 
         private readonly List<BallController> _balls = new List<BallController>();
+        private readonly List<BallController> _phantoms = new List<BallController>();
 
         public IReadOnlyList<BallController> Balls => _balls;
+        public IReadOnlyList<BallController> Phantoms => _phantoms;
 
-        // Destroys every owned ball and rebuilds the starting roster (one basic ball) -- used at
-        // game start and on restart, so balls bought before losing don't carry into the next run.
+        // Destroys every owned ball and rebuilds the starting roster -- used at game start and on
+        // restart, so balls gained before losing don't carry into the next run.
         public void ResetRoster()
         {
             foreach (BallController ball in _balls)
@@ -37,49 +33,41 @@ namespace BrickbreakerBase
             }
             _balls.Clear();
 
-            AddBall();
+            int count = GameManager.Instance.Config.StartingBalls;
+            for (int i = 0; i < count; i++) AddBall();
         }
 
         public BallController AddBall()
         {
-            BallController ball = Instantiate(BallPrefab, transform);
-
-            // Skills read their level from the run state on every hit, so adding the effect to
-            // each ball here makes upgrades apply to every ball, including ones bought later.
-            if (ball.GetComponent<ChainLightningHitEffect>() == null) ball.gameObject.AddComponent<ChainLightningHitEffect>();
-            if (ball.GetComponent<RowBlastHitEffect>() == null) ball.gameObject.AddComponent<RowBlastHitEffect>();
-            ball.Configure(BallSpeed);
-            ball.Stop();
-            ball.name = $"Ball_{_balls.Count}";
-
+            BallController ball = Create($"Ball_{_balls.Count}");
             _balls.Add(ball);
             OnBallAdded?.Invoke(ball);
-
             return ball;
         }
 
-        // Only 1-ball and 6-ball bundles have a defined price -- anything else falls back to the
-        // 1-ball rate times quantity.
-        public int GetBallCost(int totalBall)
+        // An idle phantom ball, creating one when needed. Null when the safety cap is reached.
+        public BallController GetPhantom()
         {
-            if (totalBall == 6) return SixBallCost;
-            return OneBallCost * totalBall;
-        }
-
-        public bool IsCanBuyBall(int totalBall)
-        {
-            return GameManager.Instance.GetCoin() >= GetBallCost(totalBall);
-        }
-
-        public void BuyBall(int totalBall)
-        {
-            if (!IsCanBuyBall(totalBall)) return;
-            if (!GameManager.Instance.TrySpendCoin(GetBallCost(totalBall))) return;
-
-            for (int i = 0; i < totalBall; i++)
+            foreach (BallController phantom in _phantoms)
             {
-                AddBall();
+                if (!phantom.gameObject.activeSelf) return phantom;
             }
+
+            if (_phantoms.Count >= GameManager.Instance.Config.MaxPhantomsAlive) return null;
+
+            BallController ball = Create($"Phantom_{_phantoms.Count}");
+            _phantoms.Add(ball);
+            OnBallAdded?.Invoke(ball);
+            return ball;
+        }
+
+        private BallController Create(string ballName)
+        {
+            BallController ball = Instantiate(BallPrefab, transform);
+            ball.Configure(BallSpeed);
+            ball.Stop();
+            ball.name = ballName;
+            return ball;
         }
     }
 }

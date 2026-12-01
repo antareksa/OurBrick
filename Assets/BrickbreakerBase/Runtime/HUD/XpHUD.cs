@@ -4,11 +4,7 @@ using UnityEngine.UI;
 
 namespace BrickbreakerBase
 {
-    /// <summary>
-    /// HUD XP bar and character level (Story 006). Display only: refreshes whenever
-    /// RunUpgradeState raises OnChanged (XP from a brick kill, a level-up, a run reset). Lives on
-    /// the always-active HudControllers object.
-    /// </summary>
+    /// <summary>HUD XP bar and character level. Display only.</summary>
     public class XpHUD : MonoBehaviour
     {
         public Image BackImage;
@@ -19,36 +15,29 @@ namespace BrickbreakerBase
         public TMP_Text LevelText;
         public TMP_Text ProgressText;
 
-        private RunUpgradeState _upgrades;
+        private PowerState _powers;
 
         private void Start()
         {
             GameManager gm = GameManager.Instance;
-            if (gm == null || gm.RunUpgrades == null) return;
+            if (gm == null || gm.Powers == null) return;
 
-            _upgrades = gm.RunUpgrades;
-            BackImage.color = _upgrades.Config.XpBarBackColor;
-            FillImage.color = _upgrades.Config.XpBarFillColor;
-
-            _upgrades.OnChanged.AddListener(Refresh);
+            _powers = gm.Powers;
+            _powers.OnChanged.AddListener(Refresh);
             Refresh();
         }
 
         private void OnDestroy()
         {
-            if (_upgrades != null) _upgrades.OnChanged.RemoveListener(Refresh);
+            if (_powers != null) _powers.OnChanged.RemoveListener(Refresh);
         }
 
         private void Refresh()
         {
-            RunUpgradeConfig config = _upgrades.Config;
-            int needed = config.GetXpToNextLevel(_upgrades.Level);
-            bool hasThreshold = needed != int.MaxValue;
-            float fraction = hasThreshold ? Mathf.Clamp01(_upgrades.Xp / (float)needed) : 0f;
-
-            FillImage.rectTransform.anchorMax = new Vector2(fraction, 1f);
-            LevelText.text = string.Format(config.XpLevelFormat, _upgrades.Level);
-            ProgressText.text = hasThreshold ? string.Format(config.XpProgressFormat, _upgrades.Xp, needed) : "";
+            float needed = _powers.Config.GetXpToNextLevel(_powers.Level);
+            FillImage.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(_powers.Xp / needed), 1f);
+            LevelText.text = "LV " + _powers.Level;
+            ProgressText.text = _powers.Xp.ToString("0.#") + " / " + needed;
         }
     }
 }

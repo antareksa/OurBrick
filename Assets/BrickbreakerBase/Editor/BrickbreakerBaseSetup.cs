@@ -26,7 +26,7 @@ namespace BrickbreakerBase.EditorTools
             if (Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode) return;
 
             EnsureBouncyTag();
-            UpgradeAssetBuilder.EnsureAssets();
+            PowerAssetBuilder.EnsureAsset();
             CheckTextMeshProEssentials(false);
         }
 
@@ -34,7 +34,7 @@ namespace BrickbreakerBase.EditorTools
         private static void RunSetupFromMenu()
         {
             EnsureBouncyTag();
-            UpgradeAssetBuilder.EnsureAssets();
+            PowerAssetBuilder.EnsureAsset();
             CheckTextMeshProEssentials(true);
         }
 

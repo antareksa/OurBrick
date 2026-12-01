@@ -51,7 +51,7 @@ namespace BrickbreakerBase
             WarningRoot.SetActive(warn);
             if (!warn) return;
 
-            RunUpgradeConfig config = gm.UpgradeConfig;
+            PowerConfig config = gm.Config;
             WarningText.color = config.BossWarningColor;
             WarningText.text = soonest <= 1
                 ? config.BossWarningNextText

@@ -16,10 +16,8 @@ namespace BrickbreakerBase
         public TMP_Text DurationText;
         public TMP_Text TotalBricksDestroyedText;
 
-        // Story 006: saved bests, and the message for an unlock earned this run (hidden when none).
         public TMP_Text BestScoreText;
         public TMP_Text BestWaveText;
-        public TMP_Text NewUnlockText;
 
         protected override void Start()
         {
@@ -42,33 +40,11 @@ namespace BrickbreakerBase
             DurationText.text = "Time: " + FormatDuration(gm.GetPlayDuration());
             TotalBricksDestroyedText.text = "Bricks destroyed: " + gm.GetTotalBricksDestroyed();
 
-            ShowMeta(gm);
+            // BrickManager saves the bests before it raises OnGameOver.
+            BestScoreText.text = "Best score: " + gm.BestScore;
+            BestWaveText.text = "Best wave: " + gm.BestWave;
 
             PopupRoot.SetActive(true);
-        }
-
-        // BrickManager saves the run's bests before it raises OnGameOver, so BestScore / BestWave
-        // already include this run.
-        private void ShowMeta(GameManager gm)
-        {
-            if (gm.RunUpgrades == null) return;
-
-            RunUpgradeConfig config = gm.UpgradeConfig;
-            MetaProgression meta = gm.RunUpgrades.Meta;
-
-            BestScoreText.text = string.Format(config.BestScoreText, meta.BestScore);
-            BestWaveText.text = string.Format(config.BestWaveText, meta.BestWave);
-
-            string unlocked = "";
-            foreach (UpgradeDefinition definition in config.Pool)
-            {
-                if (definition == null || !meta.IsNewlyUnlocked(definition)) continue;
-
-                unlocked += (unlocked.Length > 0 ? ", " : "") + definition.DisplayName;
-            }
-
-            NewUnlockText.gameObject.SetActive(unlocked.Length > 0);
-            NewUnlockText.text = string.Format(config.NewUnlockText, unlocked);
         }
 
         private static string FormatDuration(float seconds)

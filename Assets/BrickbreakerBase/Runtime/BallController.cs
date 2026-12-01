@@ -35,7 +35,15 @@ namespace BrickbreakerBase
         public float WorldRadius => _worldRadius;
 
         private CircleCollider2D _collider;
-        private BaseBallHitEffect[] _hitEffects;
+        private SpriteRenderer _renderer;
+        private Color _normalColor = Color.white;
+        // Bricks currently being pierced: ignored by the sweep until the ball has left them.
+        private readonly System.Collections.Generic.List<Collider2D> _passing = new System.Collections.Generic.List<Collider2D>();
+        private int _pierceLeft;
+
+        public bool IsPhantom { get; private set; }
+        public int BonusDamage { get; private set; }
+        public Color NormalColor => _normalColor;
         private float _worldRadius;
         private Vector2 _direction;
         private bool _isMoving;
@@ -51,6 +59,8 @@ namespace BrickbreakerBase
             _collider = GetComponent<CircleCollider2D>();
             _worldRadius = _collider.radius * Mathf.Max(Mathf.Abs(transform.lossyScale.x), Mathf.Abs(transform.lossyScale.y));
             _baseSpeed = Speed;
+            _renderer = GetComponent<SpriteRenderer>();
+            if (_renderer != null) _normalColor = _renderer.color;
         }
 
         public void Configure(float speed)
@@ -68,6 +78,17 @@ namespace BrickbreakerBase
             _lastHitCollider = null;
             Speed = _baseSpeed;
             _rampTimer = 0f;
+            _passing.Clear();
+            SetRole(false, 0, 0, _normalColor);
+        }
+
+        // What this ball is for the current flight; call right after Shoot.
+        public void SetRole(bool isPhantom, int pierce, int bonusDamage, Color color)
+        {
+            IsPhantom = isPhantom;
+            _pierceLeft = pierce;
+            BonusDamage = bonusDamage;
+            if (_renderer != null) _renderer.color = color;
         }
 
         public void Stop()
@@ -87,6 +108,8 @@ namespace BrickbreakerBase
                 Speed *= RampMultiplier;
             }
 
+            ForgetPassedBricks();
+
             float remainingDistance = Speed * Time.deltaTime;
             int bounces = 0;
 
@@ -100,6 +123,19 @@ namespace BrickbreakerBase
                     remainingDistance = 0f;
                     _lastHitCollider = null;
                     break;
+                }
+
+                // Piercing: damage the brick and fly on through it instead of reflecting.
+                if (_pierceLeft > 0 && hit.collider.TryGetComponent<BrickController>(out BrickController pierced))
+                {
+                    _pierceLeft--;
+                    _passing.Add(hit.collider);
+                    transform.position += (Vector3)(_direction * hit.distance);
+                    remainingDistance -= hit.distance;
+                    _lastHitCollider = null;
+                    OnHitBrick(pierced);
+                    bounces++;
+                    continue;
                 }
 
                 float moveDistance = Mathf.Max(hit.distance - SkinWidth, 0f);
@@ -166,6 +202,7 @@ namespace BrickbreakerBase
 
                 if (hit.collider.gameObject == gameObject) continue;
                 if (hit.collider == excludeCollider) continue;
+                if (_passing.Contains(hit.collider)) continue;
                 if (hit.collider.GetComponent<BallController>() != null) continue;
 
                 if (hit.distance < closestDistance)
@@ -211,16 +248,27 @@ namespace BrickbreakerBase
             return direction - 2f * Vector2.Dot(direction, normal) * normal;
         }
 
+        private void ForgetPassedBricks()
+        {
+            for (int i = _passing.Count - 1; i >= 0; i--)
+            {
+                Collider2D passed = _passing[i];
+                bool stillInside = false;
+                if (passed != null && passed.enabled)
+                {
+                    Bounds bounds = passed.bounds;
+                    bounds.Expand(_worldRadius * 2f + SkinWidth * 2f);
+                    stillInside = bounds.Contains(new Vector3(transform.position.x, transform.position.y, bounds.center.z));
+                }
+                if (!stillInside) _passing.RemoveAt(i);
+            }
+        }
+
         private void OnHitBrick(BrickController brickController)
         {
             if (brickController == null) return;
 
-            if (_hitEffects == null) _hitEffects = GetComponents<BaseBallHitEffect>();
-
-            foreach (BaseBallHitEffect hitEffect in _hitEffects)
-            {
-                hitEffect.OnHitBrick(brickController);
-            }
+            GameManager.Instance.PowerEffects.BallHit(this, brickController);
         }
     }
 }

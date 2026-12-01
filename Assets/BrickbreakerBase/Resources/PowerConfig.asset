@@ -1,0 +1,261 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: df73dec7b85d5d448932373b4ce87070, type: 3}
+  m_Name: PowerConfig
+  m_EditorClassIdentifier: 
+  StartingHealth: 100
+  StartingBalls: 1
+  BallDamage: 1
+  XpPerBrick: 1
+  XpFirstLevel: 8
+  XpAddedPerLevel: 4
+  OfferCount: 3
+  MaxPowerLevel: 10
+  RarityAtZeroLuck:
+  - 60
+  - 28
+  - 10
+  - 2
+  RarityAtMaxLuck:
+  - 20
+  - 35
+  - 28
+  - 17
+  MaxLuck: 100
+  ChainHitsRequired: 12
+  ChainStrikes: 3
+  ChainDamage: 5
+  ChainMinHits: 3
+  ExplosionChance: 33
+  ExplosionDamage: 5
+  ExplosionRange: 1
+  ExplosionMaxRange: 3
+  LancerBalls: 2
+  LancerPierce: 2
+  ExecutorBalls: 1
+  ExecutorBonus: 3
+  MaxPhantomsAlive: 150
+  PhantomMinAngle: 15
+  BossWaveInterval: 15
+  BossHpMultiplier: 4
+  BossDangerLeadWaves: 2
+  BossScale: 1.1
+  BossColor: {r: 0.45, g: 0.1, b: 0.55, a: 1}
+  BossOutlineColor: {r: 1, g: 0.84, b: 0.1, a: 1}
+  BossOutlineScale: 1.2
+  BossLabelColor: {r: 1, g: 0.84, b: 0.1, a: 1}
+  BossLabel: BOSS
+  BossWarningText: BOSS REACHES YOU IN {0} WAVES
+  BossWarningNextText: BOSS HITS YOU NEXT WAVE
+  BossWarningColor: {r: 1, g: 0.35, b: 0.3, a: 1}
+  LightningColor: {r: 0.4, g: 0.9, b: 1, a: 1}
+  ExplosionColor: {r: 1, g: 0.55, b: 0.1, a: 0.85}
+  PhantomBallColor: {r: 0.7, g: 0.8, b: 1, a: 0.45}
+  LancerBallColor: {r: 0.3, g: 1, b: 0.8, a: 1}
+  ExecutorBallColor: {r: 1, g: 0.35, b: 0.3, a: 1}
+  RarityColors:
+  - {r: 0.75, g: 0.78, b: 0.82, a: 1}
+  - {r: 0.35, g: 0.85, b: 0.45, a: 1}
+  - {r: 0.35, g: 0.6, b: 1, a: 1}
+  - {r: 0.8, g: 0.45, b: 1, a: 1}
+  DebugForceBossWave: 0
+  DebugStartPowers: 
+  Powers:
+  - Id: 0
+    Family: 0
+    Name: More Balls
+    Description: +{0} balls
+    Values:
+    - 1
+    - 2
+    - 3
+    - 4
+  - Id: 1
+    Family: 0
+    Name: Max Health
+    Description: Max health +{0}
+    Values:
+    - 10
+    - 20
+    - 30
+    - 40
+  - Id: 2
+    Family: 0
+    Name: XP Gain
+    Description: XP gain +{0}%
+    Values:
+    - 2.5
+    - 5
+    - 7.5
+    - 10
+  - Id: 3
+    Family: 0
+    Name: Luck
+    Description: Luck +{0} (rarer upgrades)
+    Values:
+    - 5
+    - 7.5
+    - 10
+    - 12.5
+  - Id: 4
+    Family: 1
+    Name: Vampirism
+    Description: Destroying a brick heals {0}
+    Values:
+    - 1
+    - 2
+    - 3
+    - 4
+  - Id: 5
+    Family: 2
+    Name: Phantom - Reflection
+    Description: On shot, {0} phantom balls fly in the mirrored direction
+    Values:
+    - 2
+    - 3
+    - 4
+    - 5
+  - Id: 6
+    Family: 3
+    Name: Phantom - Aftershock
+    Description: Destroying a brick spawns {0} phantom balls
+    Values:
+    - 1
+    - 2
+    - 3
+    - 4
+  - Id: 7
+    Family: 4
+    Name: Chain Lightning
+    Description: Every 12 hits, lightning strikes 3 random bricks for 5
+    Values:
+    - 1
+    - 0
+    - 0
+    - 0
+  - Id: 8
+    Family: 4
+    Name: Chain Lightning - Surge
+    Description: '{0} fewer hits needed'
+    Values:
+    - 1
+    - 2
+    - 3
+    - 0
+  - Id: 9
+    Family: 4
+    Name: Chain Lightning - Propagation
+    Description: +{0} lightning strikes
+    Values:
+    - 1
+    - 2
+    - 3
+    - 0
+  - Id: 10
+    Family: 4
+    Name: Chain Lightning - Overcharge
+    Description: Lightning damage +{0}
+    Values:
+    - 2
+    - 3
+    - 4
+    - 5
+  - Id: 11
+    Family: 5
+    Name: Explosion
+    Description: Hits have a 33% chance to damage adjacent bricks for 5
+    Values:
+    - 1
+    - 0
+    - 0
+    - 0
+  - Id: 12
+    Family: 5
+    Name: Explosion - Reach
+    Description: Explosion range +{0}
+    Values:
+    - 0
+    - 0
+    - 1
+    - 2
+  - Id: 13
+    Family: 5
+    Name: Explosion - Volatility
+    Description: Explosion chance +{0}%
+    Values:
+    - 3
+    - 5
+    - 7
+    - 9
+  - Id: 14
+    Family: 5
+    Name: Explosion - Potency
+    Description: Explosion damage +{0}
+    Values:
+    - 2
+    - 3
+    - 4
+    - 5
+  - Id: 15
+    Family: 6
+    Name: Lancer
+    Description: Your first 2 balls pierce up to 2 bricks
+    Values:
+    - 1
+    - 0
+    - 0
+    - 0
+  - Id: 16
+    Family: 6
+    Name: Lancer - Reinforcements
+    Description: +{0} Lancer balls
+    Values:
+    - 0
+    - 1
+    - 2
+    - 0
+  - Id: 17
+    Family: 6
+    Name: Lancer - Momentum
+    Description: Pierce {0} more bricks
+    Values:
+    - 0
+    - 1
+    - 2
+    - 3
+  - Id: 18
+    Family: 7
+    Name: Executor
+    Description: Your last ball deals 3 bonus damage
+    Values:
+    - 1
+    - 0
+    - 0
+    - 0
+  - Id: 19
+    Family: 7
+    Name: Executor - March
+    Description: +{0} Executor balls
+    Values:
+    - 1
+    - 2
+    - 3
+    - 4
+  - Id: 20
+    Family: 7
+    Name: Executor - Lethality
+    Description: Executor bonus damage +{0}
+    Values:
+    - 2
+    - 4
+    - 6
+    - 8

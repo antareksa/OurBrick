@@ -326,7 +326,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   HitPointText: {fileID: 9193317952997964310}
   SpriteRenderer: {fileID: 6474888706169021150}
-  GoldColor: {r: 1, g: 0.84, b: 0.1, a: 1}
   DangerColor: {r: 1, g: 0.25, b: 0.25, a: 1}
   SpawnScaleDuration: 0.3
   HitPunchScale: 1.15

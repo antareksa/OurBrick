@@ -1,0 +1,131 @@
+Brick-Breaker Roguelike
+
+# Brick-Breaker Roguelike
+
+## Target Audience
+Casual-Midcore
+
+## Aesthetics (MDA)
+
+- Chaos (Spectacle)
+Seeing dozens of balls bouncing around the field, breaking bricks here and there, creating satisfying chaos.
+
+- Strategic (Challenge & Expressions)
+The chaos is planned to some extend through smart choice of upgrades/powerups.
+
+## Design Pillars
+
+- Simple choices but still have strategic value.
+Since the targeted players are casual-midcore, offering complex choices that took them more than 30 seconds to decide is not encouraged. However, the choice itself need to be interesting and clear enough that players can visualize how each choices can benefit their current playstyle, thus adding the strategic value.
+
+- The rest can refer to the Aesthetics.
+
+## Core Loop
+Aim → Shoot balls → Ball hits brick → Brick counter decreased → Brick destroyed on 0 counter → gain XP → Level up → Pick upgrades
+
+## Mechanics
+
+### Base Brick-Breaker
+
+- The base brick-breaker mechanics used in this game is not one that use paddle.
+
+- Instead, player aims toward certain direction, then shoot every ball they have to where they are aiming.
+
+- The balls will travel in-line.
+
+- The bricks have counter/HP. If hit by a ball, decrease the HP. If HP reaches 0, the brick is destroyed.
+
+- The bricks come in waves. The bricks will move forward towards the player every wave. When all the balls have been retrieved, start next wave.
+
+- After 15 waves, spawn a boss brick.
+
+- If a brick reaches the player, player receives damage. The damage received is equal to the remaining counter of the bricks. The bricks will be destroyed after hitting the player, except for boss bricks.
+
+- Game over after player’s health reaches 0.
+
+### Power System
+
+#### Base rules
+Inspiration: Vampire Survivor, Megabonk
+
+- Players gain power/upgrades from leveling up (other sources of power are still TBD).
+
+- Level up → show three choices of upgrade/power → pick one.
+
+- The power affects globally. It is not tied to individual balls.
+
+- Each power starts off weak. Once player acquire a certain power, there is a chance that an upgrade to that power will be given in the choice when leveling up.
+
+- The upgrade of a power is not strictly linear. Some upgrades can simply increase the damage of the power, increase the quantity, or increase the chance to make it more reliable.
+
+- Upgrades have different rarity. Higher rarity has better value.
+
+- A power can only be upgraded up to 10 level (except for general upgrades). Picking any up upgrades of any rarity will increase the power’s level by 1.
+
+#### Power type based on the Trigger:
+
+- On hit → when a ball is hitting brick
+
+- On wall bounce → when a ball is hitting walls
+
+- On kill → when a brick is destroyed via any sources
+
+- On shot → when shooting (ball amount is irrelevant)
+
+- On retrieve → when all balls have been retrieved (ball amount is irrelevant)
+
+#### List of Powers
+
+| Archetype | Name | Effect | Value (Rarity: Normal/Uncommon/Rare/Epic) | Availability | 
+| General | More Balls | +<X> balls | 1/2/3/4 | Available by default | 
+| General | Max Health | Max health +<X> | 10/20/30/40 | Available by default | 
+| General | XP Gain | Increase XP gain by <X>% | 2.5/5/7.5/10 | Available by default | 
+| General | Luck | Increase Luck by <X>.
+(Luck increases the chance of finding rare upgrades).
+Default → 0, Max → 100. 
+At max level, the chance for each rarity tier is: 20/35/28/17 | 5/7.5/10/12.5 | Available by default | 
+| Vampirism | Vampirism | Destroying a brick heals you for <X> (multiple Vampirism increase <X>). | 1/2/3/4 | Available by default | 
+| Phantom Balls | Phantom - Reflection | On shot, spawn <X> Phantom Balls in a mirroring direction. Phantom Balls can’t trigger any on hit ability (multiple Phantom - Reflections increase <X>). | 2/3/4/5 | Available by default | 
+| Phantom Balls | Phantom - Aftershock | Destroying a brick spawns <X> Phantom Balls in a random direction (multiple Phantom - Aftershocks increase <X>). | 1/2/3/4 | Available by default | 
+| Lightning | Chain Lightning | Hit bricks <X> times to unleash lightning that strikes <Y> random bricks for <Z> damage. | Normal only
+X → 12
+Y → 3
+Z → 5 | Available by default.
+Offered once only. | 
+| Lightning | Chain Lightning - Surge | Reduce the hit required to unleash the lightning by <X>. Can’t go lower than 3 (this upgrade won’t be offered anymore if X=3). | 1/2/3 | After picking
+Chain Lightning | 
+| Lightning | Chain Lightning - Propagation | Increase the number of lightning by <Y>. | 1/2/3 | After picking
+Chain Lightning | 
+| Lightning | Chain Lightning - Overcharge | Increase the lightning damage by <Z>. | 2/3/4/5 | After picking
+Chain Lightning | 
+| Explosion | Explosion | Hitting bricks has <X>% chance to also damage adjacent bricks for <Y> damage (Bomberman style). | Normal only
+X → 33%
+Y → 5 | Available by default.
+Offered once only.
+ | 
+| Explosion | Explosion - Reach | Increase the range of the explosion by <Z>. Can’t go higher than 3 (this upgrade won’t be offered anymore if Z=3). | Rare/Epic only
+1/2 | After picking
+Explosion. | 
+| Explosion | Explosion - Volatility | Increase the explosion chance by <X>%. Can’t go higher than 100% | 3/5/7/9 | After picking
+Explosion. | 
+| Explosion | Explosion - Potency | Increase the explosion damage by <Y>. | 2/3/4/5 | After picking
+Explosion . | 
+| Piercing | Lancer | Your first <X> balls pierce up to <Y> bricks before bouncing off. | Normal only
+X → 2
+Y → 2 | Available by default.
+Offered once only. | 
+| Piercing | Lancer - Reinforcements | Increase the number of Lancer balls by <X>. | Uncommon/Rare
+1/2 | After picking
+Lancer. | 
+| Piercing | Lancer - Momentum | Increase the number of bricks that can by pierced by <Y>. | Uncommon/Rare/Epic
+1/2/3 | After picking
+Lancer. | 
+| Execution | Executor | Your last <X> balls deal <Y> bonus damage on direct hits. | Normal only
+X → 1
+Y → 3 | Available by default.
+Offered once only. | 
+| Execution | Executor - March | Increase the number of Executor balls by <X>. | 1/2/3/4 | After picking
+Executor. | 
+| Execution | Executor - Lethality | Increase the bonus damage of Executor balls by <Y>. | 2/4/6/8 | After picking
+Executor. | 
+

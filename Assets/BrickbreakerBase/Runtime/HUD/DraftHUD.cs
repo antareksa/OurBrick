@@ -13,69 +13,56 @@ namespace BrickbreakerBase
         /// <summary>The whole card; tapping it picks the offer.</summary>
         public Button Button;
 
-        /// <summary>Colour stripe along the card edge; tinted by kind (skill / passive / evolution).</summary>
+        /// <summary>Colour stripe along the card edge, tinted by rarity.</summary>
         public Image Accent;
 
         public TMP_Text NameText;
 
-        /// <summary>Kind tag (SKILL / PASSIVE / EVOLUTION), tinted like the accent.</summary>
+        /// <summary>Rarity, tinted like the accent.</summary>
         public TMP_Text KindText;
 
-        /// <summary>Current -> next level, or the starting level for a new upgrade.</summary>
+        /// <summary>Family level before and after the pick.</summary>
         public TMP_Text LevelText;
 
-        /// <summary>What the next level changes (UpgradeText).</summary>
         public TMP_Text ChangeText;
     }
 
-    /// <summary>
-    /// Level-up draft screen (Story 006): up to 3 cards, each with name, kind, current -> next
-    /// level and what the next level changes; tapping a card picks it. Display only: it listens to
-    /// RunUpgradeState events and asks it to Pick. Lives on the always-active HudControllers
-    /// object; PopupRoot is the panel.
-    /// </summary>
+    /// <summary>Level-up screen: pick one of up to three cards. Display only.</summary>
     public class DraftHUD : MonoBehaviour
     {
         public GameObject PopupRoot;
         public TMP_Text TitleText;
         public DraftCard[] Cards;
 
-        private RunUpgradeState _upgrades;
-        private UpgradeDefinition[] _shown;
+        private PowerState _powers;
 
         private void Start()
         {
-            // GameManager disables itself (leaving RunUpgrades null) when a reference is missing.
             GameManager gm = GameManager.Instance;
-            if (gm == null || gm.RunUpgrades == null) return;
+            if (gm == null || gm.Powers == null) return;
 
-            _upgrades = gm.RunUpgrades;
-            _upgrades.DraftUiCount++;
-            _shown = new UpgradeDefinition[Cards.Length];
-            _upgrades.OnDraftOpened.AddListener(HandleDraftOpened);
-            _upgrades.OnDraftClosed.AddListener(HandleDraftClosed);
+            _powers = gm.Powers;
+            _powers.OnDraftOpened.AddListener(HandleDraftOpened);
+            _powers.OnDraftClosed.AddListener(HandleDraftClosed);
 
             for (int i = 0; i < Cards.Length; i++)
             {
                 int index = i;
-                Cards[i].Button.onClick.AddListener(() => _upgrades.Pick(_shown[index]));
+                Cards[i].Button.onClick.AddListener(() => _powers.Pick(index));
             }
         }
 
         private void OnDestroy()
         {
-            if (_upgrades == null) return;
+            if (_powers == null) return;
 
-            _upgrades.DraftUiCount--;
-            _upgrades.OnDraftOpened.RemoveListener(HandleDraftOpened);
-            _upgrades.OnDraftClosed.RemoveListener(HandleDraftClosed);
+            _powers.OnDraftOpened.RemoveListener(HandleDraftOpened);
+            _powers.OnDraftClosed.RemoveListener(HandleDraftClosed);
         }
 
-        private void HandleDraftOpened(IReadOnlyList<UpgradeOffer> offers)
+        private void HandleDraftOpened(IReadOnlyList<PowerOffer> offers)
         {
-            RunUpgradeConfig config = _upgrades.Config;
-            bool evolutionDraft = offers.Count > 0 && offers[0].EvolvesFrom != null;
-            TitleText.text = evolutionDraft ? config.EvolutionDraftTitle : config.DraftTitle;
+            TitleText.text = "LEVEL UP - PICK ONE";
 
             for (int i = 0; i < Cards.Length; i++)
             {
@@ -84,26 +71,19 @@ namespace BrickbreakerBase
                 card.Button.gameObject.SetActive(hasOffer);
                 if (!hasOffer) continue;
 
-                UpgradeOffer offer = offers[i];
-                _shown[i] = offer.Definition;
+                PowerOffer offer = offers[i];
+                PowerDefinition definition = offer.Definition;
+                Color accent = _powers.Config.RarityColors[(int)offer.Rarity];
+                int level = _powers.GetFamilyLevel(definition.Family);
 
-                bool evolution = offer.EvolvesFrom != null;
-                Color accent = evolution ? config.UiEvolutionColor
-                    : offer.Definition.Kind == UpgradeKind.Skill ? config.UiSkillColor : config.UiPassiveColor;
-                string kind = evolution ? config.EvolutionLabel
-                    : offer.Definition.Kind == UpgradeKind.Skill ? config.SkillLabel : config.PassiveLabel;
-
-                // Evolution offers read "Chain Lightning > Storm".
-                card.NameText.text = evolution
-                    ? offer.EvolvesFrom.DisplayName + " > " + offer.Definition.DisplayName
-                    : offer.Definition.DisplayName;
-                card.KindText.text = kind;
+                card.NameText.text = definition.Name;
+                card.KindText.text = offer.Rarity.ToString().ToUpperInvariant();
                 card.KindText.color = accent;
                 card.Accent.color = accent;
-                card.LevelText.text = offer.CurrentLevel == 0
-                    ? string.Format(config.DraftNewLevelFormat, offer.NextLevel)
-                    : string.Format(config.DraftLevelFormat, offer.CurrentLevel, offer.NextLevel);
-                card.ChangeText.text = UpgradeText.DescribeNextLevel(offer, config);
+                // General upgrades have no level cap, so no level is shown for them.
+                card.LevelText.text = definition.Family == PowerFamily.General ? ""
+                    : level == 0 ? "NEW" : "Lv " + level + " > " + (level + 1);
+                card.ChangeText.text = string.Format(definition.Description, offer.Value);
             }
 
             PopupRoot.SetActive(true);

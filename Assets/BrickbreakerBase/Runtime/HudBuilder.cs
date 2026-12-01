@@ -5,9 +5,9 @@ using UnityEngine.UI;
 namespace BrickbreakerBase
 {
     // Used by the editor prefab builder (Tools > Brickbreaker Base > Build Prefabs) to generate
-    // the HUD prefab. Builds the whole UI and wires the HUD components to it: the in-game HUD (score,
-    // wave, HP pips, coin + buy-ball buttons, skip buttons), the main menu, and the game-over
-    // screen. Layout is in 1920x1080 reference pixels.
+    // the HUD prefab. Builds the whole UI and wires the HUD components to it: the in-game HUD
+    // (score, health, wave, XP, owned powers, skip buttons), the main menu, the level-up draft
+    // and the game-over screen. Layout is in 1920x1080 reference pixels.
     public static class HudBuilder
     {
         private static readonly Color Light = Color.white;
@@ -27,7 +27,6 @@ namespace BrickbreakerBase
 
             ScoreHUD scoreHud = controllers.AddComponent<ScoreHUD>();
             HealthHUD healthHud = controllers.AddComponent<HealthHUD>();
-            BallHUD ballHud = controllers.AddComponent<BallHUD>();
 
             // The top stack (score ... banners) lives in a column as wide as the playfield and is laid
             // out in fractions of the screen height, so it always ends above the first brick row
@@ -37,32 +36,21 @@ namespace BrickbreakerBase
             UIFactory.Stretch(topColumn);
             topColumn.gameObject.AddComponent<HudColumn>();
 
-            // ---- Top row: score (left) and HP pips (right) ----
+            // ---- Top row: score (left) and health bar (right) ----
             scoreHud.ScoreText = UIFactory.CreateText(topColumn, "Score", "SCORE 0", 40f, TextAlignmentOptions.MidlineLeft, Light);
-            Fit(scoreHud.ScoreText, 0.03f, 0.955f, 0.62f, 0.992f, 20f, 40f);
+            Fit(scoreHud.ScoreText, 0.03f, 0.955f, 0.48f, 0.992f, 20f, 40f);
 
-            RectTransform pips = UIFactory.CreateRect("HealthPips", topColumn);
-            UIFactory.SetAnchors(pips, new Vector2(0.50f, 0.955f), new Vector2(0.97f, 0.992f), Vector2.zero, Vector2.zero);
+            healthHud.BackImage = UIFactory.CreateImage(topColumn, "HealthBar", new Color(0.25f, 0.12f, 0.14f, 0.9f));
+            UIFactory.SetAnchors(healthHud.BackImage.rectTransform, new Vector2(0.50f, 0.958f), new Vector2(0.97f, 0.990f), Vector2.zero, Vector2.zero);
 
-            HorizontalLayoutGroup pipLayout = pips.gameObject.AddComponent<HorizontalLayoutGroup>();
-            pipLayout.spacing = 10f;
-            pipLayout.childAlignment = TextAnchor.UpperRight;
-            pipLayout.childControlWidth = false;
-            pipLayout.childControlHeight = false;
-            pipLayout.childForceExpandWidth = false;
-            pipLayout.childForceExpandHeight = false;
+            healthHud.FillImage = UIFactory.CreateImage(healthHud.BackImage.transform, "Fill", new Color(0.85f, 0.22f, 0.28f, 1f));
+            UIFactory.SetAnchors(healthHud.FillImage.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
 
-            healthHud.PipContainer = pips;
-
-            // ---- Bottom-left: coins + buy-ball buttons (stacked, so they stay clear of the field on 4:3 tablets) ----
-            ballHud.CoinCountText = UIFactory.CreateText(gameHud, "Coin", "COIN 0", 40f, TextAlignmentOptions.BottomLeft, new Color(1f, 0.84f, 0.1f, 1f));
-            UIFactory.Anchor(ballHud.CoinCountText.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(40f, 280f), new Vector2(500f, 50f));
-
-            ballHud.AddOneBallButton = UIFactory.CreateButton(gameHud, "BuyOne", "BUY 1", new Vector2(260f, 70f), out ballHud.AddOneBallLabel);
-            UIFactory.Anchor((RectTransform)ballHud.AddOneBallButton.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(40f, 100f), new Vector2(260f, 70f));
-
-            ballHud.AddSixBallButton = UIFactory.CreateButton(gameHud, "BuySix", "BUY 6", new Vector2(260f, 70f), out ballHud.AddSixBallLabel);
-            UIFactory.Anchor((RectTransform)ballHud.AddSixBallButton.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(40f, 190f), new Vector2(260f, 70f));
+            healthHud.HealthText = UIFactory.CreateText(healthHud.BackImage.transform, "Text", "", 28f, TextAlignmentOptions.Center, Light);
+            UIFactory.Stretch(healthHud.HealthText.rectTransform);
+            healthHud.HealthText.enableAutoSizing = true;
+            healthHud.HealthText.fontSizeMin = 12f;
+            healthHud.HealthText.fontSizeMax = 28f;
 
             // ---- Bottom-right: skip buttons ----
             scoreHud.SkipWaveButton = UIFactory.CreateButton(gameHud, "SkipWave", "SKIP WAVE", new Vector2(260f, 70f), out TMP_Text skipWaveLabel);
@@ -84,10 +72,10 @@ namespace BrickbreakerBase
             xpHud.LevelText = UIFactory.CreateText(topColumn, "XpLevel", "LV 1", 30f, TextAlignmentOptions.MidlineLeft, Light);
             Fit(xpHud.LevelText, 0.30f, 0.915f, 0.46f, 0.952f, 16f, 30f);
 
-            xpHud.BackImage = UIFactory.CreateImage(topColumn, "XpBar", Color.white);
+            xpHud.BackImage = UIFactory.CreateImage(topColumn, "XpBar", new Color(0.15f, 0.17f, 0.22f, 0.9f));
             UIFactory.SetAnchors(xpHud.BackImage.rectTransform, new Vector2(0.47f, 0.920f), new Vector2(0.97f, 0.947f), Vector2.zero, Vector2.zero);
 
-            xpHud.FillImage = UIFactory.CreateImage(xpHud.BackImage.transform, "Fill", Color.white);
+            xpHud.FillImage = UIFactory.CreateImage(xpHud.BackImage.transform, "Fill", new Color(0.25f, 0.6f, 0.85f, 1f));
             UIFactory.SetAnchors(xpHud.FillImage.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
 
             xpHud.ProgressText = UIFactory.CreateText(xpHud.BackImage.transform, "Progress", "", 26f, TextAlignmentOptions.Center, Light);
@@ -96,18 +84,17 @@ namespace BrickbreakerBase
             xpHud.ProgressText.fontSizeMin = 12f;
             xpHud.ProgressText.fontSizeMax = 26f;
 
-            // ---- Under the XP bar: owned skills (4) and passives (3), chips sharing the row width ----
-            UpgradesHUD upgradesHud = controllers.AddComponent<UpgradesHUD>();
-            upgradesHud.SkillContainer = CreateSlotRow(gameHud, "SkillSlots", -30f, 4);
-            upgradesHud.PassiveContainer = CreateSlotRow(gameHud, "PassiveSlots", -112f, 3);
+            // ---- Top-left screen margin, beside the field: the powers owned this run ----
+            PowersHUD powersHud = controllers.AddComponent<PowersHUD>();
+            powersHud.ListText = UIFactory.CreateText(gameHud, "Powers", "", 30f, TextAlignmentOptions.TopLeft, Light);
+            UIFactory.Anchor(powersHud.ListText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -30f), new Vector2(500f, 800f));
+            powersHud.ListText.enableAutoSizing = true;
+            powersHud.ListText.fontSizeMin = 16f;
+            powersHud.ListText.fontSizeMax = 30f;
 
-            // ---- Under the slots: boss danger warning (above the first brick row) and the chest / evolution
-            // banner (over the top of the field for its few seconds); both hidden until needed ----
+            // ---- Under the XP bar: boss danger warning, hidden until needed ----
             BossWarningHUD bossWarningHud = controllers.AddComponent<BossWarningHUD>();
             bossWarningHud.WarningRoot = CreateBanner(topColumn, "BossWarning", 0.776f, 0.808f, 34f, out bossWarningHud.WarningText);
-
-            ChestHUD chestHud = controllers.AddComponent<ChestHUD>();
-            chestHud.BannerRoot = CreateBanner(topColumn, "ChestBanner", 0.700f, 0.770f, 38f, out chestHud.BannerText);
 
             // ---- Main menu (drawn above the game HUD) ----
             Image menuPanel = UIFactory.CreatePanel(canvasRoot, "MainMenu");
@@ -133,16 +120,9 @@ namespace BrickbreakerBase
             TMP_Text time = CreateStatLine(overPanel.transform, "Time", 50f);
             TMP_Text bricks = CreateStatLine(overPanel.transform, "Bricks", -10f);
 
-            // Story 006: saved bests and the new-unlock message, between the run stats and the buttons.
+            // Saved bests, between the run stats and the buttons.
             TMP_Text bestScore = CreateStatLine(overPanel.transform, "BestScore", -90f);
             TMP_Text bestWave = CreateStatLine(overPanel.transform, "BestWave", -150f);
-
-            TMP_Text newUnlock = UIFactory.CreateText(overPanel.transform, "NewUnlock", "", 52f, TextAlignmentOptions.Center, new Color(1f, 0.84f, 0.1f, 1f));
-            UIFactory.Anchor(newUnlock.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -225f), new Vector2(1000f, 70f));
-            newUnlock.enableAutoSizing = true;
-            newUnlock.fontSizeMin = 28f;
-            newUnlock.fontSizeMax = 52f;
-            newUnlock.fontStyle = FontStyles.Bold;
 
             Button restartButton = UIFactory.CreateButton(overPanel.transform, "Restart", "RESTART", new Vector2(340f, 90f), out TMP_Text restartLabel);
             UIFactory.Anchor((RectTransform)restartButton.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-200f, -340f), new Vector2(340f, 90f));
@@ -187,7 +167,6 @@ namespace BrickbreakerBase
             gameOverHud.TotalBricksDestroyedText = bricks;
             gameOverHud.BestScoreText = bestScore;
             gameOverHud.BestWaveText = bestWave;
-            gameOverHud.NewUnlockText = newUnlock;
 
             overPanel.gameObject.SetActive(false);
         }
@@ -199,26 +178,6 @@ namespace BrickbreakerBase
             text.enableAutoSizing = true;
             text.fontSizeMin = fontMin;
             text.fontSizeMax = fontMax;
-        }
-
-        // A row of upgrade slot chips in the top-left corner of the SCREEN (the empty margin beside the
-        // field, like the coin and buy buttons), so it does not cover the playfield; UpgradesHUD fills it.
-        // y is the offset from the screen top; the row is `slots` chips wide, every chip the same size.
-        private static RectTransform CreateSlotRow(Transform parent, string name, float y, int slots)
-        {
-            const float chipWidth = 118f, chipHeight = 70f, gap = 6f; // 4 chips end at x=530 of 1920, left of the field frame (~588)
-            RectTransform row = UIFactory.CreateRect(name, parent);
-            UIFactory.Anchor(row, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, y),
-                new Vector2(slots * chipWidth + (slots - 1) * gap, chipHeight));
-
-            HorizontalLayoutGroup layout = row.gameObject.AddComponent<HorizontalLayoutGroup>();
-            layout.spacing = gap;
-            layout.childAlignment = TextAnchor.UpperLeft;
-            layout.childControlWidth = true;
-            layout.childControlHeight = true;
-            layout.childForceExpandWidth = true;
-            layout.childForceExpandHeight = true;
-            return row;
         }
 
         // A text banner across the column on a dark backdrop, inactive until its HUD shows it. Returns the backdrop.

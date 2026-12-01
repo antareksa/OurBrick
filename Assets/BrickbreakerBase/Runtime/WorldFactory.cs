@@ -163,26 +163,11 @@ namespace BrickbreakerBase
             CircleCollider2D collider = go.AddComponent<CircleCollider2D>();
             collider.radius = 0.5f;
 
-            go.AddComponent<BasicBallHitEffect>();
-
             // Added last so Awake sees the final scale and collider.
             BallController ball = go.AddComponent<BallController>();
             ball.Configure(speed);
 
             return ball;
-        }
-
-        public static CoinPickup CreateCoin(bool isGold)
-        {
-            GameObject go = new GameObject(isGold ? "GoldCoin" : "SilverCoin");
-            go.transform.localScale = Vector3.one * (isGold ? 0.45f : 0.35f);
-
-            SpriteRenderer spriteRenderer = go.AddComponent<SpriteRenderer>();
-            spriteRenderer.sprite = Circle;
-            spriteRenderer.color = isGold ? new Color(1f, 0.84f, 0.1f) : new Color(0.8f, 0.82f, 0.88f);
-            spriteRenderer.sortingOrder = 3;
-
-            return go.AddComponent<CoinPickup>();
         }
 
         public static GameObject CreateWall(string name, Vector2 center, Vector2 size, Color color, Transform parent)

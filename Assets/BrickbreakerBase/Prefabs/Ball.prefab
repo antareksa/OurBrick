@@ -11,7 +11,6 @@ GameObject:
   - component: {fileID: 6757062401987777360}
   - component: {fileID: 5181062656072511187}
   - component: {fileID: 8415714948423485042}
-  - component: {fileID: 5658159480458208740}
   - component: {fileID: 1932705370727536117}
   m_Layer: 0
   m_Name: Ball
@@ -126,19 +125,6 @@ CircleCollider2D:
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
   m_Radius: 0.5
---- !u!114 &5658159480458208740
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8083554099708643852}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 413036d8c802113469283beb90ee8bc1, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  AttackDamage: 1
 --- !u!114 &1932705370727536117
 MonoBehaviour:
   m_ObjectHideFlags: 0

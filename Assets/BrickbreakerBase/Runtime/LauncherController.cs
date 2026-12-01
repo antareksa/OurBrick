@@ -207,10 +207,7 @@ namespace BrickbreakerBase
 
             StopAllCoroutines();
 
-            foreach (BallController ball in _launchManager.Balls)
-            {
-                ball.Stop();
-            }
+            StopAllBalls();
 
             _activeBallCount = 0;
             _allLaunchedThisShot = false;
@@ -230,15 +227,27 @@ namespace BrickbreakerBase
             _allLaunchedThisShot = false;
             _hasFirstReturnX = false;
 
+            PowerState powers = GameManager.Instance.Powers;
+            // On shot: once per shot, whatever the ball count.
+            GameManager.Instance.PowerEffects.ShotStarted(LaunchPosition.position, _direction);
+
             int totalBalls = _launchManager.Balls.Count;
             int groupSize = 1 + (totalBalls / GroupSizeStep);
 
             for (int i = 0; i < totalBalls; i++)
             {
-                _launchManager.Balls[i].Shoot(LaunchPosition.position, _direction);
+                BallController ball = _launchManager.Balls[i];
+                ball.Shoot(LaunchPosition.position, _direction);
+
+                // Lancer: the first X balls pierce. Executor: the last X balls hit harder.
+                bool lancer = i < powers.LancerBalls;
+                bool executor = i >= totalBalls - powers.ExecutorBalls;
+                PowerConfig config = powers.Config;
+                ball.SetRole(false, lancer ? powers.LancerPierce : 0, executor ? powers.ExecutorBonus : 0,
+                    executor ? config.ExecutorBallColor : lancer ? config.LancerBallColor : ball.NormalColor);
                 _activeBallCount++;
 
-                if (BallCountText != null) BallCountText.text = "x" + (totalBalls - _activeBallCount);
+                if (BallCountText != null) BallCountText.text = "x" + (totalBalls - i - 1);
 
                 bool completedGroup = (i + 1) % groupSize == 0;
                 yield return new WaitForSeconds(completedGroup ? LaunchDelay : GroupedLaunchDelay);
@@ -267,10 +276,7 @@ namespace BrickbreakerBase
                 }
             }
 
-            foreach (BallController ball in _launchManager.Balls)
-            {
-                ball.Stop();
-            }
+            StopAllBalls();
 
             if (BallCountText != null) BallCountText.gameObject.SetActive(false);
             _activeBallCount = 0;
@@ -307,9 +313,29 @@ namespace BrickbreakerBase
             return lowest;
         }
 
+        // A temporary ball that flies, deals damage and disappears at the bottom. It keeps the
+        // shot in progress until it returns, but never sets the next launch position.
+        public void SpawnPhantom(Vector3 position, Vector2 direction)
+        {
+            if (GameManager.Instance.StateMachine.CurrentState != GameState.Shooting) return;
+
+            BallController phantom = _launchManager.GetPhantom();
+            if (phantom == null) return;
+
+            phantom.Shoot(position, direction);
+            phantom.SetRole(true, 0, 0, GameManager.Instance.Config.PhantomBallColor);
+            _activeBallCount++;
+        }
+
+        private void StopAllBalls()
+        {
+            foreach (BallController ball in _launchManager.Balls) ball.Stop();
+            foreach (BallController phantom in _launchManager.Phantoms) phantom.Stop();
+        }
+
         private void HandleBallReturned(BallController ball)
         {
-            if (!_hasFirstReturnX)
+            if (!ball.IsPhantom && !_hasFirstReturnX)
             {
                 _hasFirstReturnX = true;
                 _firstReturnX = ball.transform.position.x;

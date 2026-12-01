@@ -4,7 +4,6 @@ using UnityEditor.SceneManagement;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.UI;
 
 namespace BrickbreakerBase.EditorTools
 {
@@ -20,8 +19,6 @@ namespace BrickbreakerBase.EditorTools
         // There is deliberately no floor -- balls fall out the bottom and are returned.
         private static readonly Color WallColor = new Color(0.18f, 0.2f, 0.28f, 1f);
         private static readonly Color DangerLineColor = new Color(1f, 1f, 1f, 0.25f);
-        private static readonly Vector3 CollectPointPosition = new Vector3(-4.6f, -6.4f, 0f);
-        private static readonly Color PipColor = new Color(0.9f, 0.25f, 0.3f, 1f);
 
         // Story 008: 8 brick rows (y -4.5..3.5 centres, breach row at -4.5), danger line at -5, top
         // wall one row higher (centre 5.5). The launcher sits in the strip under the danger line.
@@ -67,15 +64,12 @@ namespace BrickbreakerBase.EditorTools
 
             Save(WorldFactory.CreateBrick(null).gameObject, "Brick");
             Save(WorldFactory.CreateBall(null, BallSpeed).gameObject, "Ball");
-            Save(WorldFactory.CreateCoin(false).gameObject, "SilverCoin");
-            Save(WorldFactory.CreateCoin(true).gameObject, "GoldCoin");
             Save(BuildField(), "Field");
             Save(BuildLauncher(), "Launcher");
 
-            GameObject pip = Save(BuildPip(), "HealthPip");
-            Save(BuildHud(pip.GetComponent<Image>()), "HUD");
+            Save(BuildHud(), "HUD");
 
-            // Last: it references the Brick, Ball and Coin prefabs saved above.
+            // Last: it references the Brick and Ball prefabs saved above.
             Save(BuildManagers(), "Managers");
 
             AssetDatabase.SaveAssets();
@@ -105,7 +99,6 @@ namespace BrickbreakerBase.EditorTools
             Camera camera = SetupCamera();
             EnsureEventSystem();
 
-            gm.CollectPoint = field.transform.Find("CollectPoint");
             gm.LaunchManager.LauncherController = launcher;
             launcher.Camera = camera;
             launcher.BallCountText = FindChild<TMP_Text>(hud, "BallCount");
@@ -192,10 +185,6 @@ namespace BrickbreakerBase.EditorTools
             // Danger line under the bottom brick row -- visual only.
             WorldFactory.CreateLine("DangerLine", new Vector2(0f, DangerLineY), new Vector2(6f, 0.04f), DangerLineColor, world);
 
-            Transform collectPoint = new GameObject("CollectPoint").transform;
-            collectPoint.SetParent(world, false);
-            collectPoint.localPosition = CollectPointPosition;
-
             return go;
         }
 
@@ -217,27 +206,18 @@ namespace BrickbreakerBase.EditorTools
             return go;
         }
 
-        private static GameObject BuildPip()
-        {
-            Image pip = UIFactory.CreateImage(null, "HealthPip", PipColor);
-            pip.rectTransform.sizeDelta = new Vector2(40f, 40f);
-            return pip.gameObject;
-        }
-
-        private static GameObject BuildHud(Image pipPrefab)
+        private static GameObject BuildHud()
         {
             Canvas canvas = UIFactory.CreateCanvas("HUD");
             HudBuilder.Build(canvas.transform, out TMP_Text ballCountText);
             ballCountText.name = "BallCount";
 
-            canvas.GetComponentInChildren<HealthHUD>().PipPrefab = pipPrefab;
-
             return canvas.gameObject;
         }
 
         // Every manager on one object (BrickManager on a child, so spawned bricks group under it).
-        // Tune the rules here: MaxHp on GameManager, ball costs/speed on LaunchManager, coin values
-        // on CoinManager, sounds on SoundManager.
+        // Rules and power numbers are in Resources/PowerConfig; ball speed is on LaunchManager,
+        // sounds on SoundManager.
         private static GameObject BuildManagers()
         {
             GameObject go = new GameObject("Managers");
@@ -251,12 +231,7 @@ namespace BrickbreakerBase.EditorTools
             sound.AudioSource = audioSource;
             gm.SoundManager = sound;
 
-            CoinManager coins = go.AddComponent<CoinManager>();
-            coins.SilverCoinPrefab = Load<CoinPickup>("SilverCoin");
-            coins.GoldCoinPrefab = Load<CoinPickup>("GoldCoin");
-            gm.CoinManager = coins;
-
-            gm.UpgradeConfig = UpgradeAssetBuilder.EnsureAssets();
+            gm.Config = PowerAssetBuilder.EnsureAsset();
 
             LaunchManager launchManager = go.AddComponent<LaunchManager>();
             launchManager.BallPrefab = Load<BallController>("Ball");

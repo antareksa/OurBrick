@@ -12,7 +12,6 @@ namespace BrickbreakerBase
         public TMP_Text HitPointText;
         public SpriteRenderer SpriteRenderer;
 
-        public Color GoldColor = new Color(1f, 0.84f, 0.1f);
         public Color DangerColor = new Color(1f, 0.25f, 0.25f);
 
         public float SpawnScaleDuration = 0.3f;
@@ -20,7 +19,7 @@ namespace BrickbreakerBase
         public float HitPunchDuration = 0.12f;
 
         public Vector2Int GridPosition { get; private set; }
-        public bool IsGold { get; private set; }
+        public int HitPoint => _hitPoint;
 
         // True from the hit that kills it, even though Unity removes the object at end of frame.
         public bool IsDead => _isDead;
@@ -71,7 +70,6 @@ namespace BrickbreakerBase
         public void Spawn(int hitPoint, Vector2Int gridPosition)
         {
             _hitPoint = hitPoint;
-            MaxHitPoint = hitPoint;
             GridPosition = gridPosition;
             HitPointText.text = _hitPoint.ToString();
 
@@ -84,17 +82,8 @@ namespace BrickbreakerBase
             GridPosition = gridPosition;
         }
 
-        public void SetGold(bool isGold)
-        {
-            IsGold = isGold;
-            RefreshColor();
-        }
-
-        /// <summary>True for the Story 003 boss brick (Regenerating, instant game over on breach, drops a chest).</summary>
+        /// <summary>True for a boss brick: it survives reaching the player.</summary>
         public bool IsBoss { get; private set; }
-
-        /// <summary>Full HP the boss heals back up to (the HP it spawned with).</summary>
-        public int MaxHitPoint { get; private set; }
 
         /// <summary>True while the danger warning is showing.</summary>
         public bool IsInDanger => _isInDanger;
@@ -104,7 +93,7 @@ namespace BrickbreakerBase
         /// all built at runtime from config so the Brick prefab needs no rebuild. Call BEFORE
         /// Spawn, so the spawn scale-in grows to the boss scale.
         /// </summary>
-        public void SetBoss(RunUpgradeConfig config)
+        public void SetBoss(PowerConfig config)
         {
             IsBoss = true;
             _bossColor = config.BossColor;
@@ -145,18 +134,6 @@ namespace BrickbreakerBase
             RefreshColor();
         }
 
-        /// <summary>Heals up to max HP and refreshes the HP text. Returns the HP actually restored.</summary>
-        public int Heal(int amount)
-        {
-            if (_isDead) return 0;
-
-            int healed = Mathf.Clamp(amount, 0, MaxHitPoint - _hitPoint);
-            _hitPoint += healed;
-            HitPointText.text = _hitPoint.ToString();
-            RefreshColor();
-            return healed;
-        }
-
         // Pulses toward DangerColor while this brick will breach the bottom on the next descend.
         public void SetDanger(bool isInDanger)
         {
@@ -170,8 +147,7 @@ namespace BrickbreakerBase
 
         private void RefreshColor()
         {
-            _baseColor = IsBoss ? _bossColor
-                : IsGold ? GoldColor : GetHpColor(_hitPoint);
+            _baseColor = IsBoss ? _bossColor : GetHpColor(_hitPoint);
 
             if (SpriteRenderer != null && !_isInDanger)
             {
@@ -254,6 +230,8 @@ namespace BrickbreakerBase
             if (_hitPoint <= 0)
             {
                 _isDead = true;
+                // Off at once: the object lives until end of frame, but balls must not hit it again.
+                if (TryGetComponent(out Collider2D box)) box.enabled = false;
                 OnDestroyed?.Invoke(this);
                 gm.AddDestroyScore(damage);
                 gm.SoundManager.Play(SoundType.Destroyed);

@@ -3,9 +3,9 @@ using UnityEngine.Events;
 
 namespace BrickbreakerBase
 {
-    // Run-wide state (coin, wave, score, HP) and the references every other system looks each
+    // Run-wide state (wave, score, health) and the references every other system looks each
     // other up through. Lives on the Managers prefab; the scene instance also points at the
-    // Launcher and the Field's CollectPoint. Runs first so every other script can use Instance.
+    // Launcher. Runs first so every other script can use Instance.
     [DefaultExecutionOrder(-1000)]
     public class GameManager : MonoBehaviour
     {
@@ -13,34 +13,31 @@ namespace BrickbreakerBase
 
         public LaunchManager LaunchManager;
         public BrickManager BrickManager;
-        public CoinManager CoinManager;
         public SoundManager SoundManager;
         public GameStateMachine StateMachine;
 
-        // XP / upgrade tuning. If left empty, Resources/RunUpgradeConfig is used.
-        public RunUpgradeConfig UpgradeConfig;
+        // If left empty, Resources/PowerConfig is used.
+        public PowerConfig Config;
 
-        // XP, level and owned upgrades for the current run; reset on restart.
-        public RunUpgradeState RunUpgrades { get; private set; }
-
-        // Where spawned coins animate to before their value gets added.
-        public Transform CollectPoint;
-
-        public int MaxHp = 3;
+        // XP, level and power stats for the current run; reset on restart.
+        public PowerState Powers { get; private set; }
+        public PowerSystem PowerEffects { get; private set; }
 
         public float BaseScoreHit = 1f;
         public float BaseScoreDestroy = 5f;
 
-        public UnityEvent<int> OnCoinChanged = new UnityEvent<int>();
         public UnityEvent<int> OnScoreChanged = new UnityEvent<int>();
         public UnityEvent<int> OnWaveChanged = new UnityEvent<int>();
         public UnityEvent<int> OnHpChanged = new UnityEvent<int>();
 
-        private int _coin;
+        private const string BestScoreKey = "meta.bestScore";
+        private const string BestWaveKey = "meta.bestWave";
+
+        private readonly ISaveData _save = new PlayerPrefsSaveData();
+
         private int _wave;
         private int _score;
         private int _hp;
-        private int _lastMaxHp;
         private int _totalBricksDestroyed;
         private float _runStartTime;
 
@@ -54,7 +51,7 @@ namespace BrickbreakerBase
 
             Instance = this;
 
-            if (UpgradeConfig == null) UpgradeConfig = Resources.Load<RunUpgradeConfig>("RunUpgradeConfig");
+            if (Config == null) Config = Resources.Load<PowerConfig>("PowerConfig");
 
             if (!HasAllReferences())
             {
@@ -62,14 +59,14 @@ namespace BrickbreakerBase
                 return;
             }
 
-            RunUpgrades = new RunUpgradeState(UpgradeConfig);
-            _lastMaxHp = GetMaxHp();
-            RunUpgrades.OnChanged.AddListener(HandleUpgradesChanged);
-
-            // Placeholder skill feedback (Story 002). Created here so existing scenes get it without
-            // a prefab rebuild; its own GameObject keeps flashes at an identity transform. It only
-            // listens to RunUpgrades events; nothing in gameplay calls it.
-            if (FindAnyObjectByType<UpgradeVfx>() == null) new GameObject("UpgradeVfx").AddComponent<UpgradeVfx>();
+            Powers = new PowerState(Config);
+            PowerEffects = new PowerSystem(Powers);
+            Powers.OnBallsGained.AddListener(count =>
+            {
+                for (int i = 0; i < count; i++) LaunchManager.AddBall();
+            });
+            // A bigger max health also heals by the amount gained.
+            Powers.OnMaxHealthGained.AddListener(amount => SetHp(_hp + amount));
 
             // Order matters: the launcher subscribes to the roster and to BrickManager.OnGameOver,
             // so both must exist before it initializes, and the roster is built last so the launcher
@@ -94,11 +91,9 @@ namespace BrickbreakerBase
 
             Check(StateMachine, "GameManager.StateMachine");
             Check(SoundManager, "GameManager.SoundManager");
-            Check(CoinManager, "GameManager.CoinManager");
             Check(BrickManager, "GameManager.BrickManager");
             Check(LaunchManager, "GameManager.LaunchManager");
-            Check(CollectPoint, "GameManager.CollectPoint");
-            Check(UpgradeConfig, "GameManager.UpgradeConfig (or Resources/RunUpgradeConfig; Tools > Brickbreaker Base > Run Setup creates it)");
+            Check(Config, "GameManager.Config (or Resources/PowerConfig; Tools > Brickbreaker Base > Run Setup creates it)");
 
             if (LaunchManager != null)
             {
@@ -108,44 +103,12 @@ namespace BrickbreakerBase
 
             if (BrickManager != null) Check(BrickManager.BrickPrefab, "BrickManager.BrickPrefab");
 
-            if (CoinManager != null)
-            {
-                Check(CoinManager.SilverCoinPrefab, "CoinManager.SilverCoinPrefab");
-                Check(CoinManager.GoldCoinPrefab, "CoinManager.GoldCoinPrefab");
-            }
-
             return ok;
         }
 
         private void OnDestroy()
         {
             if (Instance == this) Instance = null;
-        }
-
-        // ---- Coin ----
-
-        public int GetCoin() => _coin;
-
-        public void AddCoin(int coin)
-        {
-            _coin += coin;
-            OnCoinChanged?.Invoke(_coin);
-        }
-
-        // Checks funds first -- reports success so callers (buying balls) know whether to go through.
-        public bool TrySpendCoin(int coin)
-        {
-            if (_coin < coin) return false;
-
-            _coin -= coin;
-            OnCoinChanged?.Invoke(_coin);
-            return true;
-        }
-
-        public void ResetCoin()
-        {
-            _coin = 0;
-            OnCoinChanged?.Invoke(_coin);
         }
 
         // ---- Wave ----
@@ -188,7 +151,7 @@ namespace BrickbreakerBase
             OnScoreChanged?.Invoke(_score);
         }
 
-        // ---- Run stats ----
+        // ---- Run stats and saved bests ----
 
         public int GetTotalBricksDestroyed() => _totalBricksDestroyed;
         public void AddBrickDestroyed() => _totalBricksDestroyed++;
@@ -197,39 +160,21 @@ namespace BrickbreakerBase
         public void ResetPlayDuration() => _runStartTime = Time.time;
         public float GetPlayDuration() => Time.time - _runStartTime;
 
-        // ---- HP ----
+        public int BestScore => _save.GetInt(BestScoreKey, 0);
+        public int BestWave => _save.GetInt(BestWaveKey, 0);
+
+        public void RecordBests()
+        {
+            if (_score > BestScore) _save.SetInt(BestScoreKey, _score);
+            if (_wave + 1 > BestWave) _save.SetInt(BestWaveKey, _wave + 1);
+            _save.Save();
+        }
+
+        // ---- Health ----
 
         public int GetHp() => _hp;
 
-        /// <summary>Base MaxHp plus the Vitality bonus for the owned level (Story 002).</summary>
-        public int GetMaxHp()
-        {
-            if (RunUpgrades == null || UpgradeConfig.Vitality == null) return MaxHp;
-
-            return MaxHp + UpgradeConfig.Vitality.GetValues(RunUpgrades.GetLevel(UpgradeConfig.Vitality)).Amount;
-        }
-
-        // Vitality: when max HP grows, heal by the growth (1 per level); when it shrinks (restart
-        // clears the upgrade) re-clamp HP. SetHp raises OnHpChanged, which refreshes the HP pips.
-        private void HandleUpgradesChanged()
-        {
-            int max = GetMaxHp();
-            if (max == _lastMaxHp) return;
-
-            int previousMax = _lastMaxHp;
-            int growth = max - previousMax;
-            _lastMaxHp = max;
-            SetHp(growth > 0 ? _hp + growth : _hp);
-
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            // Only a Vitality pick grows max HP; the restart shrink is not a trigger and is not logged.
-            if (growth > 0 && UpgradeConfig.LogUpgradeEffects)
-            {
-                Debug.Log("[Vitality] lvl " + RunUpgrades.GetLevel(UpgradeConfig.Vitality) + ": max HP " +
-                    previousMax + " -> " + max + ", healed to " + _hp);
-            }
-#endif
-        }
+        public int GetMaxHp() => Config.StartingHealth + (Powers != null ? Powers.MaxHealthBonus : 0);
 
         public void SetHp(int hp)
         {
@@ -237,12 +182,15 @@ namespace BrickbreakerBase
             OnHpChanged?.Invoke(_hp);
         }
 
-        // Always takes the hit (decrements), then reports whether the player is still alive. The
-        // hit that brings it to 0 is a death blow on that same hit, not a save that only fails
-        // next time.
-        public bool TakeHit()
+        public void Heal(int amount)
         {
-            SetHp(_hp - 1);
+            if (_hp > 0 && _hp < GetMaxHp()) SetHp(_hp + amount);
+        }
+
+        // Returns whether the player is still alive after the damage.
+        public bool TakeDamage(int amount)
+        {
+            SetHp(_hp - amount);
             return _hp > 0;
         }
     }
