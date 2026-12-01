@@ -1,0 +1,751 @@
+using System.Collections.Generic;
+using BrickbreakerBase;
+using UnityEngine;
+
+namespace PaddleGame
+{
+    public enum RunState { Start, Playing, ChoosingBoon, Removing, GameOver }
+
+    /// <summary>
+    /// The whole real-time run: paddle input, ball and drop simulation, descending bricks, drops,
+    /// skills, EXP and game over. All movement happens in Step(dt), so it can be driven frame by
+    /// frame; no Unity physics is used.
+    /// </summary>
+    public class PaddleGameController : MonoBehaviour
+    {
+        public PaddleConfig Config;
+        public PaddleHud Hud;
+        public Camera Camera;
+
+        [Header("Scene objects")]
+        public Transform Paddle;
+        public SpriteRenderer SafetyFloor;
+        public Transform PieceRoot;
+
+        [Header("Prefabs and sprites")]
+        public Brick BrickPrefab;
+        public SpriteRenderer BallPrefab;
+        public GameObject[] DropPrefabs;   // indexed by DropType
+        public Sprite Square;
+        public Sprite Circle;
+
+        public static readonly Color[] BallColors =
+        {
+            Color.white, new Color(1f, 0.55f, 0.15f), new Color(0.35f, 0.85f, 1f),
+            new Color(1f, 0.25f, 0.2f), new Color(0.75f, 0.45f, 1f),
+        };
+
+        public RunState State { get; private set; } = RunState.Start;
+        public Loadout Loadout { get; private set; }
+        public float Hp { get; private set; }
+        public float Elapsed { get; private set; }
+        public int BricksDestroyed { get; private set; }
+        public int BossesDestroyed { get; private set; }
+        public float WideTime { get; private set; }
+        public float FreezeTime { get; private set; }
+        public float FloorTime { get; private set; }
+        public IReadOnlyList<Boon> Offers => _offers;
+        public bool RemovingSkill { get; private set; }
+
+        private readonly List<Brick> _bricks = new List<Brick>();
+        private readonly List<BallState> _balls = new List<BallState>();
+        private readonly List<DropState> _drops = new List<DropState>();
+        private List<Boon> _offers = new List<Boon>();
+
+        private float _paddleX;
+        private float _serveTimer;
+        private float _rowDistance;
+        private float _nextBossTime;
+        private int _bossCount;
+        private int _bricksSinceBallDrop;
+        private bool _dragging;
+        private float _lastPointerX;
+
+        public IReadOnlyList<Brick> Bricks => _bricks;
+        public int BallCount => _balls.Count;
+        public int DropCount => _drops.Count;
+        public float PaddleX => _paddleX;
+
+        private float PaddleWidth => WideTime > 0f
+            ? Config.PaddleWidth * (Config.WideMultiplier + Config.WideMultiplierPerLevel * (Loadout.SkillLevel(SkillType.Wide) - 1))
+            : Config.PaddleWidth;
+
+        private void Awake()
+        {
+            Loadout = new Loadout(Config);
+            Hp = Config.MaxHp;
+            Application.targetFrameRate = 60;
+            ApplyPaddle();
+            SafetyFloor.enabled = false;
+        }
+
+        private void Start()
+        {
+            Hud.Bind(this);
+        }
+
+        private void Update()
+        {
+            FitCamera();
+            if (State == RunState.Playing)
+            {
+                ReadDrag();
+                Step(Mathf.Min(Time.deltaTime, 0.05f));
+            }
+            else
+            {
+                _dragging = false;
+            }
+            Hud.Refresh();
+        }
+
+        // The whole field width always fits, on any phone aspect.
+        private void FitCamera()
+        {
+            Camera.orthographicSize = Mathf.Max(Config.MinCameraSize, (Config.HalfWidth + 0.15f) / Camera.aspect);
+        }
+
+        // Drag anywhere: the paddle moves by however far the finger moves.
+        private void ReadDrag()
+        {
+            if (!PointerInput.IsPressed)
+            {
+                _dragging = false;
+                return;
+            }
+
+            float x = Camera.ScreenToWorldPoint(PointerInput.Position).x;
+            if (_dragging) MovePaddle(_paddleX + x - _lastPointerX);
+            _dragging = true;
+            _lastPointerX = x;
+        }
+
+        public void MovePaddle(float x)
+        {
+            float limit = Config.HalfWidth - PaddleWidth * 0.5f;
+            _paddleX = Mathf.Clamp(x, -limit, limit);
+            ApplyPaddle();
+        }
+
+        private void ApplyPaddle()
+        {
+            Paddle.position = new Vector3(_paddleX, Config.PaddleY, 0f);
+            float width = Loadout != null ? PaddleWidth : Config.PaddleWidth;
+            Paddle.localScale = new Vector3(width, Config.PaddleHeight, 1f);
+        }
+
+        // ---- Run flow ----
+
+        public void Begin()
+        {
+            foreach (Brick brick in _bricks) Destroy(brick.gameObject);
+            foreach (BallState ball in _balls) Destroy(ball.View.gameObject);
+            foreach (DropState drop in _drops) Destroy(drop.View.gameObject);
+            _bricks.Clear();
+            _balls.Clear();
+            _drops.Clear();
+
+            Loadout.Reset();
+            Hp = Config.MaxHp;
+            Elapsed = 0f;
+            BricksDestroyed = BossesDestroyed = 0;
+            WideTime = FreezeTime = FloorTime = 0f;
+            _rowDistance = 0f;
+            _nextBossTime = Config.BossInterval;
+            _bossCount = 0;
+            _bricksSinceBallDrop = 0;
+            _serveTimer = Config.ServeDelay;
+            SafetyFloor.enabled = false;
+            MovePaddle(0f);
+
+            for (int row = 0; row < Config.StartingRows; row++)
+            {
+                SpawnRow(Config.TopY - Config.RowHeight * (row + 0.5f));
+            }
+
+            State = RunState.Playing;
+            Hud.ShowState();
+        }
+
+        public void PickBoon(int index)
+        {
+            if (State != RunState.ChoosingBoon || index < 0 || index >= _offers.Count) return;
+
+            Boon boon = _offers[index];
+            if (Loadout.Take(boon))
+            {
+                RemovingSkill = boon.IsSkill;
+                State = RunState.Removing;
+            }
+            else
+            {
+                Resume();
+            }
+            Hud.ShowState();
+        }
+
+        public void RemoveCopy(int index)
+        {
+            if (State != RunState.Removing) return;
+
+            Loadout.Remove(RemovingSkill, index);
+            Resume();
+            Hud.ShowState();
+        }
+
+        private void Resume()
+        {
+            if (Loadout.PendingBoons > 0) OpenBoons();
+            else State = RunState.Playing;
+        }
+
+        private void OpenBoons()
+        {
+            _offers = Loadout.RollBoons();
+            State = RunState.ChoosingBoon;
+        }
+
+        private void GameOver(string reason)
+        {
+            State = RunState.GameOver;
+            Hud.ShowGameOver(reason);
+        }
+
+        // ---- One simulation step ----
+
+        public void Step(float dt)
+        {
+            if (State != RunState.Playing) return;
+
+            Elapsed += dt;
+            StepTimers(dt);
+            if (FreezeTime <= 0f) StepDescent(dt);
+            StepBoss();
+            StepBurn(dt);
+            if (!StepBricksReachingPaddle()) return;
+            StepServe(dt);
+            StepBalls(dt);
+            StepDrops(dt);
+            RemoveDeadBricks();
+
+            if (Hp <= 0f)
+            {
+                GameOver("Out of HP");
+                return;
+            }
+
+            if (Loadout.PendingBoons > 0)
+            {
+                OpenBoons();
+                Hud.ShowState();
+            }
+        }
+
+        private void StepTimers(float dt)
+        {
+            bool wasWide = WideTime > 0f;
+            WideTime = Mathf.Max(0f, WideTime - dt);
+            FreezeTime = Mathf.Max(0f, FreezeTime - dt);
+            FloorTime = Mathf.Max(0f, FloorTime - dt);
+            SafetyFloor.enabled = FloorTime > 0f;
+            if (wasWide && WideTime <= 0f) MovePaddle(_paddleX);
+        }
+
+        // ---- Bricks ----
+
+        private void StepDescent(float dt)
+        {
+            float speed = Config.DescendSpeed * (1f + Config.SpeedGrowthPerMinute * Elapsed / 60f);
+            float moved = speed * dt;
+            foreach (Brick brick in _bricks) brick.transform.position += Vector3.down * moved;
+
+            _rowDistance += moved;
+            while (_rowDistance >= Config.RowHeight)
+            {
+                _rowDistance -= Config.RowHeight;
+                SpawnRow(Config.TopY - Config.RowHeight * 0.5f - _rowDistance);
+            }
+        }
+
+        private float ColumnWidth => Config.HalfWidth * 2f / Config.Columns;
+
+        private void SpawnRow(float y)
+        {
+            int hp = Config.StartingBrickHp + Mathf.FloorToInt(Elapsed / Config.SecondsPerBrickHp);
+            Vector2 size = new Vector2(ColumnWidth, Config.RowHeight);
+
+            for (int column = 0; column < Config.Columns; column++)
+            {
+                if (Random.value > Config.CellFillChance) continue;
+
+                Vector2 position = new Vector2(-Config.HalfWidth + (column + 0.5f) * size.x, y);
+                if (OverlapsBoss(position, size)) continue;
+                CreateBrick(position, size, hp, false);
+            }
+        }
+
+        private bool OverlapsBoss(Vector2 position, Vector2 size)
+        {
+            foreach (Brick brick in _bricks)
+            {
+                if (!brick.IsBoss || brick.IsDead) continue;
+                Vector2 other = brick.transform.position;
+                if (Mathf.Abs(other.x - position.x) < (brick.Size.x + size.x) * 0.5f - 0.01f &&
+                    Mathf.Abs(other.y - position.y) < (brick.Size.y + size.y) * 0.5f - 0.01f) return true;
+            }
+            return false;
+        }
+
+        public Brick CreateBrick(Vector2 position, Vector2 size, int hp, bool isBoss)
+        {
+            Brick brick = Instantiate(BrickPrefab, position, Quaternion.identity, PieceRoot);
+            brick.Setup(size, hp, isBoss);
+            _bricks.Add(brick);
+            return brick;
+        }
+
+        private void StepBoss()
+        {
+            if (Elapsed < _nextBossTime) return;
+            _nextBossTime += Config.BossInterval;
+            SpawnBoss();
+        }
+
+        public void SpawnBoss()
+        {
+            Vector2 size = new Vector2(ColumnWidth * Config.BossColumns, Config.RowHeight * Config.BossRows);
+            Vector2 position = new Vector2(0f, Config.TopY - size.y * 0.5f);
+            int hp = Config.BossHp + Config.BossHpAddedEach * _bossCount++;
+
+            // The big brick takes the place of whatever it lands on.
+            for (int i = _bricks.Count - 1; i >= 0; i--)
+            {
+                Brick brick = _bricks[i];
+                Vector2 other = brick.transform.position;
+                if (brick.IsBoss) continue;
+                if (Mathf.Abs(other.x - position.x) < (brick.Size.x + size.x) * 0.5f - 0.01f &&
+                    Mathf.Abs(other.y - position.y) < (brick.Size.y + size.y) * 0.5f - 0.01f)
+                {
+                    Destroy(brick.gameObject);
+                    _bricks.RemoveAt(i);
+                }
+            }
+
+            CreateBrick(position, size, hp, true);
+            Hud.Message("BIG BRICK!");
+        }
+
+        private void StepBurn(float dt)
+        {
+            for (int i = 0; i < _bricks.Count; i++)
+            {
+                Brick brick = _bricks[i];
+                if (brick.IsDead || brick.BurnTime <= 0f) continue;
+
+                brick.BurnTime -= dt;
+                brick.BurnTick -= dt;
+                if (brick.BurnTick <= 0f)
+                {
+                    brick.BurnTick += 1f;
+                    DamageBrick(brick, brick.BurnDamage);
+                }
+                if (brick.BurnTime <= 0f && !brick.IsDead) brick.Refresh();
+            }
+        }
+
+        // False when a big brick reached the paddle line and ended the run.
+        private bool StepBricksReachingPaddle()
+        {
+            float line = Config.PaddleY + Config.PaddleHeight;
+            for (int i = _bricks.Count - 1; i >= 0; i--)
+            {
+                Brick brick = _bricks[i];
+                if (brick.IsDead || brick.transform.position.y - brick.Size.y * 0.5f > line) continue;
+
+                if (brick.IsBoss)
+                {
+                    GameOver("A big brick reached you");
+                    return false;
+                }
+
+                Hp = Mathf.Max(0f, Hp - Config.BrickReachDamage);
+                Destroy(brick.gameObject);
+                _bricks.RemoveAt(i);
+            }
+            return true;
+        }
+
+        public void DamageBrick(Brick brick, int amount)
+        {
+            if (brick.IsDead || amount <= 0) return;
+
+            brick.Damage(amount);
+            if (!brick.IsDead) return;
+
+            // Destroyed. It leaves the list in RemoveDeadBricks, after the loops that may hold it.
+            brick.gameObject.SetActive(false);
+            BricksDestroyed++;
+            if (brick.IsBoss) BossesDestroyed++;
+            Loadout.AddXp(Config.XpPerBrick);
+            RollDrop(brick.transform.position);
+        }
+
+        private void RemoveDeadBricks()
+        {
+            for (int i = _bricks.Count - 1; i >= 0; i--)
+            {
+                if (!_bricks[i].IsDead) continue;
+                Destroy(_bricks[i].gameObject);
+                _bricks.RemoveAt(i);
+            }
+        }
+
+        // ---- Balls ----
+
+        private void StepServe(float dt)
+        {
+            if (_balls.Count > 0)
+            {
+                _serveTimer = Config.ServeDelay;
+                return;
+            }
+
+            _serveTimer -= dt;
+            if (_serveTimer <= 0f)
+            {
+                AddBall(BallType.Normal);
+                _serveTimer = Config.ServeDelay;
+            }
+        }
+
+        /// <summary>Launches a ball from the paddle, unless the screen is already full.</summary>
+        public BallState AddBall(BallType type)
+        {
+            if (_balls.Count >= Config.MaxBallsInPlay) return null;
+
+            float angle = Random.Range(-30f, 30f) * Mathf.Deg2Rad;
+            BallState ball = new BallState
+            {
+                Type = type,
+                Position = new Vector2(_paddleX, Config.PaddleY + Config.PaddleHeight * 0.5f + Config.BallRadius),
+                Direction = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)),
+                PierceLeft = PierceCount(type),
+            };
+            SpriteRenderer view = Instantiate(BallPrefab, ball.Position, Quaternion.identity, PieceRoot);
+            view.color = BallColors[(int)type];
+            view.transform.localScale = Vector3.one * (Config.BallRadius * 2f / view.sprite.bounds.size.x);
+            ball.View = view.transform;
+            _balls.Add(ball);
+            return ball;
+        }
+
+        private int PierceCount(BallType type) => type == BallType.Pierce
+            ? Config.PierceBricks + Config.PierceBricksPerLevel * (Loadout.BallLevel(type) - 1)
+            : 0;
+
+        private void StepBalls(float dt)
+        {
+            // Small sub-steps so a ball never tunnels through a brick or the paddle.
+            float travel = Config.BallSpeed * dt;
+            int steps = Mathf.Max(1, Mathf.CeilToInt(travel / 0.08f));
+
+            for (int i = _balls.Count - 1; i >= 0; i--)
+            {
+                BallState ball = _balls[i];
+                bool missed = false;
+                for (int s = 0; s < steps && !missed; s++)
+                {
+                    ball.Position += ball.Direction * (travel / steps);
+                    BounceOffWalls(ball);
+                    BounceOffPaddle(ball);
+                    HitBricks(ball);
+                    missed = ball.Position.y < Config.MissY;
+                }
+
+                if (missed)
+                {
+                    Hp = Mathf.Max(0f, Hp - Config.MissDamage);
+                    Destroy(ball.View.gameObject);
+                    _balls.RemoveAt(i);
+                }
+                else
+                {
+                    ball.View.position = ball.Position;
+                }
+            }
+        }
+
+        private void BounceOffWalls(BallState ball)
+        {
+            float r = Config.BallRadius;
+            float side = Config.HalfWidth - r;
+
+            if (ball.Position.x < -side) { ball.Position.x = -side; ball.Direction.x = Mathf.Abs(ball.Direction.x); }
+            if (ball.Position.x > side) { ball.Position.x = side; ball.Direction.x = -Mathf.Abs(ball.Direction.x); }
+            if (ball.Position.y > Config.TopY - r) { ball.Position.y = Config.TopY - r; ball.Direction.y = -Mathf.Abs(ball.Direction.y); }
+
+            float floor = Config.PaddleY - 0.5f;
+            if (FloorTime > 0f && ball.Direction.y < 0f && ball.Position.y < floor + r)
+            {
+                ball.Position.y = floor + r;
+                ball.Direction.y = Mathf.Abs(ball.Direction.y);
+            }
+        }
+
+        // Where the ball lands on the paddle sets its angle.
+        private void BounceOffPaddle(BallState ball)
+        {
+            if (ball.Direction.y >= 0f) return;
+
+            float r = Config.BallRadius;
+            float halfWidth = PaddleWidth * 0.5f;
+            float top = Config.PaddleY + Config.PaddleHeight * 0.5f;
+            float offset = ball.Position.x - _paddleX;
+            if (Mathf.Abs(offset) > halfWidth + r) return;
+            if (ball.Position.y > top + r || ball.Position.y < Config.PaddleY - Config.PaddleHeight * 0.5f) return;
+
+            float angle = Mathf.Clamp(offset / halfWidth, -1f, 1f) * Config.MaxBounceAngle * Mathf.Deg2Rad;
+            ball.Direction = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle));
+            ball.Position.y = top + r;
+            ball.PierceLeft = PierceCount(ball.Type);
+        }
+
+        private void HitBricks(BallState ball)
+        {
+            float r = Config.BallRadius;
+            for (int i = ball.Passing.Count - 1; i >= 0; i--)
+            {
+                Brick passed = ball.Passing[i];
+                if (passed == null || passed.IsDead || passed.DistanceTo(ball.Position) >= r) ball.Passing.RemoveAt(i);
+            }
+
+            // The closest overlapping brick.
+            Brick hit = null;
+            float best = r;
+            foreach (Brick brick in _bricks)
+            {
+                if (brick.IsDead || ball.Passing.Contains(brick)) continue;
+                float distance = brick.DistanceTo(ball.Position);
+                if (distance < best)
+                {
+                    best = distance;
+                    hit = brick;
+                }
+            }
+            if (hit == null) return;
+
+            if (ball.PierceLeft > 0)
+            {
+                ball.PierceLeft--;
+                ball.Passing.Add(hit);
+            }
+            else
+            {
+                Reflect(ball, hit);
+            }
+            ApplyBallHit(ball.Type, hit);
+        }
+
+        // Bounce off whichever face the ball has sunk into least, and push it back outside.
+        private void Reflect(BallState ball, Brick brick)
+        {
+            float r = Config.BallRadius;
+            Vector2 center = brick.transform.position;
+            Vector2 delta = ball.Position - center;
+            float overlapX = brick.Size.x * 0.5f + r - Mathf.Abs(delta.x);
+            float overlapY = brick.Size.y * 0.5f + r - Mathf.Abs(delta.y);
+
+            if (overlapX < overlapY)
+            {
+                float side = delta.x >= 0f ? 1f : -1f;
+                ball.Direction.x = side * Mathf.Abs(ball.Direction.x);
+                ball.Position.x = center.x + side * (brick.Size.x * 0.5f + r);
+            }
+            else
+            {
+                float side = delta.y >= 0f ? 1f : -1f;
+                ball.Direction.y = side * Mathf.Abs(ball.Direction.y);
+                ball.Position.y = center.y + side * (brick.Size.y * 0.5f + r);
+            }
+
+            if (Mathf.Abs(ball.Direction.y) < Config.MinVertical)
+            {
+                ball.Direction.y = ball.Direction.y >= 0f ? Config.MinVertical : -Config.MinVertical;
+                ball.Direction.Normalize();
+            }
+        }
+
+        public void ApplyBallHit(BallType type, Brick brick)
+        {
+            int level = Loadout.BallLevel(type);
+            int damage = Config.BallDamagePerLevel * level;
+            Vector2 at = brick.transform.position;
+            Color color = BallColors[(int)type];
+            DamageBrick(brick, damage);
+
+            if (type == BallType.Bomb)
+            {
+                float radius = Config.BombRadius + Config.BombRadiusPerLevel * (level - 1);
+                Color flash = color;
+                flash.a = 0.55f;
+                Fx.Box(Circle, at, Vector2.one * radius * 2f, 0f, flash, PieceRoot);
+                for (int i = 0; i < _bricks.Count; i++)
+                {
+                    if (_bricks[i] != brick && !_bricks[i].IsDead && _bricks[i].DistanceTo(at) <= radius) DamageBrick(_bricks[i], damage);
+                }
+            }
+            else if (type == BallType.Lightning)
+            {
+                List<Brick> others = _bricks.FindAll(b => b != brick && !b.IsDead);
+                others.Sort((a, b) => a.DistanceTo(at).CompareTo(b.DistanceTo(at)));
+                int chains = Config.LightningChains + Config.LightningChainsPerLevel * (level - 1);
+                Vector2 from = at;
+                for (int i = 0; i < chains && i < others.Count; i++)
+                {
+                    Vector2 to = others[i].transform.position;
+                    Fx.Line(Square, from, to, color, PieceRoot);
+                    from = to;
+                    DamageBrick(others[i], damage);
+                }
+            }
+            else if (type == BallType.Fire && !brick.IsDead)
+            {
+                if (brick.BurnTime <= 0f) brick.BurnTick = 1f;
+                brick.BurnTime = Config.FireSeconds + Config.FireSecondsPerLevel * (level - 1);
+                brick.BurnDamage = damage;
+                brick.Refresh();
+            }
+        }
+
+        // ---- Drops ----
+
+        private void RollDrop(Vector2 position)
+        {
+            _bricksSinceBallDrop++;
+            if (Random.value >= Config.DropChance) return;
+
+            DropType type = _bricksSinceBallDrop > Config.BallPityBricks ? DropType.Ball : RandomDropType();
+            if (type == DropType.Ball) _bricksSinceBallDrop = 0;
+            SpawnDrop(type, position);
+        }
+
+        private DropType RandomDropType()
+        {
+            // No skill drops until the skill deck holds something.
+            float skillWeight = Loadout.Skills.Count > 0 ? Config.SkillDropWeight : 0f;
+            float roll = Random.value * (Config.BallDropWeight + skillWeight + Config.HealthDropWeight + Config.ChestDropWeight);
+
+            if ((roll -= Config.BallDropWeight) < 0f) return DropType.Ball;
+            if ((roll -= skillWeight) < 0f) return DropType.Skill;
+            if ((roll -= Config.HealthDropWeight) < 0f) return DropType.Health;
+            return DropType.Chest;
+        }
+
+        public void SpawnDrop(DropType type, Vector2 position)
+        {
+            GameObject view = Instantiate(DropPrefabs[(int)type], position, DropPrefabs[(int)type].transform.rotation, PieceRoot);
+            _drops.Add(new DropState { Type = type, View = view.transform });
+        }
+
+        private void StepDrops(float dt)
+        {
+            const float half = 0.2f;
+            for (int i = _drops.Count - 1; i >= 0; i--)
+            {
+                DropState drop = _drops[i];
+                drop.View.position += Vector3.down * (Config.DropFallSpeed * dt);
+                Vector2 p = drop.View.position;
+
+                bool caught = Mathf.Abs(p.x - _paddleX) <= PaddleWidth * 0.5f + half &&
+                    Mathf.Abs(p.y - Config.PaddleY) <= Config.PaddleHeight * 0.5f + half;
+                if (!caught && p.y >= Config.MissY) continue;
+
+                _drops.RemoveAt(i);
+                Destroy(drop.View.gameObject);
+                if (caught) Collect(drop.Type);
+            }
+        }
+
+        public void Collect(DropType type)
+        {
+            switch (type)
+            {
+                case DropType.Ball:
+                    BallType ball = Loadout.RandomBall();
+                    if (AddBall(ball) != null) Hud.Message("+ " + Loadout.BallNames[(int)ball] + " ball");
+                    break;
+                case DropType.Skill:
+                    if (Loadout.TryRandomSkill(out SkillType skill)) UseSkill(skill);
+                    break;
+                case DropType.Health:
+                    Hp = Mathf.Min(Config.MaxHp, Hp + Config.HealAmount);
+                    Hud.Message("+" + Config.HealAmount.ToString("0") + " HP");
+                    break;
+                case DropType.Chest:
+                    List<string> lines = Loadout.OpenChest();
+                    Hud.Message(lines.Count > 0 ? "CHEST\n" + string.Join("\n", lines) : "CHEST\nEverything is maxed");
+                    break;
+            }
+        }
+
+        // ---- Skills ----
+
+        public void UseSkill(SkillType skill)
+        {
+            int extra = Loadout.SkillLevel(skill) - 1;
+            Hud.Message(Loadout.SkillNames[(int)skill] + "!");
+
+            switch (skill)
+            {
+                case SkillType.Laser: FireLasers(extra); break;
+                case SkillType.Meteor: DropMeteors(extra); break;
+                // Timed skills add their duration to whatever is left.
+                case SkillType.Wide:
+                    WideTime += Config.WideSeconds + Config.TimedSecondsPerLevel * extra;
+                    MovePaddle(_paddleX);
+                    break;
+                case SkillType.Freeze: FreezeTime += Config.FreezeSeconds + Config.TimedSecondsPerLevel * extra; break;
+                case SkillType.SafetyFloor:
+                    FloorTime += Config.FloorSeconds + Config.TimedSecondsPerLevel * extra;
+                    SafetyFloor.enabled = true;
+                    break;
+            }
+        }
+
+        // One beam per level, side by side above the paddle; each hits everything in its path.
+        private void FireLasers(int extra)
+        {
+            int beams = 1 + extra;
+            int damage = Config.LaserDamage + Config.LaserDamagePerLevel * extra;
+            float height = Config.TopY - Config.PaddleY;
+
+            for (int b = 0; b < beams; b++)
+            {
+                float x = _paddleX + (b - (beams - 1) * 0.5f) * 0.7f;
+                Fx.Box(Square, new Vector2(x, Config.PaddleY + height * 0.5f), new Vector2(0.18f, height), 0f,
+                    new Color(1f, 0.3f, 0.4f, 0.9f), PieceRoot);
+                for (int i = 0; i < _bricks.Count; i++)
+                {
+                    Brick brick = _bricks[i];
+                    if (!brick.IsDead && Mathf.Abs(brick.transform.position.x - x) <= brick.Size.x * 0.5f) DamageBrick(brick, damage);
+                }
+            }
+        }
+
+        private void DropMeteors(int extra)
+        {
+            int count = Config.MeteorCount + Config.MeteorCountPerLevel * extra;
+            int damage = Config.MeteorDamage + Config.MeteorDamagePerLevel * extra;
+
+            for (int i = 0; i < count; i++)
+            {
+                List<Brick> alive = _bricks.FindAll(b => !b.IsDead);
+                if (alive.Count == 0) return;
+
+                Brick target = alive[Random.Range(0, alive.Count)];
+                Fx.Box(Circle, target.transform.position, Vector2.one * 0.9f, 0f, new Color(1f, 0.6f, 0.2f, 0.85f), PieceRoot);
+                DamageBrick(target, damage);
+            }
+        }
+    }
+}

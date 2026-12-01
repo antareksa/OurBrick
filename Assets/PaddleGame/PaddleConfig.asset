@@ -1,0 +1,83 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dd050b936113eb544a0cba1680d16fc4, type: 3}
+  m_Name: PaddleConfig
+  m_EditorClassIdentifier: 
+  HalfWidth: 3.5
+  TopY: 5
+  PaddleY: -5
+  MissY: -5.9
+  MinCameraSize: 6.5
+  PaddleWidth: 1.5
+  PaddleHeight: 0.25
+  MaxBounceAngle: 65
+  MaxHp: 100
+  MissDamage: 5
+  BrickReachDamage: 5
+  BallSpeed: 7
+  BallRadius: 0.15
+  MaxBallsInPlay: 30
+  ServeDelay: 1
+  MinVertical: 0.25
+  StartingNormalBalls: 3
+  DeckLimit: 5
+  MaxUpgradeLevel: 5
+  XpPerBrick: 1
+  XpFirstLevel: 8
+  XpAddedPerLevel: 4
+  BoonChoices: 3
+  DropChance: 0.15
+  DropFallSpeed: 2.5
+  BallDropWeight: 45
+  SkillDropWeight: 30
+  HealthDropWeight: 20
+  ChestDropWeight: 5
+  HealAmount: 10
+  BallPityBricks: 20
+  ChestUpgradeWeights:
+  - 70
+  - 25
+  - 5
+  Columns: 7
+  RowHeight: 0.5
+  StartingRows: 6
+  CellFillChance: 0.65
+  DescendSpeed: 0.08
+  SpeedGrowthPerMinute: 0.1
+  StartingBrickHp: 1
+  SecondsPerBrickHp: 60
+  BossInterval: 120
+  BossColumns: 3
+  BossRows: 3
+  BossHp: 30
+  BossHpAddedEach: 30
+  BallDamagePerLevel: 1
+  BombRadius: 0.9
+  BombRadiusPerLevel: 0.2
+  LightningChains: 2
+  LightningChainsPerLevel: 1
+  FireSeconds: 3
+  FireSecondsPerLevel: 1
+  PierceBricks: 3
+  PierceBricksPerLevel: 2
+  LaserDamage: 3
+  LaserDamagePerLevel: 2
+  MeteorCount: 3
+  MeteorCountPerLevel: 2
+  MeteorDamage: 3
+  MeteorDamagePerLevel: 2
+  WideMultiplier: 1.5
+  WideMultiplierPerLevel: 0.2
+  WideSeconds: 8
+  FreezeSeconds: 5
+  FloorSeconds: 6
+  TimedSecondsPerLevel: 2

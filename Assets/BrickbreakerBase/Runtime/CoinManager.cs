@@ -13,11 +13,14 @@ namespace BrickbreakerBase
         public int GoldCoinValue = 100;
         public float CoinMoveSpeed = 10f;
 
+        public CoinPickup SilverCoinPrefab;
+        public CoinPickup GoldCoinPrefab;
+
         private readonly List<CoinPickup> _activeCoins = new List<CoinPickup>();
 
         public void SpawnCoin(Vector3 position, bool isGold)
         {
-            CoinPickup coin = WorldFactory.CreateCoin(isGold);
+            CoinPickup coin = Instantiate(isGold ? GoldCoinPrefab : SilverCoinPrefab);
             coin.transform.position = position;
             coin.Initialize(isGold ? GoldCoinValue : SilverCoinValue);
 

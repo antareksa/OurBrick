@@ -1,0 +1,107 @@
+using UnityEngine;
+
+namespace PaddleGame
+{
+    /// <summary>
+    /// Every tunable number of the paddle design (design/paddle-roguelike.md), loaded from the
+    /// PaddleConfig asset. Almost all of them are placeholders to tune by playing.
+    /// </summary>
+    [CreateAssetMenu(menuName = "Paddle Game/Config", fileName = "PaddleConfig")]
+    public class PaddleConfig : ScriptableObject
+    {
+        [Header("Field (world units)")]
+        public float HalfWidth = 3.5f;
+        public float TopY = 5f;
+        public float PaddleY = -5f;
+        public float MissY = -5.9f;
+        [Tooltip("Camera never zooms in past this orthographic size.")]
+        public float MinCameraSize = 6.5f;
+
+        [Header("Paddle")]
+        public float PaddleWidth = 1.5f;
+        public float PaddleHeight = 0.25f;
+        public float MaxBounceAngle = 65f;
+
+        [Header("HP")]
+        public float MaxHp = 100f;
+        public float MissDamage = 5f;
+        public float BrickReachDamage = 5f;
+
+        [Header("Balls")]
+        public float BallSpeed = 7f;
+        public float BallRadius = 0.15f;
+        public int MaxBallsInPlay = 30;
+        public float ServeDelay = 1f;
+        [Tooltip("Smallest vertical share of a ball's direction, so it never flies near-flat.")]
+        public float MinVertical = 0.25f;
+
+        [Header("Deck")]
+        public int StartingNormalBalls = 3;
+        public int DeckLimit = 5;
+        public int MaxUpgradeLevel = 5;
+
+        [Header("EXP")]
+        public int XpPerBrick = 1;
+        public int XpFirstLevel = 8;
+        public int XpAddedPerLevel = 4;
+        public int BoonChoices = 3;
+
+        [Header("Drops")]
+        [Range(0f, 1f)] public float DropChance = 0.15f;
+        public float DropFallSpeed = 2.5f;
+        public float BallDropWeight = 45f;
+        public float SkillDropWeight = 30f;
+        public float HealthDropWeight = 20f;
+        public float ChestDropWeight = 5f;
+        public float HealAmount = 10f;
+        [Tooltip("After this many destroyed bricks with no Ball drop, the next drop is a Ball.")]
+        public int BallPityBricks = 20;
+        [Tooltip("Chance of a chest upgrading 1, 2 or 3 things.")]
+        public float[] ChestUpgradeWeights = { 70f, 25f, 5f };
+
+        [Header("Bricks")]
+        public int Columns = 7;
+        public float RowHeight = 0.5f;
+        public int StartingRows = 6;
+        [Range(0f, 1f)] public float CellFillChance = 0.65f;
+        public float DescendSpeed = 0.08f;
+        [Tooltip("Descend speed added per minute, as a fraction of the starting speed.")]
+        public float SpeedGrowthPerMinute = 0.1f;
+        public int StartingBrickHp = 1;
+        public float SecondsPerBrickHp = 60f;
+
+        [Header("Big brick")]
+        public float BossInterval = 120f;
+        public int BossColumns = 3;
+        public int BossRows = 3;
+        public int BossHp = 30;
+        public int BossHpAddedEach = 30;
+
+        [Header("Balls: effect at level 1 and growth per chest upgrade")]
+        public int BallDamagePerLevel = 1;
+        public float BombRadius = 0.9f;
+        public float BombRadiusPerLevel = 0.2f;
+        public int LightningChains = 2;
+        public int LightningChainsPerLevel = 1;
+        public float FireSeconds = 3f;
+        public float FireSecondsPerLevel = 1f;
+        public int PierceBricks = 3;
+        public int PierceBricksPerLevel = 2;
+
+        [Header("Skills: effect at level 1 and growth per chest upgrade")]
+        public int LaserDamage = 3;
+        public int LaserDamagePerLevel = 2;
+        public int MeteorCount = 3;
+        public int MeteorCountPerLevel = 2;
+        public int MeteorDamage = 3;
+        public int MeteorDamagePerLevel = 2;
+        public float WideMultiplier = 1.5f;
+        public float WideMultiplierPerLevel = 0.2f;
+        public float WideSeconds = 8f;
+        public float FreezeSeconds = 5f;
+        public float FloorSeconds = 6f;
+        public float TimedSecondsPerLevel = 2f;
+
+        public int XpNeeded(int level) => Mathf.Max(1, XpFirstLevel + XpAddedPerLevel * (level - 1));
+    }
+}
