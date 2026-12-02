@@ -40,7 +40,16 @@ namespace BrickbreakerBase
 
         private readonly Dictionary<Vector2Int, BrickController> _bricks = new Dictionary<Vector2Int, BrickController>();
 
+        // Balloon Balls: balloons share the grid cells with bricks but are tracked separately.
+        private readonly Dictionary<Vector2Int, Balloon> _balloons = new Dictionary<Vector2Int, Balloon>();
+        private float _balloonChance;
+
         public int GetBrickCount() => _bricks.Count;
+
+        public void RemoveBalloon(Balloon balloon)
+        {
+            if (_balloons.TryGetValue(balloon.GridPosition, out Balloon held) && held == balloon) _balloons.Remove(balloon.GridPosition);
+        }
 
         // Snapshot copy -- callers that destroy bricks while iterating would break on the live dictionary.
         public List<BrickController> GetAllBricks() => new List<BrickController>(_bricks.Values);
@@ -69,6 +78,13 @@ namespace BrickbreakerBase
                 if (brick != null) Destroy(brick.gameObject);
             }
             _bricks.Clear();
+
+            foreach (Balloon balloon in _balloons.Values)
+            {
+                if (balloon != null) Destroy(balloon.gameObject);
+            }
+            _balloons.Clear();
+            _balloonChance = 0f;
 
             GameManager gm = GameManager.Instance;
             gm.ResetWave();
@@ -171,6 +187,19 @@ namespace BrickbreakerBase
                 brick.MoveTo(GridToWorld(next), DescendMoveDuration);
             }
 
+            // Balloons drift down with the bricks; one that passes the bottom row just disappears.
+            List<Balloon> drifting = new List<Balloon>(_balloons.Values);
+            _balloons.Clear();
+            foreach (Balloon balloon in drifting)
+            {
+                if (balloon == null) continue;
+                Vector2Int next = new Vector2Int(balloon.GridPosition.x, balloon.GridPosition.y - 1);
+                balloon.SetGridPosition(next);
+                balloon.MoveTo(GridToWorld(next), DescendMoveDuration);
+                if (next.y < BottomRow) Destroy(balloon.gameObject, DescendMoveDuration);
+                else _balloons[next] = balloon;
+            }
+
             // Let the ease finish before anything reacts to bricks being at the bottom.
             yield return new WaitForSeconds(DescendMoveDuration);
 
@@ -239,6 +268,8 @@ namespace BrickbreakerBase
                 spawnCount = Mathf.Max(0, spawnCount - 1);
             }
 
+            TrySpawnBalloon(hudWave, config);
+
             for (int i = 0; i < spawnCount; i++)
             {
                 if (!TryPickFreeSpawnPosition(out Vector2Int gridPosition)) continue;
@@ -254,6 +285,26 @@ namespace BrickbreakerBase
             }
         }
 
+        // Balloon Balls design: waves 1-2 never, wave 3 always, then a chance that grows each wave
+        // without a balloon and resets when one spawns.
+        private void TrySpawnBalloon(int hudWave, PowerConfig config)
+        {
+            bool spawn;
+            if (hudWave < config.BalloonGuaranteedWave) return;
+            if (hudWave == config.BalloonGuaranteedWave) spawn = true;
+            else
+            {
+                if (_balloonChance <= 0f) _balloonChance = config.BalloonBaseChance;
+                spawn = Random.value * 100f < _balloonChance;
+                if (!spawn) _balloonChance += config.BalloonChanceIncrement;
+            }
+
+            if (!spawn || !TryPickFreeSpawnPosition(out Vector2Int cell)) return;
+
+            _balloons[cell] = Balloon.Create(transform, GridToWorld(cell), cell, config);
+            _balloonChance = 0f;
+        }
+
         private bool TryPickFreeSpawnPosition(out Vector2Int gridPosition)
         {
             const int maxAttempts = 20;
@@ -263,7 +314,7 @@ namespace BrickbreakerBase
                 int column = Random.Range(SpawnColumnRange.x, SpawnColumnRange.y + 1);
                 Vector2Int candidate = new Vector2Int(column, SpawnRow);
 
-                if (!_bricks.ContainsKey(candidate))
+                if (!_bricks.ContainsKey(candidate) && !_balloons.ContainsKey(candidate))
                 {
                     gridPosition = candidate;
                     return true;

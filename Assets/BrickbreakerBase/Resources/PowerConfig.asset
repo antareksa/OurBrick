@@ -75,10 +75,10 @@ MonoBehaviour:
     Name: More Balls
     Description: +{0} balls
     Values:
-    - 1
     - 2
     - 3
     - 4
+    - 5
   - Id: 1
     Family: 0
     Name: Max Health

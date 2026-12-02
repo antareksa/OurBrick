@@ -94,6 +94,15 @@ namespace BrickbreakerBase
         [Tooltip("Random phantom directions stay at least this many degrees away from horizontal.")]
         public float PhantomMinAngle = 15f;
 
+        [Header("Balloon Balls (design; balance later)")]
+        [Tooltip("HUD wave with a guaranteed balloon. Earlier waves never get one.")]
+        public int BalloonGuaranteedWave = 3;
+        public float BalloonBaseChance = 30f;
+        [Tooltip("Added to the chance every wave without a balloon; reset when one spawns.")]
+        public float BalloonChanceIncrement = 5f;
+        public float BalloonScale = 0.8f;
+        public Color BalloonColor = new Color(1f, 0.55f, 0.75f, 1f);
+
         [Header("Boss")]
         /// <summary>Design: a boss after 15 waves. PLACEHOLDER: it repeats every 15.</summary>
         public int BossWaveInterval = 15;
@@ -141,7 +150,7 @@ namespace BrickbreakerBase
 
             return new List<PowerDefinition>
             {
-                new PowerDefinition(PowerId.MoreBalls, G, "More Balls", "+{0} balls", 1, 2, 3, 4),
+                new PowerDefinition(PowerId.MoreBalls, G, "More Balls", "+{0} balls", 2, 3, 4, 5),
                 new PowerDefinition(PowerId.MaxHealth, G, "Max Health", "Max health +{0}", 10, 20, 30, 40),
                 new PowerDefinition(PowerId.XpGain, G, "XP Gain", "XP gain +{0}%", 2.5f, 5, 7.5f, 10),
                 new PowerDefinition(PowerId.Luck, G, "Luck", "Luck +{0} (rarer upgrades)", 5, 7.5f, 10, 12.5f),

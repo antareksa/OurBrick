@@ -43,6 +43,25 @@ Aim → Shoot balls → Ball hits brick → Brick counter decreased → Brick de
 
 - Game over after player’s health reaches 0.
 
+### New Mechanics
+
+#### 'Balloon' Balls
+
+- There is a chance that the field will also spawn a balloon-like object that contains a ball.
+
+- If player's ball hits that balloon, player will get one ball permanently.
+
+- The chance the balloon will appear increases as the waves go on without spawning one. After that, the spawn chance of the balloon will reset. Base calculation (for now. It will be balanced later as more data acquired):
+  - Base spawn chance → 30%
+  - Spawn chance increment per wave → 5%
+
+- Exclusive calculation for early game:
+  - Wave 1 & 2 has 0% spawn chance and no increment spawn chance.
+  - Wave 3 has 100% spawn chance.
+  - After that, use Base Calculation.
+
+- The purpose of this mechanic is to help players get more balls in early game. The effect will diminish as player progress through the run.
+
 ### Power System
 
 #### Base rules
@@ -77,7 +96,7 @@ Inspiration: Vampire Survivor, Megabonk
 #### List of Powers
 
 | Archetype | Name | Effect | Value (Rarity: Normal/Uncommon/Rare/Epic) | Availability | 
-| General | More Balls | +<X> balls | 1/2/3/4 | Available by default | 
+| General | More Balls | +<X> balls | 2/3/4/5 | Available by default | 
 | General | Max Health | Max health +<X> | 10/20/30/40 | Available by default | 
 | General | XP Gain | Increase XP gain by <X>% | 2.5/5/7.5/10 | Available by default | 
 | General | Luck | Increase Luck by <X>.

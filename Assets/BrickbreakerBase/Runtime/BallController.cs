@@ -125,6 +125,13 @@ namespace BrickbreakerBase
                     break;
                 }
 
+                // Balloon Balls: popping a balloon gives a ball for good; the ball flies on through it.
+                if (hit.collider.TryGetComponent<Balloon>(out Balloon balloon))
+                {
+                    balloon.Pop();
+                    continue;
+                }
+
                 // Piercing: damage the brick and fly on through it instead of reflecting.
                 if (_pierceLeft > 0 && hit.collider.TryGetComponent<BrickController>(out BrickController pierced))
                 {
