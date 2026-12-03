@@ -6,6 +6,7 @@ namespace PaddleGame
     public enum BallType { Normal, Bomb, Lightning, Fire, Pierce }
     public enum SkillType { Laser, Meteor, Wide, Freeze, SafetyFloor }
     public enum DropType { Ball, Skill, Health, Chest }
+    public enum PassiveType { SweetSpot, ComboHeat, Split, WallCharge, Echo, ChainReaction }
 
     /// <summary>One card offered when the EXP bar fills: a ball or a skill to add to its deck.</summary>
     public struct Boon
@@ -24,7 +25,11 @@ namespace PaddleGame
         public static readonly string[] BallNames = { "Normal", "Bomb", "Lightning", "Fire", "Pierce" };
         public static readonly string[] SkillNames = { "Laser", "Meteor", "Wide Paddle", "Freeze", "Safety Floor" };
 
+        public static readonly string[] PassiveNames = { "Sweet Spot", "Combo Heat", "Split", "Wall Charge", "Echo", "Chain Reaction" };
+
         private readonly PaddleConfig _config;
+        private readonly List<PassiveType> _passives = new List<PassiveType>();
+        private readonly int[] _passiveLevels = new int[6];
         private readonly List<BallType> _balls = new List<BallType>();
         private readonly List<SkillType> _skills = new List<SkillType>();
         private readonly int[] _ballLevels = new int[5];
@@ -35,6 +40,9 @@ namespace PaddleGame
         public int Xp { get; private set; }
         public int Level { get; private set; } = 1;
         public int PendingBoons { get; private set; }
+        /// <summary>Owned passives, in the order they were first picked.</summary>
+        public IReadOnlyList<PassiveType> Passives => _passives;
+        public int PendingPassives { get; private set; }
         /// <summary>Bumped on every change, so the HUD knows when to redraw.</summary>
         public int Version { get; private set; }
 
@@ -53,6 +61,51 @@ namespace PaddleGame
             Xp = 0;
             Level = 1;
             PendingBoons = 0;
+            _passives.Clear();
+            for (int i = 0; i < _passiveLevels.Length; i++) _passiveLevels[i] = 0;
+            PendingPassives = 0;
+            Version++;
+        }
+
+        /// <summary>0 while the passive is not owned.</summary>
+        public int PassiveLevel(PassiveType type) => _passiveLevels[(int)type];
+
+        public void AddPendingPassive() => PendingPassives++;
+
+        /// <summary>
+        /// Random distinct passives to choose from. With free slots any passive below max level can
+        /// appear; once all slots are taken only owned ones do. Empty when everything is maxed.
+        /// </summary>
+        public List<PassiveType> RollPassives()
+        {
+            bool full = _passives.Count >= _config.MaxPassives;
+            List<PassiveType> pool = new List<PassiveType>();
+            for (int i = 0; i < PassiveNames.Length; i++)
+            {
+                PassiveType type = (PassiveType)i;
+                if (_passiveLevels[i] >= _config.MaxPassiveLevel) continue;
+                if (full && !_passives.Contains(type)) continue;
+                pool.Add(type);
+            }
+
+            List<PassiveType> offers = new List<PassiveType>();
+            while (offers.Count < _config.PassiveChoices && pool.Count > 0)
+            {
+                int index = Random.Range(0, pool.Count);
+                offers.Add(pool[index]);
+                pool.RemoveAt(index);
+            }
+            return offers;
+        }
+
+        /// <summary>Uses up one pending passive reward without picking (nothing left to offer).</summary>
+        public void SkipPassive() => PendingPassives = Mathf.Max(0, PendingPassives - 1);
+
+        public void TakePassive(PassiveType type)
+        {
+            SkipPassive();
+            if (!_passives.Contains(type)) _passives.Add(type);
+            _passiveLevels[(int)type] = Mathf.Min(_config.MaxPassiveLevel, _passiveLevels[(int)type] + 1);
             Version++;
         }
 

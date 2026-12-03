@@ -53,15 +53,15 @@ do not appear until you have one. The skill deck also holds at most 5 *(placehol
 - Catching a timed skill while it is running adds time.
 
 ## Drops
-A destroyed brick may drop one item *(placeholder: 15%)*. It falls straight down; catch it with the
+A destroyed brick may drop one item *(placeholder: 25%)*. It falls straight down; catch it with the
 paddle or lose it.
 
 | Drop | Effect | Share of drops *(placeholder)* |
 |---|---|---|
-| Ball | Adds a random deck ball to play | 45% |
-| Skill | Triggers a random owned skill | 30% |
-| HP | Heals 10 | 20% |
-| Chest | Upgrades 1 to 3 owned balls or skills | 5% |
+| Ball | Adds a random deck ball to play | 48% |
+| Skill | Triggers a random owned skill | 36% |
+| HP | Heals to full (rare) | 2% |
+| Chest | Upgrades 1 to 3 owned balls or skills | 14% |
 
 - Each drop has its own shape and colour.
 - Drop pity: if no Ball drop has appeared for 20 bricks *(placeholder)*, the next drop is a Ball.
@@ -82,11 +82,39 @@ paddle or lose it.
 - Max level 5 each *(placeholder)*.
 
 ## Bricks
+- Bricks are square, 7 across.
+- Brick HP starts at 2 and gains 1 every 30 s *(placeholder)*.
+- Early rows are sparse: 2 starting rows, and each cell's chance of a brick rises from 35% to 65% over the first 3 minutes *(placeholder)*.
 - Bricks move down slowly and continuously; new rows appear at the top automatically.
 - Over time bricks get tougher and move faster.
-- Big brick (boss) every 2 minutes, much larger and with far more HP, each tougher than the last.
+- Big brick (boss): the first at 2 minutes, then 2 minutes after each one dies, much larger and with far more HP, each tougher than the last.
 - A big brick reaching the paddle line is game over: destroying it in time is the target.
 - The game pauses while you pick a boon.
+
+## Passives
+- Earned by killing a big brick: the game pauses, offers 3 random passives and you pick one.
+- At most 4 passives, max level 5 each *(placeholder)*. Picking an owned one upgrades it.
+- With all 4 slots taken only owned passives are offered; if all are maxed you get a full heal instead.
+- The first version has these:
+
+| Passive | What it does | Leveling up |
+|---|---|---|
+| Sweet Spot | Hitting with the paddle's center makes the ball glow and deal triple damage until it returns | Bigger center zone, more damage |
+| Combo Heat | Each brick a ball breaks without touching the paddle adds damage | Higher damage limit |
+| Split | A paddle bounce can split a ball into two short-lived copies | Higher chance, longer life |
+| Wall Charge | Each wall bounce powers up the ball's next hit | More power per bounce |
+| Echo | A skill sometimes triggers twice | Higher chance |
+| Chain Reaction | Broken bricks sometimes explode into their neighbors | Higher chance, more damage |
+
+- Split copies last 5 s *(placeholder)*, cannot split again and cost no HP when lost.
+- Combo Heat resets when the ball touches the paddle.
+- Wall Charge counts side and top walls, stacks up to 3 *(placeholder)* and is used up by the next brick hit.
+- A brick broken by Chain Reaction can explode too.
+- Other ideas are saved in `paddle-passive-ideas.md`.
+
+## Phases
+- One big brick killed ends one phase. The next big brick comes 2 minutes after the last one dies.
+- Each big brick is tougher than the one before.
 
 ## Open for later
 - Meta-progression, sound and art.

@@ -11,6 +11,13 @@ namespace PaddleGame
         public Vector2 Position;
         public Vector2 Direction;
         public int PierceLeft;
+        // Passive state; all but Life is cleared by the next paddle touch.
+        public bool Sweet;
+        public int Combo;
+        public int Charge;
+        /// <summary>A short-lived Split copy: costs no HP when it is lost.</summary>
+        public bool IsCopy;
+        public float Life;
         // Bricks being passed through, ignored until the ball is clear of them.
         public readonly List<Brick> Passing = new List<Brick>();
     }

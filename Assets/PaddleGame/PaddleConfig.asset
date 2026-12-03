@@ -35,26 +35,27 @@ MonoBehaviour:
   XpFirstLevel: 8
   XpAddedPerLevel: 4
   BoonChoices: 3
-  DropChance: 0.15
+  DropChance: 0.25
   DropFallSpeed: 2.5
-  BallDropWeight: 45
-  SkillDropWeight: 30
-  HealthDropWeight: 20
-  ChestDropWeight: 5
-  HealAmount: 10
+  BallDropWeight: 48
+  SkillDropWeight: 36
+  HealthDropWeight: 2
+  ChestDropWeight: 14
   BallPityBricks: 20
   ChestUpgradeWeights:
   - 70
   - 25
   - 5
   Columns: 7
-  RowHeight: 0.5
-  StartingRows: 6
+  RowHeight: 1
+  StartingRows: 2
+  EarlyCellFillChance: 0.35
   CellFillChance: 0.65
+  FillRampSeconds: 180
   DescendSpeed: 0.08
   SpeedGrowthPerMinute: 0.1
-  StartingBrickHp: 1
-  SecondsPerBrickHp: 60
+  StartingBrickHp: 2
+  SecondsPerBrickHp: 30
   BossInterval: 120
   BossColumns: 3
   BossRows: 3
@@ -81,3 +82,25 @@ MonoBehaviour:
   FreezeSeconds: 5
   FloorSeconds: 6
   TimedSecondsPerLevel: 2
+  MaxPassives: 4
+  MaxPassiveLevel: 5
+  PassiveChoices: 3
+  SweetZone: 0.2
+  SweetZonePerLevel: 0.05
+  SweetMultiplier: 3
+  SweetMultiplierPerLevel: 0.5
+  ComboCap: 3
+  ComboCapPerLevel: 2
+  SplitChance: 0.15
+  SplitChancePerLevel: 0.07
+  SplitSeconds: 5
+  SplitSecondsPerLevel: 1
+  SplitAngle: 25
+  MaxSplitCopies: 20
+  WallChargeMax: 3
+  EchoChance: 0.2
+  EchoChancePerLevel: 0.1
+  ChainReactionChance: 0.12
+  ChainReactionChancePerLevel: 0.06
+  ChainReactionDamage: 2
+  ChainReactionDamagePerLevel: 2

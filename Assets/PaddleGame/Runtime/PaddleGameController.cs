@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace PaddleGame
 {
-    public enum RunState { Start, Playing, ChoosingBoon, Removing, GameOver }
+    public enum RunState { Start, Playing, ChoosingBoon, Removing, GameOver, ChoosingPassive }
 
     /// <summary>
     /// The whole real-time run: paddle input, ball and drop simulation, descending bricks, drops,
@@ -46,11 +46,16 @@ namespace PaddleGame
         public float FloorTime { get; private set; }
         public IReadOnlyList<Boon> Offers => _offers;
         public bool RemovingSkill { get; private set; }
+        public IReadOnlyList<PassiveType> PassiveOffers => _passiveOffers;
+        /// <summary>One big brick killed ends one phase.</summary>
+        public int Phase => BossesDestroyed + 1;
 
         private readonly List<Brick> _bricks = new List<Brick>();
         private readonly List<BallState> _balls = new List<BallState>();
         private readonly List<DropState> _drops = new List<DropState>();
         private List<Boon> _offers = new List<Boon>();
+        private List<PassiveType> _passiveOffers = new List<PassiveType>();
+        private SpriteRenderer _sweetMark;
 
         private float _paddleX;
         private float _serveTimer;
@@ -132,7 +137,32 @@ namespace PaddleGame
             Paddle.position = new Vector3(_paddleX, Config.PaddleY, 0f);
             float width = Loadout != null ? PaddleWidth : Config.PaddleWidth;
             Paddle.localScale = new Vector3(width, Config.PaddleHeight, 1f);
+            ShowSweetZone();
         }
+
+        // A gold stripe on the paddle showing where the Sweet Spot is.
+        private void ShowSweetZone()
+        {
+            int level = Loadout != null ? Loadout.PassiveLevel(PassiveType.SweetSpot) : 0;
+            if (level == 0)
+            {
+                if (_sweetMark != null) _sweetMark.enabled = false;
+                return;
+            }
+
+            if (_sweetMark == null)
+            {
+                _sweetMark = new GameObject("SweetSpot").AddComponent<SpriteRenderer>();
+                _sweetMark.transform.SetParent(Paddle, false);
+                _sweetMark.sprite = Square;
+                _sweetMark.color = new Color(1f, 0.8f, 0.15f);
+                _sweetMark.sortingOrder = 4;
+            }
+            _sweetMark.enabled = true;
+            _sweetMark.transform.localScale = new Vector3(SweetZone(level), 1f, 1f);
+        }
+
+        private float SweetZone(int level) => Config.SweetZone + Config.SweetZonePerLevel * (level - 1);
 
         // ---- Run flow ----
 
@@ -193,10 +223,43 @@ namespace PaddleGame
             Hud.ShowState();
         }
 
+        public void PickPassive(int index)
+        {
+            if (State != RunState.ChoosingPassive || index < 0 || index >= _passiveOffers.Count) return;
+
+            Loadout.TakePassive(_passiveOffers[index]);
+            ShowSweetZone();
+            Resume();
+            Hud.ShowState();
+        }
+
         private void Resume()
         {
-            if (Loadout.PendingBoons > 0) OpenBoons();
-            else State = RunState.Playing;
+            if (!TryOpenChoice()) State = RunState.Playing;
+        }
+
+        // Opens the next waiting reward screen: passives first, then level-up boons.
+        private bool TryOpenChoice()
+        {
+            while (Loadout.PendingPassives > 0)
+            {
+                _passiveOffers = Loadout.RollPassives();
+                if (_passiveOffers.Count > 0)
+                {
+                    State = RunState.ChoosingPassive;
+                    return true;
+                }
+
+                // Every passive slot is maxed: a full heal instead.
+                Loadout.SkipPassive();
+                Hp = Config.MaxHp;
+                Hud.Message("PASSIVES MAXED\nFULL HP!");
+            }
+
+            if (Loadout.PendingBoons <= 0) return false;
+
+            OpenBoons();
+            return true;
         }
 
         private void OpenBoons()
@@ -234,11 +297,7 @@ namespace PaddleGame
                 return;
             }
 
-            if (Loadout.PendingBoons > 0)
-            {
-                OpenBoons();
-                Hud.ShowState();
-            }
+            if (TryOpenChoice()) Hud.ShowState();
         }
 
         private void StepTimers(float dt)
@@ -274,9 +333,13 @@ namespace PaddleGame
             int hp = Config.StartingBrickHp + Mathf.FloorToInt(Elapsed / Config.SecondsPerBrickHp);
             Vector2 size = new Vector2(ColumnWidth, Config.RowHeight);
 
+            // Fewer bricks early on, so the top does not clog before the deck has grown.
+            float fill = Mathf.Lerp(Config.EarlyCellFillChance, Config.CellFillChance,
+                Config.FillRampSeconds > 0f ? Elapsed / Config.FillRampSeconds : 1f);
+
             for (int column = 0; column < Config.Columns; column++)
             {
-                if (Random.value > Config.CellFillChance) continue;
+                if (Random.value > fill) continue;
 
                 Vector2 position = new Vector2(-Config.HalfWidth + (column + 0.5f) * size.x, y);
                 if (OverlapsBoss(position, size)) continue;
@@ -307,7 +370,6 @@ namespace PaddleGame
         private void StepBoss()
         {
             if (Elapsed < _nextBossTime) return;
-            _nextBossTime += Config.BossInterval;
             SpawnBoss();
         }
 
@@ -332,6 +394,8 @@ namespace PaddleGame
             }
 
             CreateBrick(position, size, hp, true);
+            // The next one is timed from this one's death.
+            _nextBossTime = float.MaxValue;
             Hud.Message("BIG BRICK!");
         }
 
@@ -385,9 +449,33 @@ namespace PaddleGame
             // Destroyed. It leaves the list in RemoveDeadBricks, after the loops that may hold it.
             brick.gameObject.SetActive(false);
             BricksDestroyed++;
-            if (brick.IsBoss) BossesDestroyed++;
+            if (brick.IsBoss)
+            {
+                BossesDestroyed++;
+                _nextBossTime = Elapsed + Config.BossInterval;
+                Loadout.AddPendingPassive();
+                Hud.Message("PHASE " + Phase);
+            }
             Loadout.AddXp(Config.XpPerBrick);
             RollDrop(brick.transform.position);
+            RollChainReaction(brick);
+        }
+
+        // Chain Reaction: a broken brick may blow up its neighbours, which can chain on.
+        private void RollChainReaction(Brick source)
+        {
+            int level = Loadout.PassiveLevel(PassiveType.ChainReaction);
+            if (level == 0 || Random.value >= Config.ChainReactionChance + Config.ChainReactionChancePerLevel * (level - 1)) return;
+
+            Vector2 at = source.transform.position;
+            float radius = Mathf.Max(source.Size.x, source.Size.y) * 0.5f + 0.1f;
+            int damage = Config.ChainReactionDamage + Config.ChainReactionDamagePerLevel * (level - 1);
+            Fx.Box(Circle, at, Vector2.one * radius * 2.4f, 0f, new Color(1f, 0.35f, 0.15f, 0.7f), PieceRoot);
+
+            for (int i = 0; i < _bricks.Count; i++)
+            {
+                if (!_bricks[i].IsDead && _bricks[i].DistanceTo(at) <= radius) DamageBrick(_bricks[i], damage);
+            }
         }
 
         private void RemoveDeadBricks()
@@ -404,7 +492,8 @@ namespace PaddleGame
 
         private void StepServe(float dt)
         {
-            if (_balls.Count > 0)
+            // Split copies do not count: a real ball is served once the real ones are gone.
+            if (RealBallCount > 0)
             {
                 _serveTimer = Config.ServeDelay;
                 return;
@@ -421,7 +510,7 @@ namespace PaddleGame
         /// <summary>Launches a ball from the paddle, unless the screen is already full.</summary>
         public BallState AddBall(BallType type)
         {
-            if (_balls.Count >= Config.MaxBallsInPlay) return null;
+            if (RealBallCount >= Config.MaxBallsInPlay) return null;
 
             float angle = Random.Range(-30f, 30f) * Mathf.Deg2Rad;
             BallState ball = new BallState
@@ -433,10 +522,32 @@ namespace PaddleGame
             };
             SpriteRenderer view = Instantiate(BallPrefab, ball.Position, Quaternion.identity, PieceRoot);
             view.color = BallColors[(int)type];
-            view.transform.localScale = Vector3.one * (Config.BallRadius * 2f / view.sprite.bounds.size.x);
             ball.View = view.transform;
+            RefreshBallView(ball);
             _balls.Add(ball);
             return ball;
+        }
+
+        private int RealBallCount
+        {
+            get
+            {
+                int count = 0;
+                foreach (BallState ball in _balls) if (!ball.IsCopy) count++;
+                return count;
+            }
+        }
+
+        // Sweet balls glow gold and look bigger; Split copies are see-through.
+        private void RefreshBallView(BallState ball)
+        {
+            SpriteRenderer view = ball.View.GetComponent<SpriteRenderer>();
+            Color color = BallColors[(int)ball.Type];
+            if (ball.Sweet) color = Color.Lerp(color, new Color(1f, 0.8f, 0.1f), 0.8f);
+            if (ball.IsCopy) color.a = 0.55f;
+            view.color = color;
+            float size = Config.BallRadius * 2f * (ball.Sweet ? 1.35f : 1f);
+            ball.View.localScale = Vector3.one * (size / view.sprite.bounds.size.x);
         }
 
         private int PierceCount(BallType type) => type == BallType.Pierce
@@ -453,6 +564,16 @@ namespace PaddleGame
             {
                 BallState ball = _balls[i];
                 bool missed = false;
+                if (ball.IsCopy)
+                {
+                    ball.Life -= dt;
+                    if (ball.Life <= 0f)
+                    {
+                        Destroy(ball.View.gameObject);
+                        _balls.RemoveAt(i);
+                        continue;
+                    }
+                }
                 for (int s = 0; s < steps && !missed; s++)
                 {
                     ball.Position += ball.Direction * (travel / steps);
@@ -464,7 +585,7 @@ namespace PaddleGame
 
                 if (missed)
                 {
-                    Hp = Mathf.Max(0f, Hp - Config.MissDamage);
+                    if (!ball.IsCopy) Hp = Mathf.Max(0f, Hp - Config.MissDamage);
                     Destroy(ball.View.gameObject);
                     _balls.RemoveAt(i);
                 }
@@ -480,9 +601,9 @@ namespace PaddleGame
             float r = Config.BallRadius;
             float side = Config.HalfWidth - r;
 
-            if (ball.Position.x < -side) { ball.Position.x = -side; ball.Direction.x = Mathf.Abs(ball.Direction.x); }
-            if (ball.Position.x > side) { ball.Position.x = side; ball.Direction.x = -Mathf.Abs(ball.Direction.x); }
-            if (ball.Position.y > Config.TopY - r) { ball.Position.y = Config.TopY - r; ball.Direction.y = -Mathf.Abs(ball.Direction.y); }
+            if (ball.Position.x < -side) { ball.Position.x = -side; ball.Direction.x = Mathf.Abs(ball.Direction.x); ChargeFromWall(ball); }
+            if (ball.Position.x > side) { ball.Position.x = side; ball.Direction.x = -Mathf.Abs(ball.Direction.x); ChargeFromWall(ball); }
+            if (ball.Position.y > Config.TopY - r) { ball.Position.y = Config.TopY - r; ball.Direction.y = -Mathf.Abs(ball.Direction.y); ChargeFromWall(ball); }
 
             float floor = Config.PaddleY - 0.5f;
             if (FloorTime > 0f && ball.Direction.y < 0f && ball.Position.y < floor + r)
@@ -490,6 +611,11 @@ namespace PaddleGame
                 ball.Position.y = floor + r;
                 ball.Direction.y = Mathf.Abs(ball.Direction.y);
             }
+        }
+
+        private void ChargeFromWall(BallState ball)
+        {
+            if (Loadout.PassiveLevel(PassiveType.WallCharge) > 0) ball.Charge = Mathf.Min(Config.WallChargeMax, ball.Charge + 1);
         }
 
         // Where the ball lands on the paddle sets its angle.
@@ -508,6 +634,41 @@ namespace PaddleGame
             ball.Direction = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle));
             ball.Position.y = top + r;
             ball.PierceLeft = PierceCount(ball.Type);
+
+            ball.Combo = 0;
+            ball.Charge = 0;
+            int sweet = Loadout.PassiveLevel(PassiveType.SweetSpot);
+            ball.Sweet = sweet > 0 && Mathf.Abs(offset / halfWidth) <= SweetZone(sweet);
+            RefreshBallView(ball);
+            TrySplit(ball);
+        }
+
+        // Split: a paddle bounce may add two short-lived copies fanned out beside the ball.
+        private void TrySplit(BallState source)
+        {
+            int level = Loadout.PassiveLevel(PassiveType.Split);
+            if (level == 0 || source.IsCopy) return;
+            if (Random.value >= Config.SplitChance + Config.SplitChancePerLevel * (level - 1)) return;
+            if (_balls.Count - RealBallCount + 2 > Config.MaxSplitCopies) return;
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector2 direction = Quaternion.Euler(0f, 0f, side * Config.SplitAngle) * source.Direction;
+                direction.y = Mathf.Max(direction.y, Config.MinVertical);
+                BallState copy = new BallState
+                {
+                    Type = source.Type,
+                    Position = source.Position,
+                    Direction = direction.normalized,
+                    PierceLeft = source.PierceLeft,
+                    Sweet = source.Sweet,
+                    IsCopy = true,
+                    Life = Config.SplitSeconds + Config.SplitSecondsPerLevel * (level - 1),
+                };
+                copy.View = Instantiate(BallPrefab, copy.Position, Quaternion.identity, PieceRoot).transform;
+                RefreshBallView(copy);
+                _balls.Add(copy);
+            }
         }
 
         private void HitBricks(BallState ball)
@@ -543,7 +704,7 @@ namespace PaddleGame
             {
                 Reflect(ball, hit);
             }
-            ApplyBallHit(ball.Type, hit);
+            ApplyBallHit(ball.Type, hit, ball);
         }
 
         // Bounce off whichever face the ball has sunk into least, and push it back outside.
@@ -575,13 +736,31 @@ namespace PaddleGame
             }
         }
 
-        public void ApplyBallHit(BallType type, Brick brick)
+        /// <summary>One ball hit. Pass the ball so its passive bonuses count.</summary>
+        public void ApplyBallHit(BallType type, Brick brick, BallState ball = null)
         {
             int level = Loadout.BallLevel(type);
             int damage = Config.BallDamagePerLevel * level;
+            // Wall Charge only boosts the brick that is struck; Combo Heat and Sweet Spot boost the whole hit.
+            int charged = 0;
+            if (ball != null)
+            {
+                int combo = Loadout.PassiveLevel(PassiveType.ComboHeat);
+                if (combo > 0) damage += Mathf.Min(ball.Combo, Config.ComboCap + Config.ComboCapPerLevel * (combo - 1));
+                charged = ball.Charge * Loadout.PassiveLevel(PassiveType.WallCharge);
+                ball.Charge = 0;
+                int sweet = Loadout.PassiveLevel(PassiveType.SweetSpot);
+                if (ball.Sweet && sweet > 0)
+                {
+                    float multiplier = Config.SweetMultiplier + Config.SweetMultiplierPerLevel * (sweet - 1);
+                    damage = Mathf.RoundToInt(damage * multiplier);
+                    charged = Mathf.RoundToInt(charged * multiplier);
+                }
+            }
+            int brokenBefore = BricksDestroyed;
             Vector2 at = brick.transform.position;
             Color color = BallColors[(int)type];
-            DamageBrick(brick, damage);
+            DamageBrick(brick, damage + charged);
 
             if (type == BallType.Bomb)
             {
@@ -615,6 +794,8 @@ namespace PaddleGame
                 brick.BurnDamage = damage;
                 brick.Refresh();
             }
+
+            if (ball != null) ball.Combo += BricksDestroyed - brokenBefore;
         }
 
         // ---- Drops ----
@@ -675,11 +856,20 @@ namespace PaddleGame
                     if (AddBall(ball) != null) Hud.Message("+ " + Loadout.BallNames[(int)ball] + " ball");
                     break;
                 case DropType.Skill:
-                    if (Loadout.TryRandomSkill(out SkillType skill)) UseSkill(skill);
+                    if (Loadout.TryRandomSkill(out SkillType skill))
+                    {
+                        UseSkill(skill);
+                        int echo = Loadout.PassiveLevel(PassiveType.Echo);
+                        if (echo > 0 && Random.value < Config.EchoChance + Config.EchoChancePerLevel * (echo - 1))
+                        {
+                            UseSkill(skill);
+                            Hud.Message("ECHO! " + Loadout.SkillNames[(int)skill] + " x2");
+                        }
+                    }
                     break;
                 case DropType.Health:
-                    Hp = Mathf.Min(Config.MaxHp, Hp + Config.HealAmount);
-                    Hud.Message("+" + Config.HealAmount.ToString("0") + " HP");
+                    Hp = Config.MaxHp;
+                    Hud.Message("FULL HP!");
                     break;
                 case DropType.Chest:
                     List<string> lines = Loadout.OpenChest();

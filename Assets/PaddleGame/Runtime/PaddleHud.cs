@@ -25,6 +25,11 @@ namespace PaddleGame
         public Button[] BoonButtons;
         public TMP_Text[] BoonLabels;
 
+        public TMP_Text PassiveText;
+        public GameObject PassivePanel;
+        public Button[] PassiveButtons;
+        public TMP_Text[] PassiveLabels;
+
         public GameObject RemovePanel;
         public TMP_Text RemoveTitle;
         public Button[] RemoveButtons;
@@ -59,6 +64,11 @@ namespace PaddleGame
                 int index = i;
                 BoonButtons[i].onClick.AddListener(() => game.PickBoon(index));
             }
+            for (int i = 0; i < PassiveButtons.Length; i++)
+            {
+                int index = i;
+                PassiveButtons[i].onClick.AddListener(() => game.PickPassive(index));
+            }
             for (int i = 0; i < RemoveButtons.Length; i++)
             {
                 int index = i;
@@ -81,9 +91,11 @@ namespace PaddleGame
             BoonPanel.SetActive(state == RunState.ChoosingBoon);
             RemovePanel.SetActive(state == RunState.Removing);
             OverPanel.SetActive(state == RunState.GameOver);
+            PassivePanel.SetActive(state == RunState.ChoosingPassive);
 
             if (state == RunState.ChoosingBoon) ShowBoons();
             if (state == RunState.Removing) ShowRemove();
+            if (state == RunState.ChoosingPassive) ShowPassives();
             if (state == RunState.Playing && _game.Elapsed <= 0f) { _messageTime = 0f; _deckVersion = -1; }
         }
 
@@ -91,7 +103,7 @@ namespace PaddleGame
         {
             OverText.text = "GAME OVER\n<size=55%>" + reason + "\n\nTime " + Clock(_game.Elapsed) +
                 "\nLevel " + _game.Loadout.Level + "\nBricks " + _game.BricksDestroyed +
-                "\nBig bricks " + _game.BossesDestroyed + "</size>";
+                "\nPhase " + _game.Phase + "</size>";
             ShowState();
         }
 
@@ -127,6 +139,60 @@ namespace PaddleGame
             return count;
         }
 
+        private void ShowPassives()
+        {
+            for (int i = 0; i < PassiveButtons.Length; i++)
+            {
+                bool has = i < _game.PassiveOffers.Count;
+                PassiveButtons[i].gameObject.SetActive(has);
+                if (!has) continue;
+
+                PassiveType type = _game.PassiveOffers[i];
+                int level = _game.Loadout.PassiveLevel(type);
+                PassiveLabels[i].text = Loadout.PassiveNames[(int)type] + "\n<size=60%>" +
+                    (level == 0 ? "NEW" : "Lv " + level + " > " + (level + 1)) + "\n" + PassiveHelp(type, level + 1) + "</size>";
+            }
+        }
+
+        // What the passive does at the given level.
+        private string PassiveHelp(PassiveType type, int level)
+        {
+            PaddleConfig c = _game.Config;
+            int n = level - 1;
+            switch (type)
+            {
+                case PassiveType.SweetSpot:
+                    return "Centre hits deal x" + (c.SweetMultiplier + c.SweetMultiplierPerLevel * n).ToString("0.#") + " damage";
+                case PassiveType.ComboHeat:
+                    return "+1 damage per brick broken, up to +" + (c.ComboCap + c.ComboCapPerLevel * n);
+                case PassiveType.Split:
+                    return Percent(c.SplitChance + c.SplitChancePerLevel * n) + " to split on the paddle";
+                case PassiveType.WallCharge:
+                    return "Each wall bounce: +" + level + " on the next hit";
+                case PassiveType.Echo:
+                    return Percent(c.EchoChance + c.EchoChancePerLevel * n) + " a skill fires twice";
+                default:
+                    return Percent(c.ChainReactionChance + c.ChainReactionChancePerLevel * n) + " broken bricks explode (" +
+                        (c.ChainReactionDamage + c.ChainReactionDamagePerLevel * n) + " damage)";
+            }
+        }
+
+        private static string Percent(float share) => Mathf.RoundToInt(share * 100f) + "%";
+
+        private string PassiveLine()
+        {
+            Loadout loadout = _game.Loadout;
+            StringBuilder text = new StringBuilder();
+            foreach (PassiveType type in loadout.Passives)
+            {
+                if (text.Length > 0) text.Append(", ");
+                text.Append(Loadout.PassiveNames[(int)type]);
+                int level = loadout.PassiveLevel(type);
+                if (level > 1) text.Append(" (Lv ").Append(level).Append(')');
+            }
+            return DeckLine("PASSIVES", loadout.Passives.Count, _game.Config.MaxPassives, text.ToString());
+        }
+
         private void ShowRemove()
         {
             bool skills = _game.RemovingSkill;
@@ -156,13 +222,14 @@ namespace PaddleGame
             int needed = config.XpNeeded(loadout.Level);
             XpFill.anchorMax = new Vector2(Mathf.Clamp01(loadout.Xp / (float)needed), 1f);
             XpText.text = "LV " + loadout.Level + "   " + loadout.Xp + " / " + needed;
-            TimeText.text = Clock(_game.Elapsed);
+            TimeText.text = "PHASE " + _game.Phase + "   " + Clock(_game.Elapsed);
 
             if (_deckVersion != loadout.Version)
             {
                 _deckVersion = loadout.Version;
                 DeckText.text = DeckLine("BALLS", loadout.Balls.Count, config.DeckLimit, DeckSummary(false)) + "\n" +
                     DeckLine("SKILLS", loadout.Skills.Count, config.DeckLimit, DeckSummary(true));
+                PassiveText.text = PassiveLine();
             }
 
             StringBuilder effects = new StringBuilder();

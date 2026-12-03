@@ -195,6 +195,12 @@ namespace PaddleGame.EditorTools
             hud.EffectsText = UIFactory.CreateText(root, "Effects", "", 34f, TextAlignmentOptions.Center, new Color(0.6f, 0.85f, 1f));
             UIFactory.Anchor(hud.EffectsText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 30f), new Vector2(1040f, 50f));
 
+            hud.PassiveText = UIFactory.CreateText(root, "Passives", "", 26f, TextAlignmentOptions.Center, new Color(1f, 0.82f, 0.4f));
+            UIFactory.Anchor(hud.PassiveText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 90f), new Vector2(1040f, 70f));
+            hud.PassiveText.enableAutoSizing = true;
+            hud.PassiveText.fontSizeMin = 16f;
+            hud.PassiveText.fontSizeMax = 26f;
+
             hud.MessageText = UIFactory.CreateText(root, "Message", "", 52f, TextAlignmentOptions.Center, new Color(1f, 0.9f, 0.4f));
             UIFactory.Anchor(hud.MessageText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -330f), new Vector2(1000f, 260f));
             hud.MessageText.fontStyle = FontStyles.Bold;
@@ -214,6 +220,16 @@ namespace PaddleGame.EditorTools
                 hud.BoonButtons[i] = Button(hud.BoonPanel.transform, "Boon" + i, "", 240f - i * 300f, 920f, 270f, out hud.BoonLabels[i]);
             }
 
+            // Passive reward
+            hud.PassivePanel = Panel(root, "Passive");
+            Title(hud.PassivePanel.transform, "BIG BRICK DOWN\n<size=55%>Pick a passive</size>", 620f, 84f);
+            hud.PassiveButtons = new Button[3];
+            hud.PassiveLabels = new TMP_Text[3];
+            for (int i = 0; i < 3; i++)
+            {
+                hud.PassiveButtons[i] = Button(hud.PassivePanel.transform, "Passive" + i, "", 240f - i * 300f, 920f, 270f, out hud.PassiveLabels[i]);
+            }
+
             // Remove (one button more than the deck limit; spare ones stay hidden)
             hud.RemovePanel = Panel(root, "Remove");
             hud.RemoveTitle = Title(hud.RemovePanel.transform, "", 640f, 72f);
@@ -231,6 +247,7 @@ namespace PaddleGame.EditorTools
             hud.RestartButton = Button(hud.OverPanel.transform, "Restart", "RESTART", -420f, 560f, 140f, out _);
 
             hud.BoonPanel.SetActive(false);
+            hud.PassivePanel.SetActive(false);
             hud.RemovePanel.SetActive(false);
             hud.OverPanel.SetActive(false);
             return hud;

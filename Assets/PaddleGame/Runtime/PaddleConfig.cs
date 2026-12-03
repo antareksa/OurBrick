@@ -47,13 +47,12 @@ namespace PaddleGame
         public int BoonChoices = 3;
 
         [Header("Drops")]
-        [Range(0f, 1f)] public float DropChance = 0.15f;
+        [Range(0f, 1f)] public float DropChance = 0.25f;
         public float DropFallSpeed = 2.5f;
-        public float BallDropWeight = 45f;
-        public float SkillDropWeight = 30f;
-        public float HealthDropWeight = 20f;
-        public float ChestDropWeight = 5f;
-        public float HealAmount = 10f;
+        public float BallDropWeight = 48f;
+        public float SkillDropWeight = 36f;
+        public float HealthDropWeight = 2f;
+        public float ChestDropWeight = 14f;
         [Tooltip("After this many destroyed bricks with no Ball drop, the next drop is a Ball.")]
         public int BallPityBricks = 20;
         [Tooltip("Chance of a chest upgrading 1, 2 or 3 things.")]
@@ -61,14 +60,19 @@ namespace PaddleGame
 
         [Header("Bricks")]
         public int Columns = 7;
-        public float RowHeight = 0.5f;
-        public int StartingRows = 6;
+        [Tooltip("Bricks are square: this should equal the field width divided by Columns.")]
+        public float RowHeight = 1f;
+        public int StartingRows = 2;
+        [Tooltip("Chance a cell of a new row holds a brick, at the start of a run...")]
+        [Range(0f, 1f)] public float EarlyCellFillChance = 0.35f;
+        [Tooltip("...rising to this after FillRampSeconds.")]
         [Range(0f, 1f)] public float CellFillChance = 0.65f;
+        public float FillRampSeconds = 180f;
         public float DescendSpeed = 0.08f;
         [Tooltip("Descend speed added per minute, as a fraction of the starting speed.")]
         public float SpeedGrowthPerMinute = 0.1f;
-        public int StartingBrickHp = 1;
-        public float SecondsPerBrickHp = 60f;
+        public int StartingBrickHp = 2;
+        public float SecondsPerBrickHp = 30f;
 
         [Header("Big brick")]
         public float BossInterval = 120f;
@@ -101,6 +105,33 @@ namespace PaddleGame
         public float FreezeSeconds = 5f;
         public float FloorSeconds = 6f;
         public float TimedSecondsPerLevel = 2f;
+
+        [Header("Passives (earned from big bricks)")]
+        public int MaxPassives = 4;
+        public int MaxPassiveLevel = 5;
+        public int PassiveChoices = 3;
+        [Tooltip("Sweet Spot: share of the paddle, measured from its centre, that counts.")]
+        public float SweetZone = 0.2f;
+        public float SweetZonePerLevel = 0.05f;
+        public float SweetMultiplier = 3f;
+        public float SweetMultiplierPerLevel = 0.5f;
+        [Tooltip("Combo Heat: +1 damage per brick broken since the last paddle touch, up to this.")]
+        public int ComboCap = 3;
+        public int ComboCapPerLevel = 2;
+        public float SplitChance = 0.15f;
+        public float SplitChancePerLevel = 0.07f;
+        public float SplitSeconds = 5f;
+        public float SplitSecondsPerLevel = 1f;
+        public float SplitAngle = 25f;
+        public int MaxSplitCopies = 20;
+        [Tooltip("Wall Charge: wall bounces that can stack. Each adds (passive level) damage.")]
+        public int WallChargeMax = 3;
+        public float EchoChance = 0.2f;
+        public float EchoChancePerLevel = 0.1f;
+        public float ChainReactionChance = 0.12f;
+        public float ChainReactionChancePerLevel = 0.06f;
+        public int ChainReactionDamage = 2;
+        public int ChainReactionDamagePerLevel = 2;
 
         public int XpNeeded(int level) => Mathf.Max(1, XpFirstLevel + XpAddedPerLevel * (level - 1));
     }
