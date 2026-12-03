@@ -111,10 +111,10 @@ MonoBehaviour:
     Name: Vampirism
     Description: Destroying a brick heals {0}
     Values:
-    - 1
-    - 2
     - 3
     - 4
+    - 5
+    - 6
   - Id: 5
     Family: 2
     Name: Phantom - Reflection

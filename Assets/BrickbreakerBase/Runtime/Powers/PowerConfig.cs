@@ -71,6 +71,11 @@ namespace BrickbreakerBase
         public float[] RarityAtMaxLuck = { 20f, 35f, 28f, 17f };
         public float MaxLuck = 100f;
 
+        [Header("Power spawn rule (design: General : Upgrade : New)")]
+        public float GeneralOfferWeight = 25f;
+        public float UpgradeOfferWeight = 45f;
+        public float NewOfferWeight = 30f;
+
         [Header("Chain Lightning (design)")]
         public int ChainHitsRequired = 12;
         public int ChainStrikes = 3;
@@ -102,6 +107,12 @@ namespace BrickbreakerBase
         public float BalloonChanceIncrement = 5f;
         public float BalloonScale = 0.8f;
         public Color BalloonColor = new Color(1f, 0.55f, 0.75f, 1f);
+
+        [Header("Health Balloon (design; balance later)")]
+        public float HealthBalloonBaseChance = 15f;
+        public float HealthBalloonChanceIncrement = 5f;
+        public int HealthBalloonHeal = 15;
+        public Color HealthBalloonColor = new Color(0.25f, 0.8f, 0.35f, 1f);
 
         [Header("Boss")]
         /// <summary>Design: a boss after 15 waves. PLACEHOLDER: it repeats every 15.</summary>
@@ -154,7 +165,7 @@ namespace BrickbreakerBase
                 new PowerDefinition(PowerId.MaxHealth, G, "Max Health", "Max health +{0}", 10, 20, 30, 40),
                 new PowerDefinition(PowerId.XpGain, G, "XP Gain", "XP gain +{0}%", 2.5f, 5, 7.5f, 10),
                 new PowerDefinition(PowerId.Luck, G, "Luck", "Luck +{0} (rarer upgrades)", 5, 7.5f, 10, 12.5f),
-                new PowerDefinition(PowerId.Vampirism, V, "Vampirism", "Destroying a brick heals {0}", 1, 2, 3, 4),
+                new PowerDefinition(PowerId.Vampirism, V, "Vampirism", "Destroying a brick heals {0}", 3, 4, 5, 6),
                 new PowerDefinition(PowerId.Reflection, PowerFamily.PhantomReflection, "Phantom - Reflection", "On shot, {0} phantom balls fly in the mirrored direction", 2, 3, 4, 5),
                 new PowerDefinition(PowerId.Aftershock, PowerFamily.PhantomAftershock, "Phantom - Aftershock", "Destroying a brick spawns {0} phantom balls", 1, 2, 3, 4),
                 new PowerDefinition(PowerId.ChainLightning, L, "Chain Lightning", "Every 12 hits, lightning strikes 3 random bricks for 5", 1, 0, 0, 0),

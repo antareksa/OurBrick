@@ -43,6 +43,11 @@ namespace BrickbreakerBase
         // Balloon Balls: balloons share the grid cells with bricks but are tracked separately.
         private readonly Dictionary<Vector2Int, Balloon> _balloons = new Dictionary<Vector2Int, Balloon>();
         private float _balloonChance;
+        private float _healthBalloonChance;
+
+        // Health from popped Health balloons, paid out when the wave ends.
+        public int PendingHeal { get; private set; }
+        public void AddPendingHeal(int amount) => PendingHeal += amount;
 
         public int GetBrickCount() => _bricks.Count;
 
@@ -85,6 +90,8 @@ namespace BrickbreakerBase
             }
             _balloons.Clear();
             _balloonChance = 0f;
+            _healthBalloonChance = 0f;
+            PendingHeal = 0;
 
             GameManager gm = GameManager.Instance;
             gm.ResetWave();
@@ -130,13 +137,14 @@ namespace BrickbreakerBase
         {
             GameManager gm = GameManager.Instance;
 
-            // One draft per level-up earned this shot, back to back, each waiting for its pick.
-            // Input stays blocked: the state is never Aiming here.
-            while (gm.Powers.TryOpenDraft())
+            // Health System design: balloon healing lands at wave end, before any brick damage.
+            if (PendingHeal > 0)
             {
-                gm.StateMachine.ChangeState(GameState.LevelUp);
-                yield return new WaitWhile(() => gm.Powers.IsDraftOpen);
+                gm.Heal(PendingHeal);
+                PendingHeal = 0;
             }
+
+            yield return RunDraftsRoutine();
 
             gm.StateMachine.ChangeState(GameState.AdvanceWave);
             gm.AdvanceWave();
@@ -149,7 +157,22 @@ namespace BrickbreakerBase
             SpawnWaveBricks();
             RefreshDangerState();
 
+            // Bricks that hit the player give XP, which can earn a level after the shot's drafts.
+            yield return RunDraftsRoutine();
+
             gm.StateMachine.ChangeState(GameState.Aiming);
+        }
+
+        // One draft per pending level-up, back to back, each waiting for its pick. Input stays
+        // blocked: the state is never Aiming here.
+        private IEnumerator RunDraftsRoutine()
+        {
+            GameManager gm = GameManager.Instance;
+            while (gm.Powers.TryOpenDraft())
+            {
+                gm.StateMachine.ChangeState(GameState.LevelUp);
+                yield return new WaitWhile(() => gm.Powers.IsDraftOpen);
+            }
         }
 
         // Every brick moves one row closer to the player; a boss already on the bottom row stays
@@ -204,7 +227,7 @@ namespace BrickbreakerBase
             yield return new WaitForSeconds(DescendMoveDuration);
 
             // Damage = remaining HP of every brick that reached the player. Normal bricks are then
-            // destroyed (no XP, not a kill); a boss stays and hits again every wave.
+            // destroyed (they give XP but are not a kill); a boss stays and hits again every wave.
             int damage = 0;
             foreach (BrickController brick in arriving) damage += brick.HitPoint;
             foreach (BrickController brick in _bricks.Values)
@@ -218,7 +241,14 @@ namespace BrickbreakerBase
 
             foreach (BrickController brick in arriving) Destroy(brick.gameObject);
 
-            if (!GameManager.Instance.TakeDamage(damage)) GameOver();
+            if (!GameManager.Instance.TakeDamage(damage))
+            {
+                GameOver();
+                yield break;
+            }
+
+            // XP only: no on-kill power triggers for these.
+            if (arriving.Count > 0) GameManager.Instance.Powers.AddXp(GameManager.Instance.Config.XpPerBrick * arriving.Count);
         }
 
         // Flags every brick that will breach on the NEXT descend, so the warning is up while the
@@ -268,7 +298,14 @@ namespace BrickbreakerBase
                 spawnCount = Mathf.Max(0, spawnCount - 1);
             }
 
-            TrySpawnBalloon(hudWave, config);
+            // Ball balloons: waves 1-2 never, wave 3 always, then the growing chance.
+            if (hudWave >= config.BalloonGuaranteedWave)
+            {
+                TrySpawnBalloon(BalloonKind.Ball, hudWave == config.BalloonGuaranteedWave,
+                    config.BalloonBaseChance, config.BalloonChanceIncrement, ref _balloonChance, config);
+            }
+            TrySpawnBalloon(BalloonKind.Health, false,
+                config.HealthBalloonBaseChance, config.HealthBalloonChanceIncrement, ref _healthBalloonChance, config);
 
             for (int i = 0; i < spawnCount; i++)
             {
@@ -285,24 +322,22 @@ namespace BrickbreakerBase
             }
         }
 
-        // Balloon Balls design: waves 1-2 never, wave 3 always, then a chance that grows each wave
-        // without a balloon and resets when one spawns.
-        private void TrySpawnBalloon(int hudWave, PowerConfig config)
+        // Balloon chance: starts at the base, grows each wave without a balloon of that kind, and
+        // goes back to the base when one spawns. `bonus` is the growth so far.
+        private void TrySpawnBalloon(BalloonKind kind, bool guaranteed, float baseChance, float increment,
+            ref float bonus, PowerConfig config)
         {
-            bool spawn;
-            if (hudWave < config.BalloonGuaranteedWave) return;
-            if (hudWave == config.BalloonGuaranteedWave) spawn = true;
-            else
+            bool spawn = guaranteed || Random.value * 100f < baseChance + bonus;
+            if (!spawn)
             {
-                if (_balloonChance <= 0f) _balloonChance = config.BalloonBaseChance;
-                spawn = Random.value * 100f < _balloonChance;
-                if (!spawn) _balloonChance += config.BalloonChanceIncrement;
+                bonus += increment;
+                return;
             }
 
-            if (!spawn || !TryPickFreeSpawnPosition(out Vector2Int cell)) return;
+            if (!TryPickFreeSpawnPosition(out Vector2Int cell)) return;
 
-            _balloons[cell] = Balloon.Create(transform, GridToWorld(cell), cell, config);
-            _balloonChance = 0f;
+            _balloons[cell] = Balloon.Create(kind, transform, GridToWorld(cell), cell, config);
+            bonus = 0f;
         }
 
         private bool TryPickFreeSpawnPosition(out Vector2Int gridPosition)

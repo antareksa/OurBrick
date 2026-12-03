@@ -37,9 +37,7 @@ Aim → Shoot balls → Ball hits brick → Brick counter decreased → Brick de
 
 - The bricks come in waves. The bricks will move forward towards the player every wave. When all the balls have been retrieved, start next wave.
 
-- After 15 waves, spawn a boss brick.
-
-- If a brick reaches the player, player receives damage. The damage received is equal to the remaining counter of the bricks. The bricks will be destroyed after hitting the player, except for boss bricks.
+- After 15 waves, spawn a boss brick (value is still subject to balancing).
 
 - Game over after player’s health reaches 0.
 
@@ -61,6 +59,15 @@ Aim → Shoot balls → Ball hits brick → Brick counter decreased → Brick de
   - After that, use Base Calculation.
 
 - The purpose of this mechanic is to help players get more balls in early game. The effect will diminish as player progress through the run.
+
+### Health System
+
+- If a brick reaches the player, player receives damage. The damage received is equal to the remaining counter of the bricks. The bricks will be destroyed after hitting the player, except for boss bricks. The bricks destroyed this way will still give XP to player, but it will not trigger any of the player's on kill ability.
+
+- There is a chance a Health Balloon will appear like Ball Balloon. When hit with a ball, it will heal player on wave ends (after all balls have been retrieved). The heal should trigger before the damage the player will receive from bricks. Base calculation (For now. It will be balanced later as more data acquired):
+  - Base spawn chance → 15%
+  - Spawn chance increment per wave → 5%
+  - Heal amount → 15
 
 ### Power System
 
@@ -103,7 +110,7 @@ Inspiration: Vampire Survivor, Megabonk
 (Luck increases the chance of finding rare upgrades).
 Default → 0, Max → 100. 
 At max level, the chance for each rarity tier is: 20/35/28/17 | 5/7.5/10/12.5 | Available by default | 
-| Vampirism | Vampirism | Destroying a brick heals you for <X> (multiple Vampirism increase <X>). | 1/2/3/4 | Available by default | 
+| Vampirism | Vampirism | Destroying a brick heals you for <X> (multiple Vampirism increase <X>). | 3/4/5/6 | Available by default | 
 | Phantom Balls | Phantom - Reflection | On shot, spawn <X> Phantom Balls in a mirroring direction. Phantom Balls can’t trigger any on hit ability (multiple Phantom - Reflections increase <X>). | 2/3/4/5 | Available by default | 
 | Phantom Balls | Phantom - Aftershock | Destroying a brick spawns <X> Phantom Balls in a random direction (multiple Phantom - Aftershocks increase <X>). | 1/2/3/4 | Available by default | 
 | Lightning | Chain Lightning | Hit bricks <X> times to unleash lightning that strikes <Y> random bricks for <Z> damage. | Normal only
@@ -139,12 +146,19 @@ Lancer. |
 | Piercing | Lancer - Momentum | Increase the number of bricks that can by pierced by <Y>. | Uncommon/Rare/Epic
 1/2/3 | After picking
 Lancer. | 
-| Execution | Executor | Your last <X> balls deal <Y> bonus damage on direct hits. | Normal only
+| Execution | Executor | Your last <X> balls deal <Y> bonus damage on direct hits. (It is possible for Lancer and Executor to overlap, causing some balls to have both Lancer and Executor effect.) | Normal only
 X → 1
 Y → 3 | Available by default.
 Offered once only. | 
 | Execution | Executor - March | Increase the number of Executor balls by <X>. | 1/2/3/4 | After picking
 Executor. | 
 | Execution | Executor - Lethality | Increase the bonus damage of Executor balls by <Y>. | 2/4/6/8 | After picking
-Executor. | 
+Executor. |
 
+#### Power Spawn Rule
+
+- Power that falls into General Archetype can only appear at most one per level up.
+
+- The upgrade for a power must have the highest probability to show up. Example: After picking Chain Lightning, the next level ups should have higher chance to show Chain Lightning - Surge, Chain Lightning - Propagation, or Chain Lightning - Overcharge.
+
+- Use this probability for a start: General : Upgrade : New Power = 25% : 45% : 30%

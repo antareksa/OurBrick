@@ -4,6 +4,9 @@ using UnityEngine.Events;
 
 namespace BrickbreakerBase
 {
+    /// <summary>The three groups of the power spawn rule.</summary>
+    public enum OfferCategory { General, Upgrade, New }
+
     /// <summary>One card in a level-up draft.</summary>
     public struct PowerOffer
     {
@@ -196,25 +199,70 @@ namespace BrickbreakerBase
             }
         }
 
+        // Power spawn rule: each card first rolls General / Upgrade / New (25 : 45 : 30) among the
+        // categories that still have something to offer, then a rarity. At most one General card.
         private void BuildOffers()
         {
             _offers.Clear();
             for (int i = 0; i < Config.OfferCount; i++)
             {
+                if (!TryRollCategory(out OfferCategory category)) break;
+
                 int rolled = (int)RollRarity();
                 // Rolled rarity first, then the lower ones, then the higher ones.
                 for (int step = 0; step < 4; step++)
                 {
                     int index = rolled - step >= 0 ? rolled - step : step;
-                    if (TryAddOffer((Rarity)index)) break;
+                    if (TryAddOffer(category, (Rarity)index)) break;
                 }
             }
         }
 
-        private bool TryAddOffer(Rarity rarity)
+        /// <summary>
+        /// General family = General. A power of a family the player already has (a child upgrade, or
+        /// picking the same power again) = Upgrade. Everything else = New.
+        /// </summary>
+        public OfferCategory GetCategory(PowerDefinition definition)
+        {
+            if (definition.Family == PowerFamily.General) return OfferCategory.General;
+            return GetFamilyLevel(definition.Family) > 0 ? OfferCategory.Upgrade : OfferCategory.New;
+        }
+
+        private bool CanOffer(PowerDefinition definition) =>
+            IsEligible(definition) && !_offers.Exists(o => o.Definition.Id == definition.Id);
+
+        private bool TryRollCategory(out OfferCategory category)
+        {
+            float[] weights = { Config.GeneralOfferWeight, Config.UpgradeOfferWeight, Config.NewOfferWeight };
+            bool generalUsed = _offers.Exists(o => o.Definition.Family == PowerFamily.General);
+            float total = 0f;
+            for (int i = 0; i < weights.Length; i++)
+            {
+                OfferCategory candidate = (OfferCategory)i;
+                bool available = !(candidate == OfferCategory.General && generalUsed) &&
+                    Config.Powers.Exists(p => GetCategory(p) == candidate && CanOffer(p));
+                if (!available) weights[i] = 0f;
+                total += weights[i];
+            }
+
+            category = OfferCategory.General;
+            if (total <= 0f) return false;
+
+            float roll = Random.value * total;
+            for (int i = 0; i < weights.Length; i++)
+            {
+                if (weights[i] <= 0f) continue;
+                category = (OfferCategory)i;
+                roll -= weights[i];
+                if (roll < 0f) break;
+            }
+            return true;
+        }
+
+        private bool TryAddOffer(OfferCategory category, Rarity rarity)
         {
             List<PowerDefinition> candidates = Config.Powers.FindAll(p =>
-                p.GetValue(rarity) > 0f && IsEligible(p) && !_offers.Exists(o => o.Definition.Id == p.Id));
+                p.GetValue(rarity) > 0f && GetCategory(p) == category && CanOffer(p));
             if (candidates.Count == 0) return false;
 
             _offers.Add(new PowerOffer { Definition = candidates[Random.Range(0, candidates.Count)], Rarity = rarity });
