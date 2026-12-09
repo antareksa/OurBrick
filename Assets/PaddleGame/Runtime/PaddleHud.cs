@@ -69,6 +69,8 @@ namespace PaddleGame
         public HudSection Passives;
         public TMP_Text EffectsText;
         public Button PauseButton;
+        /// <summary>The event log text (newest line at the bottom).</summary>
+        public TMP_Text LogText;
         /// <summary>PC status panel light and word (optional).</summary>
         public Image StatusLight;
         public TMP_Text StatusText;
@@ -134,6 +136,12 @@ namespace PaddleGame
         private int _deckVersion = -1;
         private float _messageTime;
         private float _toastAge;
+        private const int LogLines = 7;
+        private readonly List<string> _log = new List<string>();
+        private readonly List<Color> _logColors = new List<Color>();
+        private bool _logDirty = true;
+        private bool _cursorOn;
+        private int _lastLevel = -1;
         private Vector2 _toastBase;
         private bool _layoutKnown;
         private Rect _safeArea;
@@ -189,6 +197,49 @@ namespace PaddleGame
             titleRect.anchorMin = new Vector2(0f, hasBody ? 0.5f : 0f);
             _messageTime = 2f;
             _toastAge = 0f;
+
+            string tag = tone == Tone.Info ? "DAT" : tone == Tone.Good ? "SEC" : tone == Tone.Warn ? "WRN" : tone == Tone.Alert ? "ERR" : "SYS";
+            Log(tag, hasBody ? title + " - " + body : title, tone);
+        }
+
+        /// <summary>Adds a line to the event log: what the player did or what happened. Tag is SYS, DAT, SEC, WRN or ERR.</summary>
+        public void Log(string tag, string text, Color tone)
+        {
+            _log.Add("[" + tag + "] " + text);
+            _logColors.Add(tone);
+            while (_log.Count > LogLines)
+            {
+                _log.RemoveAt(0);
+                _logColors.RemoveAt(0);
+            }
+            _logDirty = true;
+        }
+
+        public void ClearLog()
+        {
+            _log.Clear();
+            _logColors.Clear();
+            _lastLevel = -1;
+            _logDirty = true;
+        }
+
+        // Older lines are dimmer; a yellow block blinks after the newest, like a terminal cursor.
+        private void DrawLog()
+        {
+            bool cursor = (int)(Time.unscaledTime * 2f) % 2 == 0;
+            if (!_logDirty && cursor == _cursorOn) return;
+
+            _logDirty = false;
+            _cursorOn = cursor;
+            _text.Clear();
+            for (int i = 0; i < _log.Count; i++)
+            {
+                Color color = _logColors[i];
+                color.a = i >= _log.Count - 2 ? 1f : 0.55f;
+                _text.Append("<color=#").Append(ColorUtility.ToHtmlStringRGBA(color)).Append('>').Append(_log[i]).Append("</color>\n");
+            }
+            _text.Append(cursor ? "<mark=#FFD429> </mark>" : " ");
+            Hud.LogText.text = _text.ToString();
         }
 
         /// <summary>Shows the screen that belongs to the current run state.</summary>
@@ -209,11 +260,12 @@ namespace PaddleGame
             if (state == RunState.ChoosingBoon) ShowBoons();
             if (state == RunState.ChoosingPassive) ShowPassives();
             if (state == RunState.Removing) ShowRemove();
-            if (state == RunState.Playing && _game.Elapsed <= 0f) { _messageTime = 0f; _deckVersion = -1; }
+            if (state == RunState.Playing && _game.Elapsed <= 0f) { _messageTime = 0f; _deckVersion = -1; ClearLog(); }
         }
 
         public void ShowGameOver(string reason)
         {
+            Log("ERR", reason, Tone.Alert);
             OverText.text = "<color=#FF4757>" + reason.ToUpperInvariant() + "</color>\n\n" +
                 "TIME      " + Clock(_game.Elapsed) + "\n" +
                 "PHASE     " + _game.Phase + "\n" +
@@ -424,6 +476,15 @@ namespace PaddleGame
             view.EffectsText.text = _text.ToString();
 
             UpdateToast();
+
+            int level = loadout.Level;
+            if (_lastLevel < 0) _lastLevel = level;
+            else if (level > _lastLevel)
+            {
+                _lastLevel = level;
+                Log("DAT", "Level " + level + " reached", Tone.Info);
+            }
+            DrawLog();
         }
 
         // Fades in with a short slide from the right, holds, then fades out. Always a little see-through.

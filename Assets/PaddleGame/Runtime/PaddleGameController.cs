@@ -334,6 +334,7 @@ namespace PaddleGame
 
             State = RunState.Playing;
             Hud.ShowState();
+            Hud.Log("SYS", "Run started", Tone.Brand);
         }
 
         public void PickBoon(int index)
@@ -341,6 +342,7 @@ namespace PaddleGame
             if (State != RunState.ChoosingBoon || index < 0 || index >= _offers.Count) return;
 
             Boon boon = _offers[index];
+            Hud.Log("DAT", "Added " + (boon.IsSkill ? Loadout.SkillNames[boon.Type] : Loadout.BallNames[boon.Type] + " ball"), Tone.Info);
             if (Loadout.Take(boon))
             {
                 RemovingSkill = boon.IsSkill;
@@ -366,6 +368,7 @@ namespace PaddleGame
         {
             if (State != RunState.ChoosingPassive || index < 0 || index >= _passiveOffers.Count) return;
 
+            Hud.Log("DAT", "Passive: " + Loadout.PassiveNames[(int)_passiveOffers[index]], Tone.Brand);
             Loadout.TakePassive(_passiveOffers[index]);
             ShowSweetZone();
             Resume();
@@ -590,6 +593,7 @@ namespace PaddleGame
                 }
 
                 Hp = Mathf.Max(0f, Hp - Config.BrickReachDamage);
+                Hud.Log("ERR", "Brick breached -" + Config.BrickReachDamage.ToString("0") + " HP", Tone.Alert);
                 _fx.Burst(brick.transform.position, Red, 18, 6f, 0.12f, 0.5f, 8f);
                 Shake(0.2f);
                 Destroy(brick.gameObject);
@@ -765,7 +769,11 @@ namespace PaddleGame
 
                 if (missed)
                 {
-                    if (!ball.IsCopy) Hp = Mathf.Max(0f, Hp - Config.MissDamage);
+                    if (!ball.IsCopy)
+                    {
+                        Hp = Mathf.Max(0f, Hp - Config.MissDamage);
+                        Hud.Log("WRN", "Ball lost -" + Config.MissDamage.ToString("0") + " HP", Tone.Warn);
+                    }
                     _fx.Burst(new Vector2(ball.Position.x, Config.MissY + 0.3f), Red, ball.IsCopy ? 4 : 14, 5f, 0.1f, 0.5f, 8f, 90f, 70f);
                     if (!ball.IsCopy) Shake(0.12f);
                     Destroy(ball.View.gameObject);
@@ -1071,6 +1079,7 @@ namespace PaddleGame
                 case DropType.Chest:
                     // The game pauses on the treasure window at the end of this step.
                     _pendingChests++;
+                    Hud.Log("SEC", "Treasure chest collected", Tone.Good);
                     break;
             }
         }

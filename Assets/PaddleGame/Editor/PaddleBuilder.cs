@@ -210,7 +210,8 @@ namespace PaddleGame.EditorTools
             return material;
         }
 
-        // The ReEnd background: the faint grid across the whole picture, a flat field panel, and a warm glow along the top.
+        // The ReEnd hero background: faint topography contour lines across the whole picture, under a
+        // slightly see-through field panel. (Scanlines and a thin top glow are on the HUD canvas.)
         private static void BuildBackground(PaddleConfig config)
         {
             Transform parent = new GameObject("Background").transform;
@@ -218,21 +219,17 @@ namespace PaddleGame.EditorTools
             float top = config.TopY + 0.2f;
             float bottom = config.MissY - 0.2f;
 
-            GameObject grid = new GameObject("Grid");
-            grid.transform.SetParent(parent, false);
-            grid.transform.position = new Vector3(0.5f, 0f, 0f);
-            SpriteRenderer gridRenderer = grid.AddComponent<SpriteRenderer>();
-            gridRenderer.sprite = ReEndKit.Grid;
-            gridRenderer.drawMode = SpriteDrawMode.Tiled;
-            gridRenderer.size = new Vector2(60f, 40f);
-            gridRenderer.sortingOrder = -20;
+            GameObject topo = new GameObject("Topography");
+            topo.transform.SetParent(parent, false);
+            topo.transform.position = new Vector3(0f, 0f, 0f);
+            SpriteRenderer topoRenderer = topo.AddComponent<SpriteRenderer>();
+            topoRenderer.sprite = ReEndKit.Topo;
+            topoRenderer.drawMode = SpriteDrawMode.Tiled;
+            topoRenderer.size = new Vector2(60f, 40f);
+            topoRenderer.color = new Color(1f, 1f, 1f, 0.04f);
+            topoRenderer.sortingOrder = -20;
 
-            Plate(parent, "Panel", ReEndKit.Surface0, new Vector2(0f, (top + bottom) * 0.5f), new Vector2(half * 2f, top - bottom), -18);
-
-            // The warm radial glow along the top, over the panel ("Grid + Glow" in the library).
-            GameObject glow = Shape("TopGlow", ReEndKit.Glow, new Vector2(half * 4.5f, 9f), new Color(ReEndKit.Yellow.r, ReEndKit.Yellow.g, ReEndKit.Yellow.b, 0.26f), -16);
-            glow.transform.SetParent(parent, false);
-            glow.transform.position = new Vector3(0f, config.TopY + 0.5f, 0f);
+            Plate(parent, "Panel", new Color(ReEndKit.Surface0.r, ReEndKit.Surface0.g, ReEndKit.Surface0.b, 0.9f), new Vector2(0f, (top + bottom) * 0.5f), new Vector2(half * 2f, top - bottom), -18);
         }
 
         private static void Plate(Transform parent, string name, Color color, Vector2 center, Vector2 size, int order)
@@ -294,6 +291,12 @@ namespace PaddleGame.EditorTools
             PaddleHud hud = canvas.gameObject.AddComponent<PaddleHud>();
             Transform root = canvas.transform;
 
+            // A thin warm band along the very top edge, behind the panels.
+            Image band = ReEndKit.Box(root, "TopBand", new Color(ReEndKit.Yellow.r, ReEndKit.Yellow.g, ReEndKit.Yellow.b, 0.09f));
+            band.sprite = ReEndKit.Glow;
+            band.raycastTarget = false;
+            UIFactory.Anchor(band.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, 10f), new Vector2(2400f, 110f));
+
             hud.Hud = BuildHudView(root);
 
             BuildToast(root, hud);
@@ -351,6 +354,14 @@ namespace PaddleGame.EditorTools
             hud.OverPanel = over.Root.parent.gameObject;
 
             BuildChestWindow(root, hud);
+
+            // Faint scanlines over everything, last so they sit on top; they take no clicks.
+            Image scan = ReEndKit.Box(root, "Scanlines", new Color(1f, 1f, 1f, 0.012f));
+            scan.sprite = ReEndKit.Scanline;
+            scan.type = Image.Type.Tiled;
+            scan.raycastTarget = false;
+            UIFactory.Stretch(scan.rectTransform);
+            scan.rectTransform.SetAsLastSibling();
 
             foreach (GameObject panel in new[] { hud.StartPanel, hud.BoonPanel, hud.PassivePanel, hud.RemovePanel, hud.PausePanel, hud.OverPanel, hud.ChestPanel })
             {
@@ -598,40 +609,51 @@ namespace PaddleGame.EditorTools
             view.Root = root.gameObject;
 
             // Left: status
-            PanelParts status = ReEndKit.MakePanel(root, "StatusPanel", "STATUS", new Vector2(520f, 760f), "ONLINE");
-            UIFactory.Anchor(status.Root, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -40f), new Vector2(520f, 760f));
+            PanelParts status = ReEndKit.MakePanel(root, "StatusPanel", "STATUS", new Vector2(440f, 560f), "ONLINE", 64f, 26f);
+            UIFactory.Anchor(status.Root, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -40f), new Vector2(440f, 560f));
             view.StatusLight = status.Light;
             view.StatusText = status.Status;
             RectTransform c = status.Content;
 
-            view.PhaseText = ReEndKit.Label(c, "Phase", "PHASE 1", 62f, ReEndKit.Yellow, TextAlignmentOptions.MidlineLeft, false, 6f, true);
-            Top(view.PhaseText.rectTransform, 0f, 1f, 0f, 0f, 0f, -90f);
-            view.TimeText = ReEndKit.Label(c, "Time", "00:00", 46f, ReEndKit.Text, TextAlignmentOptions.MidlineLeft, true);
-            Top(view.TimeText.rectTransform, 0f, 1f, 0f, 0f, -92f, -150f);
-
-            TMP_Text hpLabel = ReEndKit.Label(c, "HpLabel", "HP", 26f, ReEndKit.Muted, TextAlignmentOptions.MidlineLeft, true, 2f);
-            Top(hpLabel.rectTransform, 0f, 0.5f, 0f, 0f, -176f, -208f);
-            view.HpValue = ReEndKit.Label(c, "HpValue", "", 30f, ReEndKit.Yellow, TextAlignmentOptions.MidlineRight, false, 2f, true);
-            Top(view.HpValue.rectTransform, 0.5f, 1f, 0f, 0f, -176f, -208f);
-            view.HpBar = ReEndKit.MakeBar(c, "HpBar", ReEndKit.Green, true);
-            Top((RectTransform)view.HpBar.transform, 0f, 1f, 0f, 0f, -222f, -232f);
-
-            view.XpLabel = ReEndKit.Label(c, "XpLabel", "LV 1", 26f, ReEndKit.Muted, TextAlignmentOptions.MidlineLeft, true, 2f);
-            Top(view.XpLabel.rectTransform, 0f, 0.5f, 0f, 0f, -286f, -318f);
-            view.XpValue = ReEndKit.Label(c, "XpValue", "", 28f, ReEndKit.Yellow, TextAlignmentOptions.MidlineRight, false, 2f, true);
-            Top(view.XpValue.rectTransform, 0.5f, 1f, 0f, 0f, -286f, -318f);
-            view.XpBar = ReEndKit.MakeBar(c, "XpBar", ReEndKit.Purple, false);
-            Top((RectTransform)view.XpBar.transform, 0f, 1f, 0f, 0f, -332f, -342f);
+            view.PhaseText = ReEndKit.Label(c, "Phase", "PHASE 1", 52f, ReEndKit.Yellow, TextAlignmentOptions.MidlineLeft, false, 5f, true);
+            Top(view.PhaseText.rectTransform, 0f, 1f, 0f, 0f, 0f, -70f);
+            view.TimeText = ReEndKit.Label(c, "Time", "00:00", 38f, ReEndKit.Text, TextAlignmentOptions.MidlineLeft, true);
+            Top(view.TimeText.rectTransform, 0f, 1f, 0f, 0f, -72f, -122f);
 
             // A tech glow rule under the clock.
             Image rule = ReEndKit.TechDivider(c, "Rule");
-            Top(rule.rectTransform, 0f, 1f, 0f, 0f, -160f, -163f);
+            Top(rule.rectTransform, 0f, 1f, 0f, 0f, -130f, -133f);
 
-            view.EffectsText = ReEndKit.Label(c, "Effects", "", 32f, ReEndKit.Cyan, TextAlignmentOptions.TopLeft, true, 2f);
-            Top(view.EffectsText.rectTransform, 0f, 1f, 0f, 0f, -392f, -500f);
+            TMP_Text hpLabel = ReEndKit.Label(c, "HpLabel", "HP", 24f, ReEndKit.Muted, TextAlignmentOptions.MidlineLeft, true, 2f);
+            Top(hpLabel.rectTransform, 0f, 0.5f, 0f, 0f, -148f, -178f);
+            view.HpValue = ReEndKit.Label(c, "HpValue", "", 28f, ReEndKit.Yellow, TextAlignmentOptions.MidlineRight, false, 2f, true);
+            Top(view.HpValue.rectTransform, 0.5f, 1f, 0f, 0f, -148f, -178f);
+            view.HpBar = ReEndKit.MakeBar(c, "HpBar", ReEndKit.Green, true);
+            Top((RectTransform)view.HpBar.transform, 0f, 1f, 0f, 0f, -184f, -194f);
 
-            view.PauseButton = ReEndKit.MakeButton(c, "Pause", "PAUSE", new Vector2(240f, 72f), ButtonStyle.Secondary, out _, 30f);
-            UIFactory.Anchor((RectTransform)view.PauseButton.transform, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(240f, 72f));
+            view.XpLabel = ReEndKit.Label(c, "XpLabel", "LV 1", 24f, ReEndKit.Muted, TextAlignmentOptions.MidlineLeft, true, 2f);
+            Top(view.XpLabel.rectTransform, 0f, 0.5f, 0f, 0f, -222f, -252f);
+            view.XpValue = ReEndKit.Label(c, "XpValue", "", 26f, ReEndKit.Yellow, TextAlignmentOptions.MidlineRight, false, 2f, true);
+            Top(view.XpValue.rectTransform, 0.5f, 1f, 0f, 0f, -222f, -252f);
+            view.XpBar = ReEndKit.MakeBar(c, "XpBar", ReEndKit.Purple, false);
+            Top((RectTransform)view.XpBar.transform, 0f, 1f, 0f, 0f, -258f, -268f);
+
+            view.EffectsText = ReEndKit.Label(c, "Effects", "", 24f, ReEndKit.Cyan, TextAlignmentOptions.TopLeft, true, 2f);
+            Top(view.EffectsText.rectTransform, 0f, 1f, 0f, 0f, -284f, -340f);
+
+            view.PauseButton = ReEndKit.MakeButton(c, "Pause", "PAUSE", new Vector2(200f, 60f), ButtonStyle.Secondary, out _, 26f);
+            UIFactory.Anchor((RectTransform)view.PauseButton.transform, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(200f, 60f));
+
+            // Under it: the event log (what the player did and what happened), like the library's data stream.
+            PanelParts log = ReEndKit.MakePanel(root, "LogPanel", "EVENT LOG", new Vector2(440f, 250f), "LIVE", 52f, 22f);
+            UIFactory.Anchor(log.Root, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -624f), new Vector2(440f, 250f));
+            UIFactory.SetAnchors(log.Content, Vector2.zero, Vector2.one, new Vector2(20f, 14f), new Vector2(-20f, -52f - 12f));
+            log.Content.gameObject.AddComponent<RectMask2D>();
+            view.LogText = ReEndKit.Label(log.Content, "Lines", "", 18f, ReEndKit.Text, TextAlignmentOptions.BottomLeft, true);
+            view.LogText.enableWordWrapping = false;
+            view.LogText.raycastTarget = false;
+            view.LogText.lineSpacing = 6f;
+            UIFactory.Stretch(view.LogText.rectTransform);
 
             // Right: loadout
             PanelParts loadout = ReEndKit.MakePanel(root, "LoadoutPanel", "LOADOUT", new Vector2(520f, 900f), "DECK");

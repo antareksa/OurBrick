@@ -19,7 +19,8 @@ namespace PaddleGame.EditorTools
         public const string BeamPath = Folder + "/Beam.png";
         public const string GlowPath = Folder + "/Glow.png";
         public const string RingRoundPath = Folder + "/RingRound.png";
-        public const string GridPath = Folder + "/Grid.png";
+        public const string TopoPath = Folder + "/Topo.png";
+        public const string ScanlinePath = Folder + "/Scanline.png";
         public const string FadePath = Folder + "/Fade.png";
         public const string DisplayFont = Folder + "/Orbitron SDF.asset";
         public const string MonoFont = Folder + "/JetBrainsMono SDF.asset";
@@ -36,8 +37,9 @@ namespace PaddleGame.EditorTools
             MakeSoft(BeamPath, 64, 256, true);
             MakeSoft(GlowPath, 128, 128, false);
             MakeRound();
-            // The library's 60px grid overlay: a 1 unit cell, faint white lines.
-            MakeTile(GridPath, 64, 64, 64f, (x, y) => x <= 1 || y <= 1 ? 0.022f : 0f, FilterMode.Bilinear);
+            // Topography: faint contour lines of a made-up landscape, and scanlines. Both white, tinted where used.
+            MakeTile(TopoPath, 1024, 1024, 85f, TopoAlpha, FilterMode.Bilinear);
+            MakeTile(ScanlinePath, 1, 4, 100f, (x, y) => y >= 2 ? 1f : 0f, FilterMode.Point);
             // A line that fades out at both ends: the library's "tech glow" divider.
             MakeTile(FadePath, 128, 2, 100f, (x, y) => Mathf.Sin(Mathf.PI * (x + 0.5f) / 128f), FilterMode.Bilinear);
             MakeFont(Folder + "/Fonts/Orbitron.ttf", DisplayFont);
@@ -117,6 +119,34 @@ namespace PaddleGame.EditorTools
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.textureCompression = TextureImporterCompression.Uncompressed;
             importer.SaveAndReimport();
+        }
+
+        // A wavy height field that repeats every 1024 pixels in both directions.
+        private static float Height(float u, float v)
+        {
+            const float tau = Mathf.PI * 2f;
+            float wu = u + 0.06f * Mathf.Sin(tau * (2f * v + 0.13f));
+            float wv = v + 0.06f * Mathf.Sin(tau * (3f * u + 0.71f));
+            return 1.00f * Mathf.Sin(tau * (1f * wu + 2f * wv) + 0.3f)
+                 + 0.80f * Mathf.Sin(tau * (2f * wu - 1f * wv) + 1.7f)
+                 + 0.55f * Mathf.Sin(tau * (3f * wu + 1f * wv) + 4.1f)
+                 + 0.40f * Mathf.Sin(tau * (1f * wu - 3f * wv) + 2.4f)
+                 + 0.25f * Mathf.Sin(tau * (4f * wu + 3f * wv) + 5.2f);
+        }
+
+        // Contour lines: a thin line wherever the height crosses a multiple of the spacing; every fifth is stronger.
+        private static float TopoAlpha(int x, int y)
+        {
+            const float size = 1024f;
+            const float spacing = 0.22f;
+            float f = Height(x / size, y / size) / spacing;
+            float fx = Height((x + 1) / size, y / size) / spacing;
+            float fy = Height(x / size, (y + 1) / size) / spacing;
+            float slope = Mathf.Max(Mathf.Sqrt((fx - f) * (fx - f) + (fy - f) * (fy - f)), 0.0005f);
+            float nearest = Mathf.Round(f);
+            float pixels = Mathf.Abs(f - nearest) / slope;
+            float line = Mathf.Clamp01(1.3f - pixels);
+            return line * (Mathf.Abs(nearest) % 5f < 0.5f ? 1f : 0.55f);
         }
 
         // A thin round ring, white, one world unit wide.

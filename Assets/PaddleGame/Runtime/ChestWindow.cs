@@ -162,6 +162,11 @@ namespace PaddleGame
             _phase = Phase.Opening;
             OpenButton.gameObject.SetActive(false);
             List<ChestResult> results = _game.OpenChest();
+            foreach (ChestResult result in results)
+            {
+                string name = result.Boon.IsSkill ? Loadout.SkillNames[result.Boon.Type] : Loadout.BallNames[result.Boon.Type];
+                _game.Hud.Log("SEC", name + " Lv " + result.From + " > " + result.To, Tone.Good);
+            }
             Title.rectTransform.localScale = Vector3.one;
 
             // The chest shakes harder and harder and glows.
