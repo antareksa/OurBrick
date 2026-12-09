@@ -19,9 +19,7 @@ namespace PaddleGame.EditorTools
         public const string BeamPath = Folder + "/Beam.png";
         public const string GlowPath = Folder + "/Glow.png";
         public const string RingRoundPath = Folder + "/RingRound.png";
-        public const string GridPath = Folder + "/Grid.png";
-        public const string DiagonalPath = Folder + "/Diagonal.png";
-        public const string ScanlinePath = Folder + "/Scanline.png";
+        public const string FadePath = Folder + "/Fade.png";
         public const string DisplayFont = Folder + "/Orbitron SDF.asset";
         public const string MonoFont = Folder + "/JetBrainsMono SDF.asset";
 
@@ -37,10 +35,8 @@ namespace PaddleGame.EditorTools
             MakeSoft(BeamPath, 64, 256, true);
             MakeSoft(GlowPath, 128, 128, false);
             MakeRound();
-            // The library's background decorations: a grid, diagonal lines and scanlines.
-            MakeTile(GridPath, 64, 64, 64f, (x, y) => x <= 1 && y >= 0 || y <= 1 ? 0.045f : 0f, FilterMode.Bilinear);
-            MakeTile(DiagonalPath, 32, 32, 64f, (x, y) => (x + y) % 16 < 5 ? 0.011f : 0f, FilterMode.Bilinear);
-            MakeTile(ScanlinePath, 1, 4, 100f, (x, y) => y >= 2 ? 0.02f : 0f, FilterMode.Point);
+            // A line that fades out at both ends: the library's "tech glow" divider.
+            MakeTile(FadePath, 128, 2, 100f, (x, y) => Mathf.Sin(Mathf.PI * (x + 0.5f) / 128f), FilterMode.Bilinear);
             MakeFont(Folder + "/Fonts/Orbitron.ttf", DisplayFont);
             MakeFont(Folder + "/Fonts/JetBrainsMono-Regular.ttf", MonoFont);
             AssetDatabase.SaveAssets();

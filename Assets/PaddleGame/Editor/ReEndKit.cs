@@ -52,9 +52,7 @@ namespace PaddleGame.EditorTools
         public static Sprite Beam;
         public static Sprite Glow;
         public static Sprite RingRound;
-        public static Sprite Grid;
-        public static Sprite Diagonal;
-        public static Sprite Scanline;
+        public static Sprite Fade;
 
         /// <summary>Makes the sprites and fonts if needed, then loads them.</summary>
         public static void Load()
@@ -67,9 +65,7 @@ namespace PaddleGame.EditorTools
             Beam = AssetDatabase.LoadAssetAtPath<Sprite>(ReEndAssets.BeamPath);
             Glow = AssetDatabase.LoadAssetAtPath<Sprite>(ReEndAssets.GlowPath);
             RingRound = AssetDatabase.LoadAssetAtPath<Sprite>(ReEndAssets.RingRoundPath);
-            Grid = AssetDatabase.LoadAssetAtPath<Sprite>(ReEndAssets.GridPath);
-            Diagonal = AssetDatabase.LoadAssetAtPath<Sprite>(ReEndAssets.DiagonalPath);
-            Scanline = AssetDatabase.LoadAssetAtPath<Sprite>(ReEndAssets.ScanlinePath);
+            Fade = AssetDatabase.LoadAssetAtPath<Sprite>(ReEndAssets.FadePath);
         }
 
         // ---- Basics ----
@@ -105,10 +101,12 @@ namespace PaddleGame.EditorTools
         }
 
         /// <summary>Yellow L-shaped brackets in the four inside corners.</summary>
-        public static void Brackets(RectTransform parent, float size, float thickness, Color color)
+        public static void Brackets(RectTransform parent, float size, float thickness, Color color, bool diagonalPair = false)
         {
             for (int corner = 0; corner < 4; corner++)
             {
+                // The card variant: only the top left and bottom right.
+                if (diagonalPair && corner != 1 && corner != 2) continue;
                 bool right = corner % 2 == 1;
                 bool top = corner >= 2;
                 Vector2 anchor = new Vector2(right ? 1f : 0f, top ? 1f : 0f);
@@ -177,8 +175,8 @@ namespace PaddleGame.EditorTools
         }
 
         /// <summary>
-        /// A tall choice card: a colour block with the key hint on top, the name, a description,
-        /// and a tag bar at the bottom. Meant to stand in a row of two to six.
+        /// A choice card like the library's Card: a picture block with the key hint, a yellow
+        /// overline, the name, a description, and brackets in two corners. Meant for a row of two to six.
         /// </summary>
         public static HudCard MakeCard(Transform parent, string name, Vector2 size, bool compact = false)
         {
@@ -186,41 +184,39 @@ namespace PaddleGame.EditorTools
             Object.DestroyImmediate(unused.gameObject);
             Transform card = button.transform;
 
-            float artHeight = compact ? 110f : 190f;
-            float titleHeight = compact ? 70f : 64f;
-            float tagHeight = compact ? 44f : 52f;
-            float top = 8f;
-
-            Image stripe = Box(card, "Stripe", Yellow);
-            UIFactory.SetAnchors(stripe.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(30f, -top - 6f), new Vector2(-30f, -top));
+            float pad = compact ? 16f : 26f;
+            float artHeight = compact ? 100f : 200f;
 
             Image art = Box(card, "Art", Surface2);
-            UIFactory.SetAnchors(art.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(10f, -top - 6f - artHeight), new Vector2(-10f, -top - 6f));
-            Image accent = Diamond(art.transform, "Icon", compact ? 42f : 72f, Yellow);
-            UIFactory.Anchor(accent.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * (compact ? 42f : 72f));
-            Image ring = Diamond(art.transform, "IconRing", compact ? 66f : 108f, new Color(1f, 1f, 1f, 0.10f));
-            UIFactory.Anchor(ring.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * (compact ? 66f : 108f));
+            UIFactory.SetAnchors(art.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(2f, -2f - artHeight), new Vector2(-2f, -2f));
+            Image accent = Diamond(art.transform, "Icon", compact ? 40f : 68f, Yellow);
+            UIFactory.Anchor(accent.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * (compact ? 40f : 68f));
+            Image ring = Diamond(art.transform, "IconRing", compact ? 64f : 104f, new Color(1f, 1f, 1f, 0.10f));
+            UIFactory.Anchor(ring.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * (compact ? 64f : 104f));
             ring.transform.SetAsFirstSibling();
 
-            TMP_Text key = Label(art.transform, "Key", "", compact ? 26f : 34f, Yellow, TextAlignmentOptions.TopRight, true, 0f, true);
-            UIFactory.SetAnchors(key.rectTransform, Vector2.zero, Vector2.one, new Vector2(10f, 8f), new Vector2(-14f, -8f));
+            TMP_Text key = Label(art.transform, "Key", "", compact ? 24f : 30f, Yellow, TextAlignmentOptions.TopRight, true, 0f, true);
+            UIFactory.SetAnchors(key.rectTransform, Vector2.zero, Vector2.one, new Vector2(10f, 8f), new Vector2(-16f, -8f));
 
-            float titleTop = top + 6f + artHeight + 10f;
-            TMP_Text title = Label(card, "Title", "", compact ? 28f : 38f, Text, TextAlignmentOptions.Center, false, 3f, true);
+            float y = 2f + artHeight + (compact ? 14f : 22f);
+            float tagHeight = compact ? 24f : 30f;
+            TMP_Text tag = Label(card, "Tag", "", compact ? 15f : 19f, Yellow, TextAlignmentOptions.MidlineLeft, true, 3f, true);
+            UIFactory.SetAnchors(tag.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(pad, -y - tagHeight), new Vector2(-pad, -y));
+            y += tagHeight + 6f;
+
+            float titleHeight = compact ? 44f : 58f;
+            TMP_Text title = Label(card, "Title", "", compact ? 24f : 34f, Text, TextAlignmentOptions.MidlineLeft, false, 2f, true);
             title.enableAutoSizing = true;
-            title.fontSizeMin = 20f;
-            title.fontSizeMax = compact ? 28f : 38f;
-            UIFactory.SetAnchors(title.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(14f, -titleTop - titleHeight), new Vector2(-14f, -titleTop));
+            title.fontSizeMin = 16f;
+            title.fontSizeMax = compact ? 24f : 34f;
+            UIFactory.SetAnchors(title.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(pad, -y - titleHeight), new Vector2(-pad, -y));
+            y += titleHeight + 6f;
 
-            Image tagBar = Box(card, "TagBar", Surface3);
-            UIFactory.SetAnchors(tagBar.rectTransform, Vector2.zero, new Vector2(1f, 0f), new Vector2(14f, 14f), new Vector2(-14f, 14f + tagHeight));
-            TMP_Text tag = Label(tagBar.transform, "Tag", "", compact ? 20f : 22f, Yellow, TextAlignmentOptions.Center, true, 2f);
-            UIFactory.Stretch(tag.rectTransform);
+            TMP_Text sub = Label(card, "Sub", "", compact ? 17f : 23f, Muted, TextAlignmentOptions.TopLeft, true);
+            UIFactory.SetAnchors(sub.rectTransform, Vector2.zero, Vector2.one, new Vector2(pad, pad), new Vector2(-pad, -y));
 
-            TMP_Text sub = Label(card, "Sub", "", 26f, Muted, TextAlignmentOptions.Top, true);
-            UIFactory.SetAnchors(sub.rectTransform, Vector2.zero, Vector2.one, new Vector2(24f, 14f + tagHeight + 12f), new Vector2(-24f, -titleTop - titleHeight - 4f));
-
-            return new HudCard { Button = button, Title = title, Sub = sub, Tag = tag, Key = key, Accent = accent, Stripe = stripe };
+            Brackets((RectTransform)card, compact ? 16f : 22f, 3f, new Color(Yellow.r, Yellow.g, Yellow.b, 0.75f), true);
+            return new HudCard { Button = button, Title = title, Sub = sub, Tag = tag, Key = key, Accent = accent };
         }
 
         // ---- Panels ----
@@ -269,23 +265,50 @@ namespace PaddleGame.EditorTools
 
         // ---- Bars ----
 
-        /// <summary>A bar of separate blocks; the rect is placed by the caller.</summary>
-        public static SegmentBar MakeBar(Transform parent, string name, int segments, Color fill, bool health)
+        /// <summary>A thin bar on a dark track, like the library's progress bar; the caller places the rect.</summary>
+        public static SlimBar MakeBar(Transform parent, string name, Color fill, bool health)
         {
-            RectTransform rect = UIFactory.CreateRect(name, parent);
-            SegmentBar bar = rect.gameObject.AddComponent<SegmentBar>();
+            Image track = Box(parent, name, Surface3);
+            track.raycastTarget = false;
+            SlimBar bar = track.gameObject.AddComponent<SlimBar>();
             bar.Fill = fill;
-            bar.Empty = Surface3;
             bar.WarnWhenLow = health;
-            bar.Segments = new Image[segments];
-            for (int i = 0; i < segments; i++)
-            {
-                Image segment = Box(rect, "Segment" + i, Surface3);
-                UIFactory.SetAnchors(segment.rectTransform, new Vector2(i / (float)segments, 0f),
-                    new Vector2((i + 1) / (float)segments, 1f), new Vector2(2f, 0f), new Vector2(-2f, 0f));
-                bar.Segments[i] = segment;
-            }
+            Image value = Box(track.transform, "Fill", fill);
+            value.raycastTarget = false;
+            UIFactory.Stretch(value.rectTransform);
+            bar.FillImage = value;
             return bar;
+        }
+
+        // ---- Dividers ----
+
+        /// <summary>A plain hairline.</summary>
+        public static Image Divider(Transform parent, string name)
+        {
+            Image line = Box(parent, name, Border);
+            line.raycastTarget = false;
+            return line;
+        }
+
+        /// <summary>A yellow line that fades out at both ends (the "tech glow" divider).</summary>
+        public static Image TechDivider(Transform parent, string name)
+        {
+            Image line = Box(parent, name, new Color(Yellow.r, Yellow.g, Yellow.b, 0.7f));
+            line.sprite = Fade;
+            line.raycastTarget = false;
+            return line;
+        }
+
+        /// <summary>A hairline with a small yellow diamond in the middle.</summary>
+        public static RectTransform DiamondDivider(Transform parent, string name)
+        {
+            RectTransform root = UIFactory.CreateRect(name, parent);
+            Image line = Divider(root, "Line");
+            UIFactory.SetAnchors(line.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, -1f), new Vector2(0f, 1f));
+            Image diamond = Diamond(root, "Diamond", 12f, Yellow);
+            diamond.raycastTarget = false;
+            UIFactory.Anchor(diamond.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * 12f);
+            return root;
         }
     }
 }

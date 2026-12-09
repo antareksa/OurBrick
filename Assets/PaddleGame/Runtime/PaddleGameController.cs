@@ -410,7 +410,7 @@ namespace PaddleGame
                 // Every passive slot is maxed: a full heal instead.
                 Loadout.SkipPassive();
                 Hp = Config.MaxHp;
-                Hud.Message("PASSIVES MAXED\nFULL HP!");
+                Hud.Message("Passives maxed", "HP restored", Tone.Good);
             }
 
             if (Loadout.PendingBoons <= 0) return false;
@@ -450,7 +450,7 @@ namespace PaddleGame
 
             if (Hp <= 0f)
             {
-                GameOver("Out of HP");
+                GameOver("HP depleted");
                 return;
             }
 
@@ -553,7 +553,7 @@ namespace PaddleGame
             CreateBrick(position, size, hp, true);
             // The next one is timed from this one's death.
             _nextBossTime = float.MaxValue;
-            Hud.Message("BIG BRICK!");
+            Hud.Message("Big brick", "Break it for a passive", Tone.Alert);
         }
 
         private void StepBurn(float dt)
@@ -585,7 +585,7 @@ namespace PaddleGame
 
                 if (brick.IsBoss)
                 {
-                    GameOver("A big brick reached you");
+                    GameOver("Big brick breached the line");
                     return false;
                 }
 
@@ -623,7 +623,7 @@ namespace PaddleGame
                 BossesDestroyed++;
                 _nextBossTime = Elapsed + Config.BossInterval;
                 Loadout.AddPendingPassive();
-                Hud.Message("PHASE " + Phase);
+                Hud.Message("Phase " + Phase, "", Tone.Brand);
             }
             Loadout.AddXp(Config.XpPerBrick);
             RollDrop(brick.transform.position);
@@ -1050,7 +1050,7 @@ namespace PaddleGame
             {
                 case DropType.Ball:
                     BallType ball = Loadout.RandomBall();
-                    if (AddBall(ball) != null) Hud.Message("+ " + Loadout.BallNames[(int)ball] + " ball");
+                    if (AddBall(ball) != null) Hud.Message("Ball added", Loadout.BallNames[(int)ball], Tone.Info);
                     break;
                 case DropType.Skill:
                     if (Loadout.TryRandomSkill(out SkillType skill))
@@ -1060,13 +1060,13 @@ namespace PaddleGame
                         if (echo > 0 && Random.value < Config.EchoChance + Config.EchoChancePerLevel * (echo - 1))
                         {
                             UseSkill(skill);
-                            Hud.Message("ECHO! " + Loadout.SkillNames[(int)skill] + " x2");
+                            Hud.Message("Echo", Loadout.SkillNames[(int)skill] + " fired twice", Tone.Brand);
                         }
                     }
                     break;
                 case DropType.Health:
                     Hp = Config.MaxHp;
-                    Hud.Message("FULL HP!");
+                    Hud.Message("Systems restored", "HP full", Tone.Good);
                     break;
                 case DropType.Chest:
                     // The game pauses on the treasure window at the end of this step.
@@ -1080,7 +1080,7 @@ namespace PaddleGame
         public void UseSkill(SkillType skill)
         {
             int extra = Loadout.SkillLevel(skill) - 1;
-            Hud.Message(Loadout.SkillNames[(int)skill] + "!");
+            Hud.Message("Skill", Loadout.SkillNames[(int)skill], Tone.Brand);
 
             switch (skill)
             {

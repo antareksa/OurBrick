@@ -96,7 +96,7 @@ namespace PaddleGame
             _speed = 1f;
             _idleTime = 0f;
 
-            Title.text = "TREASURE FOUND!";
+            Title.text = "TREASURE FOUND";
             Title.color = Gold;
             Title.rectTransform.localScale = Vector3.one;
             ChestRoot.anchoredPosition = _chestHome;
@@ -200,7 +200,7 @@ namespace PaddleGame
             if (results.Count == 0)
             {
                 yield return Wait(0.3f);
-                Title.text = "ALL MAXED OUT";
+                Title.text = "ALL SYSTEMS MAXED";
             }
             else
             {
@@ -210,7 +210,7 @@ namespace PaddleGame
                     yield return Reveal(Slots[i], results[i], new Vector2(x, 130f));
                     yield return Wait(0.25f);
                 }
-                Title.text = "UPGRADED!";
+                Title.text = "UPGRADE COMPLETE";
             }
 
             // The title lands with a pop and the button slides in.

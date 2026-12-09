@@ -24,21 +24,49 @@ namespace PaddleGame
         public Image Stripe;
     }
 
+    /// <summary>The toast colours: a semantic colour per kind of notice.</summary>
+    public static class Tone
+    {
+        public static readonly Color Info = new Color32(77, 168, 218, 255);
+        public static readonly Color Good = new Color32(46, 213, 115, 255);
+        public static readonly Color Warn = new Color32(255, 165, 2, 255);
+        public static readonly Color Alert = new Color32(255, 71, 87, 255);
+        public static readonly Color Brand = new Color32(255, 212, 41, 255);
+    }
+
+    /// <summary>One line of the loadout list: a diamond bullet, a name and a value on the right.</summary>
+    [Serializable]
+    public class HudRow
+    {
+        public GameObject Root;
+        public TMP_Text Name;
+        public TMP_Text Value;
+    }
+
+    /// <summary>A titled group of rows in the loadout panel, with a count such as 03/05.</summary>
+    [Serializable]
+    public class HudSection
+    {
+        public TMP_Text Heading;
+        public TMP_Text Count;
+        public HudRow[] Rows;
+    }
+
     /// <summary>The always-on HUD: a status panel on the left and a loadout panel on the right.</summary>
     [Serializable]
     public class HudView
     {
         public GameObject Root;
-        public SegmentBar HpBar;
-        public SegmentBar XpBar;
+        public SlimBar HpBar;
+        public SlimBar XpBar;
         public TMP_Text HpValue;
         public TMP_Text XpLabel;
         public TMP_Text XpValue;
         public TMP_Text PhaseText;
         public TMP_Text TimeText;
-        public TMP_Text BallsText;
-        public TMP_Text SkillsText;
-        public TMP_Text PassivesText;
+        public HudSection Balls;
+        public HudSection Skills;
+        public HudSection Passives;
         public TMP_Text EffectsText;
         public Button PauseButton;
         /// <summary>PC status panel light and word (optional).</summary>
@@ -53,7 +81,13 @@ namespace PaddleGame
     public class PaddleHud : MonoBehaviour
     {
         public HudView Hud;
-        public TMP_Text MessageText;
+
+        // The toast: a small see-through notice with a coloured left edge.
+        public RectTransform ToastRoot;
+        public CanvasGroup ToastGroup;
+        public Image ToastBar;
+        public TMP_Text ToastTitle;
+        public TMP_Text ToastBody;
 
         public GameObject StartPanel;
         public Button StartButton;
@@ -99,6 +133,8 @@ namespace PaddleGame
         private PaddleGameController _game;
         private int _deckVersion = -1;
         private float _messageTime;
+        private float _toastAge;
+        private Vector2 _toastBase;
         private bool _layoutKnown;
         private Rect _safeArea;
         private readonly StringBuilder _text = new StringBuilder();
@@ -133,16 +169,26 @@ namespace PaddleGame
             }
 
             StartHint.text = HasKeyboard
-                ? "Move the mouse, or use A / D, to steer the paddle.\nESC pauses."
-                : "Drag anywhere to move the paddle.";
+                ? "Welcome back, Endministrator.\nSteer with the mouse or A / D. ESC pauses."
+                : "Welcome back, Endministrator.\nDrag anywhere to steer the paddle.";
+            _toastBase = ToastRoot.anchoredPosition;
             ApplyLayout(true);
             ShowState();
         }
 
-        public void Message(string text)
+        /// <summary>Shows a toast: a title in the tone colour, an optional line under it.</summary>
+        public void Message(string title, string body, Color tone)
         {
-            MessageText.text = text;
-            _messageTime = 1.6f;
+            ToastTitle.text = title.ToUpperInvariant();
+            ToastTitle.color = tone;
+            ToastBar.color = tone;
+            ToastBody.text = body;
+            bool hasBody = !string.IsNullOrEmpty(body);
+            ToastBody.gameObject.SetActive(hasBody);
+            RectTransform titleRect = ToastTitle.rectTransform;
+            titleRect.anchorMin = new Vector2(0f, hasBody ? 0.5f : 0f);
+            _messageTime = 2f;
+            _toastAge = 0f;
         }
 
         /// <summary>Shows the screen that belongs to the current run state.</summary>
@@ -222,7 +268,7 @@ namespace PaddleGame
                 int level = boon.IsSkill ? loadout.SkillLevel((SkillType)boon.Type) : loadout.BallLevel((BallType)boon.Type);
                 card.Title.text = (boon.IsSkill ? Loadout.SkillNames[boon.Type] : Loadout.BallNames[boon.Type] + " ball").ToUpperInvariant();
                 card.Sub.text = boon.IsSkill ? SkillHelp[boon.Type] : BallHelp[boon.Type];
-                card.Tag.text = (boon.IsSkill ? "SKILL" : "BALL") + "  LV " + level + "  IN DECK " + owned;
+                card.Tag.text = (boon.IsSkill ? "SKILL" : "BALL") + "  /  LV " + level + "  /  IN DECK " + owned;
                 Tint(card, boon.IsSkill ? SkillColor : PaddleGameController.BallColors[boon.Type]);
             }
             CenterRow(BoonCards, Mathf.Min(BoonCards.Length, _game.Offers.Count));
@@ -241,7 +287,7 @@ namespace PaddleGame
                 int level = _game.Loadout.PassiveLevel(type);
                 card.Title.text = Loadout.PassiveNames[(int)type].ToUpperInvariant();
                 card.Sub.text = PassiveHelp(type, level + 1);
-                card.Tag.text = level == 0 ? "NEW PASSIVE" : "LV " + level + " > " + (level + 1);
+                card.Tag.text = level == 0 ? "PASSIVE  /  NEW" : "PASSIVE  /  LV " + level + " > " + (level + 1);
                 Tint(card, PassiveColor);
             }
             CenterRow(PassiveCards, Mathf.Min(PassiveCards.Length, _game.PassiveOffers.Count));
@@ -282,12 +328,16 @@ namespace PaddleGame
             {
                 RectTransform rect = (RectTransform)cards[i].Button.transform;
                 rect.anchoredPosition = new Vector2((i - (visible - 1) * 0.5f) * step, rect.anchoredPosition.y);
+                // The cards rise in one after another, from the new place.
+                UiReveal reveal = cards[i].Button.GetComponent<UiReveal>();
+                if (reveal != null) reveal.Restart();
             }
         }
 
         private static void Tint(HudCard card, Color color)
         {
             card.Accent.color = color;
+            card.Tag.color = color;
             if (card.Stripe != null) card.Stripe.color = color;
         }
 
@@ -314,7 +364,7 @@ namespace PaddleGame
             IReadOnlyList<BallType> ballDeck = _game.Loadout.Balls;
             int count = skills ? skillDeck.Count : ballDeck.Count;
 
-            RemoveTitle.text = "<color=#FFD429>" + (skills ? "SKILL" : "BALL") + " DECK IS FULL</color>\n<size=70%><color=#999999>Remove one card. You may remove the new one.</color></size>";
+            RemoveTitle.text = "<color=#FFD429>" + (skills ? "SKILL" : "BALL") + " DECK AT CAPACITY</color>\n<size=70%><color=#999999>Remove one card. The newest may be removed.</color></size>";
             for (int i = 0; i < RemoveCards.Length; i++)
             {
                 HudCard card = RemoveCards[i];
@@ -360,9 +410,9 @@ namespace PaddleGame
             if (_deckVersion != loadout.Version)
             {
                 _deckVersion = loadout.Version;
-                view.BallsText.text = DeckText("BALLS", loadout.Balls.Count, config.DeckLimit, false);
-                view.SkillsText.text = DeckText("SKILLS", loadout.Skills.Count, config.DeckLimit, true);
-                view.PassivesText.text = PassiveText();
+                FillDeck(view.Balls, "BALLS", loadout.Balls.Count, config.DeckLimit, false);
+                FillDeck(view.Skills, "SKILLS", loadout.Skills.Count, config.DeckLimit, true);
+                FillPassives(view.Passives, config.MaxPassives);
             }
 
             _text.Clear();
@@ -371,46 +421,83 @@ namespace PaddleGame
             if (_game.FloorTime > 0f) _text.Append("FLOOR ").Append(Mathf.CeilToInt(_game.FloorTime)).Append('s');
             view.EffectsText.text = _text.ToString();
 
-            if (_messageTime > 0f && _game.State == RunState.Playing) _messageTime -= Time.deltaTime;
-            MessageText.enabled = _messageTime > 0f;
+            UpdateToast();
         }
 
-        // A yellow heading, then one line per card type.
-        private string DeckText(string title, int count, int limit, bool skills)
+        // Fades in with a short slide from the right, holds, then fades out. Always a little see-through.
+        private void UpdateToast()
+        {
+            if (_messageTime > 0f && _game.State == RunState.Playing)
+            {
+                _messageTime -= Time.deltaTime;
+                _toastAge += Time.deltaTime;
+            }
+            float appear = Mathf.Clamp01(_toastAge / 0.25f);
+            appear = 1f - (1f - appear) * (1f - appear) * (1f - appear);
+            float vanish = Mathf.Clamp01(_messageTime / 0.4f);
+            ToastGroup.alpha = 0.82f * appear * vanish;
+            ToastRoot.anchoredPosition = _toastBase + new Vector2((1f - appear) * 40f, 0f);
+        }
+
+        // The heading with its count, then one row per card type the deck holds.
+        private void FillDeck(HudSection section, string title, int count, int limit, bool skills)
         {
             Loadout loadout = _game.Loadout;
-            _text.Clear();
-            for (int type = 0; type < 5; type++)
+            Heading(section, title, count, limit);
+            int row = 0;
+            for (int type = 0; type < 5 && row < section.Rows.Length; type++)
             {
                 int copies = Count(new Boon { IsSkill = skills, Type = type });
                 if (copies == 0) continue;
 
-                if (_text.Length > 0) _text.Append('\n');
-                _text.Append(skills ? Loadout.SkillNames[type] : Loadout.BallNames[type]);
-                if (copies > 1) _text.Append(" x").Append(copies);
                 int level = skills ? loadout.SkillLevel((SkillType)type) : loadout.BallLevel((BallType)type);
-                if (level > 1) _text.Append("   LV ").Append(level);
+                string detail = (copies > 1 ? "x" + copies : "") + (level > 1 ? (copies > 1 ? "   " : "") + "LV " + level : "");
+                SetRow(section.Rows[row++], skills ? Loadout.SkillNames[type] : Loadout.BallNames[type], detail);
             }
-            return Heading(title, count, limit) + (_text.Length > 0 ? "\n" + _text : "");
+            HideRest(section, row);
         }
 
-        private string PassiveText()
+        private void FillPassives(HudSection section, int limit)
         {
             Loadout loadout = _game.Loadout;
-            _text.Clear();
+            Heading(section, "PASSIVES", loadout.Passives.Count, limit);
+            int row = 0;
             foreach (PassiveType type in loadout.Passives)
             {
-                if (_text.Length > 0) _text.Append('\n');
-                _text.Append(Loadout.PassiveNames[(int)type]);
+                if (row >= section.Rows.Length) break;
+
                 int level = loadout.PassiveLevel(type);
-                if (level > 1) _text.Append("   LV ").Append(level);
+                SetRow(section.Rows[row++], Loadout.PassiveNames[(int)type], level > 1 ? "LV " + level : "");
             }
-            return Heading("PASSIVES", loadout.Passives.Count, _game.Config.MaxPassives) +
-                (_text.Length > 0 ? "\n" + _text : "");
+            HideRest(section, row);
         }
 
-        private static string Heading(string title, int count, int limit) =>
-            "<color=#FFD429>" + title + "  " + count + "/" + limit + "</color>";
+        private static void Heading(HudSection section, string title, int count, int limit)
+        {
+            section.Heading.text = title;
+            section.Count.text = count.ToString("00") + " / " + limit.ToString("00");
+        }
+
+        private static void SetRow(HudRow row, string name, string value)
+        {
+            row.Root.SetActive(true);
+            row.Name.text = name;
+            row.Name.color = new Color32(240, 240, 240, 255);
+            row.Value.text = value;
+        }
+
+        // Unused rows are hidden; an empty list shows one muted line.
+        private static void HideRest(HudSection section, int used)
+        {
+            for (int i = used; i < section.Rows.Length; i++) section.Rows[i].Root.SetActive(false);
+            if (used > 0) return;
+
+            HudRow empty = section.Rows[0];
+            empty.Root.SetActive(true);
+            empty.Name.text = "EMPTY";
+            empty.Name.color = new Color32(153, 153, 153, 255);
+            empty.Value.text = "";
+        }
 
         private static string Clock(float seconds) => ((int)seconds / 60).ToString("00") + ":" + ((int)seconds % 60).ToString("00");
     }

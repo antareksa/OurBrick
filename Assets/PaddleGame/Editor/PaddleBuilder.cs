@@ -210,40 +210,20 @@ namespace PaddleGame.EditorTools
             return material;
         }
 
-        // The ReEnd background: near black canvas, a faint grid over everything, a slightly lighter
-        // field panel with diagonal lines, a warm glow along the top, and yellow corner brackets.
+        // The ReEnd background: just one decoration, the warm radial glow along the top, over a
+        // flat field panel.
         private static void BuildBackground(PaddleConfig config)
         {
             Transform parent = new GameObject("Background").transform;
             float half = config.HalfWidth;
             float top = config.TopY + 0.2f;
             float bottom = config.MissY - 0.2f;
-            float height = top - bottom;
-            Vector2 center = new Vector2(0f, (top + bottom) * 0.5f);
 
-            Tiled(parent, "Grid", ReEndKit.Grid, new Vector2(0.5f, 0f), new Vector2(60f, 40f), Color.white, -20);
+            Plate(parent, "Panel", ReEndKit.Surface0, new Vector2(0f, (top + bottom) * 0.5f), new Vector2(half * 2f, top - bottom), -18);
 
-            Plate(parent, "Panel", ReEndKit.Surface0, center, new Vector2(half * 2f, height), -18);
-            Tiled(parent, "Diagonal", ReEndKit.Diagonal, center, new Vector2(half * 2f, height), Color.white, -17);
-
-            GameObject glow = Shape("TopGlow", ReEndKit.Glow, new Vector2(half * 2.8f, 7f), new Color(ReEndKit.Yellow.r, ReEndKit.Yellow.g, ReEndKit.Yellow.b, 0.16f), -16);
+            GameObject glow = Shape("TopGlow", ReEndKit.Glow, new Vector2(half * 3.2f, 8f), new Color(ReEndKit.Yellow.r, ReEndKit.Yellow.g, ReEndKit.Yellow.b, 0.16f), -16);
             glow.transform.SetParent(parent, false);
             glow.transform.position = new Vector3(0f, config.TopY, 0f);
-            GameObject low = Shape("BottomGlow", ReEndKit.Glow, new Vector2(half * 2.4f, 4f), new Color(ReEndKit.Cyan.r, ReEndKit.Cyan.g, ReEndKit.Cyan.b, 0.07f), -16);
-            low.transform.SetParent(parent, false);
-            low.transform.position = new Vector3(0f, config.PaddleY - 0.4f, 0f);
-
-            // Corner brackets.
-            Color bracket = new Color(ReEndKit.Yellow.r, ReEndKit.Yellow.g, ReEndKit.Yellow.b, 0.6f);
-            foreach (float sx in new[] { -1f, 1f })
-            {
-                foreach (float sy in new[] { -1f, 1f })
-                {
-                    Vector2 corner = new Vector2(sx * half, sy > 0f ? top : bottom);
-                    Plate(parent, "BracketH", bracket, corner + new Vector2(-sx * 0.35f, -sy * 0.03f), new Vector2(0.7f, 0.06f), 8);
-                    Plate(parent, "BracketV", bracket, corner + new Vector2(-sx * 0.03f, -sy * 0.35f), new Vector2(0.06f, 0.7f), 8);
-                }
-            }
         }
 
         private static void Plate(Transform parent, string name, Color color, Vector2 center, Vector2 size, int order)
@@ -251,19 +231,6 @@ namespace PaddleGame.EditorTools
             GameObject go = Shape(name, _square, size, color, order);
             go.transform.SetParent(parent, false);
             go.transform.position = center;
-        }
-
-        private static void Tiled(Transform parent, string name, Sprite sprite, Vector2 center, Vector2 size, Color color, int order)
-        {
-            GameObject go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.transform.position = center;
-            SpriteRenderer renderer = go.AddComponent<SpriteRenderer>();
-            renderer.sprite = sprite;
-            renderer.drawMode = SpriteDrawMode.Tiled;
-            renderer.size = size;
-            renderer.color = color;
-            renderer.sortingOrder = order;
         }
 
         // Each drop has its own shape and colour: ball = circle, skill = diamond,
@@ -318,37 +285,31 @@ namespace PaddleGame.EditorTools
             PaddleHud hud = canvas.gameObject.AddComponent<PaddleHud>();
             Transform root = canvas.transform;
 
-            // Faint scanlines over the whole picture, under the HUD panels.
-            Image scan = ReEndKit.Box(root, "Scanlines", Color.white);
-            scan.sprite = ReEndKit.Scanline;
-            scan.type = Image.Type.Tiled;
-            scan.raycastTarget = false;
-            UIFactory.Stretch(scan.rectTransform);
-
             hud.Hud = BuildHudView(root);
 
-            hud.MessageText = ReEndKit.Label(root, "Message", "", 56f, ReEndKit.Yellow, TextAlignmentOptions.Center, false, 6f, true);
-            UIFactory.Anchor(hud.MessageText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -240f), new Vector2(1400f, 200f));
+            BuildToast(root, hud);
 
             // Start
             PanelParts start = Overlay(root, "Start", "PADDLE BREAKER", new Vector2(900f, 740f), "READY");
             TMP_Text title = ReEndKit.Label(start.Content, "Title", "PADDLE\nBREAKER", 112f, ReEndKit.Yellow, TextAlignmentOptions.Center, false, 4f, true);
             UIFactory.SetAnchors(title.rectTransform, new Vector2(0f, 0.4f), Vector2.one, Vector2.zero, Vector2.zero);
-            hud.StartHint = ReEndKit.Label(start.Content, "Hint", "", 28f, ReEndKit.Muted, TextAlignmentOptions.Center, true);
+            hud.StartHint = ReEndKit.Label(start.Content, "Hint", "", 26f, ReEndKit.Muted, TextAlignmentOptions.Center, true);
             UIFactory.SetAnchors(hud.StartHint.rectTransform, new Vector2(0f, 0.2f), new Vector2(1f, 0.4f), Vector2.zero, Vector2.zero);
+            RectTransform startRule = ReEndKit.DiamondDivider(start.Content, "Rule");
+            UIFactory.Anchor(startRule, new Vector2(0.5f, 0.4f), new Vector2(0.5f, 0.4f), new Vector2(0f, 0f), new Vector2(520f, 20f));
             hud.StartButton = ReEndKit.MakeButton(start.Content, "StartButton", "START", new Vector2(560f, 120f), ButtonStyle.Primary, out _, 46f);
             UIFactory.Anchor((RectTransform)hud.StartButton.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(560f, 120f));
             hud.StartPanel = start.Root.parent.gameObject;
 
             // Boon (level up)
             PanelParts boon = Overlay(root, "Boon", "LEVEL UP", new Vector2(1640f, 800f), "PICK ONE");
-            Subtitle(boon.Content, "Add one card to your deck.");
+            Subtitle(boon.Content, "Select one card to add to the deck.");
             hud.BoonCards = BuildCards(boon.Content, 3, new Vector2(480f, 560f), 70f, 510f, false);
             hud.BoonPanel = boon.Root.parent.gameObject;
 
             // Passive (after a big brick)
-            PanelParts passive = Overlay(root, "Passive", "BIG BRICK DOWN", new Vector2(1640f, 800f), "PASSIVE");
-            Subtitle(passive.Content, "Pick a passive. You can hold four.");
+            PanelParts passive = Overlay(root, "Passive", "TARGET ELIMINATED", new Vector2(1640f, 800f), "PASSIVE");
+            Subtitle(passive.Content, "Select a passive. Capacity: 4.");
             hud.PassiveCards = BuildCards(passive.Content, 3, new Vector2(480f, 560f), 70f, 510f, false);
             hud.PassivePanel = passive.Root.parent.gameObject;
 
@@ -387,6 +348,30 @@ namespace PaddleGame.EditorTools
                 panel.SetActive(false);
             }
             return hud;
+        }
+
+                // The notice: dark see-through box, a 5 unit edge in the tone colour, a title and a line under it.
+        private static void BuildToast(Transform root, PaddleHud hud)
+        {
+            Image box = ReEndKit.Box(root, "Toast", new Color(ReEndKit.Surface1.r, ReEndKit.Surface1.g, ReEndKit.Surface1.b, 0.9f));
+            box.raycastTarget = false;
+            UIFactory.Anchor(box.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -170f), new Vector2(430f, 84f));
+            hud.ToastRoot = box.rectTransform;
+            hud.ToastGroup = box.gameObject.AddComponent<CanvasGroup>();
+            hud.ToastGroup.alpha = 0f;
+            hud.ToastGroup.blocksRaycasts = false;
+
+            Image edge = ReEndKit.Box(box.transform, "Edge", ReEndKit.Yellow);
+            edge.raycastTarget = false;
+            UIFactory.SetAnchors(edge.rectTransform, Vector2.zero, new Vector2(0f, 1f), Vector2.zero, new Vector2(5f, 0f));
+            hud.ToastBar = edge;
+
+            hud.ToastTitle = ReEndKit.Label(box.transform, "Title", "", 28f, ReEndKit.Yellow, TextAlignmentOptions.MidlineLeft, false, 4f, true);
+            hud.ToastTitle.raycastTarget = false;
+            UIFactory.SetAnchors(hud.ToastTitle.rectTransform, new Vector2(0f, 0.5f), Vector2.one, new Vector2(24f, 0f), new Vector2(-16f, -4f));
+            hud.ToastBody = ReEndKit.Label(box.transform, "Body", "", 22f, ReEndKit.Muted, TextAlignmentOptions.MidlineLeft, true);
+            hud.ToastBody.raycastTarget = false;
+            UIFactory.SetAnchors(hud.ToastBody.rectTransform, Vector2.zero, new Vector2(1f, 0.5f), new Vector2(24f, 4f), new Vector2(-16f, 0f));
         }
 
         private static void Place(Transform parent, string name, Color color, float x, float y, float width, float height)
@@ -528,6 +513,11 @@ namespace PaddleGame.EditorTools
             dim.color = new Color(0.02f, 0.02f, 0.025f, 0.93f);
             PanelParts panel = ReEndKit.MakePanel(dim.transform, "Frame", title, size, status);
             UIFactory.Anchor(panel.Root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, size);
+            // scaleIn
+            UiReveal reveal = panel.Root.gameObject.AddComponent<UiReveal>();
+            reveal.Offset = Vector2.zero;
+            reveal.FromScale = 0.96f;
+            reveal.Duration = 0.25f;
             return panel;
         }
 
@@ -544,6 +534,9 @@ namespace PaddleGame.EditorTools
             for (int i = 0; i < count; i++)
             {
                 cards[i] = ReEndKit.MakeCard(content, "Card" + i, size, compact);
+                UiReveal reveal = cards[i].Button.gameObject.AddComponent<UiReveal>();
+                reveal.Delay = 0.12f * i;
+                reveal.Duration = 0.35f;
                 UIFactory.Anchor((RectTransform)cards[i].Button.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
                     new Vector2((i - (count - 1) * 0.5f) * step, -top), size);
             }
@@ -554,6 +547,38 @@ namespace PaddleGame.EditorTools
         private static void Top(RectTransform rect, float anchorLeft, float anchorRight, float left, float right, float yTop, float yBottom)
         {
             UIFactory.SetAnchors(rect, new Vector2(anchorLeft, 1f), new Vector2(anchorRight, 1f), new Vector2(left, yBottom), new Vector2(right, yTop));
+        }
+
+        // A section of the loadout list: heading and count over a hairline, then rows with a diamond bullet.
+        private static HudSection BuildSection(RectTransform parent, string name, float yTop, int rows)
+        {
+            HudSection section = new HudSection { Rows = new HudRow[rows] };
+            section.Heading = ReEndKit.Label(parent, name + "Heading", "", 24f, ReEndKit.Muted, TextAlignmentOptions.MidlineLeft, false, 5f, true);
+            Top(section.Heading.rectTransform, 0f, 0.6f, 0f, 0f, yTop, yTop - 40f);
+            section.Count = ReEndKit.Label(parent, name + "Count", "", 26f, ReEndKit.Yellow, TextAlignmentOptions.MidlineRight, false, 2f, true);
+            Top(section.Count.rectTransform, 0.6f, 1f, 0f, 0f, yTop, yTop - 40f);
+            Image line = ReEndKit.Divider(parent, name + "Rule");
+            Top(line.rectTransform, 0f, 1f, 0f, 0f, yTop - 42f, yTop - 44f);
+
+            for (int i = 0; i < rows; i++)
+            {
+                float y = yTop - 50f - i * 40f;
+                HudRow row = new HudRow();
+                RectTransform rect = UIFactory.CreateRect(name + "Row" + i, parent);
+                Top(rect, 0f, 1f, 0f, 0f, y, y - 38f);
+                row.Root = rect.gameObject;
+                Image bullet = ReEndKit.Diamond(rect, "Bullet", 9f, ReEndKit.Yellow);
+                bullet.raycastTarget = false;
+                UIFactory.Anchor(bullet.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8f, 0f), Vector2.one * 9f);
+                row.Name = ReEndKit.Label(rect, "Name", "", 28f, ReEndKit.Text, TextAlignmentOptions.MidlineLeft, false, 1f);
+                row.Name.raycastTarget = false;
+                UIFactory.SetAnchors(row.Name.rectTransform, Vector2.zero, Vector2.one, new Vector2(28f, 0f), new Vector2(-170f, 0f));
+                row.Value = ReEndKit.Label(rect, "Value", "", 24f, ReEndKit.Yellow, TextAlignmentOptions.MidlineRight, true, 1f, true);
+                row.Value.raycastTarget = false;
+                UIFactory.SetAnchors(row.Value.rectTransform, new Vector2(1f, 0f), Vector2.one, new Vector2(-170f, 0f), Vector2.zero);
+                section.Rows[i] = row;
+            }
+            return section;
         }
 
         private static HudView BuildHudView(Transform canvasRoot)
@@ -577,17 +602,21 @@ namespace PaddleGame.EditorTools
 
             TMP_Text hpLabel = ReEndKit.Label(c, "HpLabel", "HP", 26f, ReEndKit.Muted, TextAlignmentOptions.MidlineLeft, true, 2f);
             Top(hpLabel.rectTransform, 0f, 0.5f, 0f, 0f, -176f, -208f);
-            view.HpValue = ReEndKit.Label(c, "HpValue", "", 30f, ReEndKit.Text, TextAlignmentOptions.MidlineRight, true);
+            view.HpValue = ReEndKit.Label(c, "HpValue", "", 30f, ReEndKit.Yellow, TextAlignmentOptions.MidlineRight, false, 2f, true);
             Top(view.HpValue.rectTransform, 0.5f, 1f, 0f, 0f, -176f, -208f);
-            view.HpBar = ReEndKit.MakeBar(c, "HpBar", 20, ReEndKit.Green, true);
-            Top((RectTransform)view.HpBar.transform, 0f, 1f, 0f, 0f, -214f, -254f);
+            view.HpBar = ReEndKit.MakeBar(c, "HpBar", ReEndKit.Green, true);
+            Top((RectTransform)view.HpBar.transform, 0f, 1f, 0f, 0f, -222f, -232f);
 
             view.XpLabel = ReEndKit.Label(c, "XpLabel", "LV 1", 26f, ReEndKit.Muted, TextAlignmentOptions.MidlineLeft, true, 2f);
             Top(view.XpLabel.rectTransform, 0f, 0.5f, 0f, 0f, -286f, -318f);
-            view.XpValue = ReEndKit.Label(c, "XpValue", "", 28f, ReEndKit.Muted, TextAlignmentOptions.MidlineRight, true);
+            view.XpValue = ReEndKit.Label(c, "XpValue", "", 28f, ReEndKit.Yellow, TextAlignmentOptions.MidlineRight, false, 2f, true);
             Top(view.XpValue.rectTransform, 0.5f, 1f, 0f, 0f, -286f, -318f);
-            view.XpBar = ReEndKit.MakeBar(c, "XpBar", 20, ReEndKit.Purple, false);
-            Top((RectTransform)view.XpBar.transform, 0f, 1f, 0f, 0f, -324f, -356f);
+            view.XpBar = ReEndKit.MakeBar(c, "XpBar", ReEndKit.Purple, false);
+            Top((RectTransform)view.XpBar.transform, 0f, 1f, 0f, 0f, -332f, -342f);
+
+            // A tech glow rule under the clock.
+            Image rule = ReEndKit.TechDivider(c, "Rule");
+            Top(rule.rectTransform, 0f, 1f, 0f, 0f, -160f, -163f);
 
             view.EffectsText = ReEndKit.Label(c, "Effects", "", 32f, ReEndKit.Cyan, TextAlignmentOptions.TopLeft, true, 2f);
             Top(view.EffectsText.rectTransform, 0f, 1f, 0f, 0f, -392f, -500f);
@@ -599,12 +628,9 @@ namespace PaddleGame.EditorTools
             PanelParts loadout = ReEndKit.MakePanel(root, "LoadoutPanel", "LOADOUT", new Vector2(520f, 900f), "DECK");
             UIFactory.Anchor(loadout.Root, Vector2.one, Vector2.one, new Vector2(-40f, -40f), new Vector2(520f, 900f));
             RectTransform l = loadout.Content;
-            view.BallsText = ReEndKit.Label(l, "Balls", "", 30f, ReEndKit.Text, TextAlignmentOptions.TopLeft, true);
-            Top(view.BallsText.rectTransform, 0f, 1f, 0f, 0f, 0f, -250f);
-            view.SkillsText = ReEndKit.Label(l, "Skills", "", 30f, ReEndKit.Text, TextAlignmentOptions.TopLeft, true);
-            Top(view.SkillsText.rectTransform, 0f, 1f, 0f, 0f, -260f, -510f);
-            view.PassivesText = ReEndKit.Label(l, "Passives", "", 30f, ReEndKit.Text, TextAlignmentOptions.TopLeft, true);
-            Top(view.PassivesText.rectTransform, 0f, 1f, 0f, 0f, -520f, -770f);
+            view.Balls = BuildSection(l, "Balls", 0f, 5);
+            view.Skills = BuildSection(l, "Skills", -262f, 5);
+            view.Passives = BuildSection(l, "Passives", -524f, 4);
 
             // Bottom left: keys
             TMP_Text keys = ReEndKit.Label(root, "Keys", "MOUSE / A D<pos=58%>MOVE\nESC<pos=58%>PAUSE\n1 2 3<pos=58%>PICK A CARD\nF11<pos=58%>FULLSCREEN",
