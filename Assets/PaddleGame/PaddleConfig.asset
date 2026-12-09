@@ -54,7 +54,8 @@ MonoBehaviour:
   FillRampSeconds: 180
   DescendSpeed: 0.14
   SpeedGrowthPerMinute: 0.3
-  StartingBrickHp: 2
+  StartingBrickHp: 1
+  BrickHpSpread: 1
   SecondsPerBrickHp: 30
   BossInterval: 120
   BossColumns: 3

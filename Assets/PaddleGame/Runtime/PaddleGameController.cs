@@ -504,7 +504,7 @@ namespace PaddleGame
 
         private void SpawnRow(float y)
         {
-            int hp = Config.StartingBrickHp + Mathf.FloorToInt(Elapsed / Config.SecondsPerBrickHp);
+            int baseHp = Config.StartingBrickHp + Mathf.FloorToInt(Elapsed / Config.SecondsPerBrickHp);
             Vector2 size = new Vector2(ColumnWidth, Config.RowHeight);
 
             // Fewer bricks early on, so the top does not clog before the deck has grown.
@@ -517,7 +517,7 @@ namespace PaddleGame
 
                 Vector2 position = new Vector2(-Config.HalfWidth + (column + 0.5f) * size.x, y);
                 if (OverlapsBoss(position, size)) continue;
-                CreateBrick(position, size, hp, false);
+                CreateBrick(position, size, baseHp + Random.Range(0, Config.BrickHpSpread + 1), false);
             }
         }
 

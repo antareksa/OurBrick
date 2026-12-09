@@ -73,7 +73,9 @@ namespace PaddleGame
         public float DescendSpeed = 0.14f;
         [Tooltip("Descend speed added per minute, as a fraction of the starting speed.")]
         public float SpeedGrowthPerMinute = 0.3f;
-        public int StartingBrickHp = 2;
+        public int StartingBrickHp = 1;
+        [Tooltip("Each brick gets the current base hp plus a random 0 to this much, so the rows are mixed (1 or 2 at the start, then 2 or 3, ...).")]
+        public int BrickHpSpread = 1;
         public float SecondsPerBrickHp = 30f;
 
         [Header("Big brick")]
