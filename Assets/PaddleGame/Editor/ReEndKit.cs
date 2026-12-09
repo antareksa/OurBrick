@@ -165,26 +165,50 @@ namespace PaddleGame.EditorTools
         }
 
         /// <summary>
-        /// A choice card: accent stripe on the left, a title, a smaller description and a key hint.
+        /// A tall choice card: a colour block with the key hint on top, the name, a description,
+        /// and a tag bar at the bottom. Meant to stand in a row of two to six.
         /// </summary>
         public static HudCard MakeCard(Transform parent, string name, Vector2 size, bool compact = false)
         {
             Button button = MakeButton(parent, name, "", size, ButtonStyle.Card, out TMP_Text unused);
             Object.DestroyImmediate(unused.gameObject);
+            Transform card = button.transform;
 
-            Image accent = Box(button.transform, "Accent", Yellow);
-            UIFactory.SetAnchors(accent.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 30f), new Vector2(10f, -6f));
+            float artHeight = compact ? 110f : 190f;
+            float titleHeight = compact ? 70f : 64f;
+            float tagHeight = compact ? 44f : 52f;
+            float top = 8f;
 
-            TMP_Text title = Label(button.transform, "Title", "", compact ? 34f : 44f, Text, compact ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.TopLeft, false, 4f, true);
-            UIFactory.SetAnchors(title.rectTransform, Vector2.zero, Vector2.one, new Vector2(44f, 20f), new Vector2(-120f, -24f));
+            Image stripe = Box(card, "Stripe", Yellow);
+            UIFactory.SetAnchors(stripe.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(30f, -top - 6f), new Vector2(-30f, -top));
 
-            TMP_Text sub = Label(button.transform, "Sub", "", 27f, Muted, TextAlignmentOptions.BottomLeft, true);
-            UIFactory.SetAnchors(sub.rectTransform, Vector2.zero, Vector2.one, new Vector2(44f, 22f), new Vector2(-44f, -92f));
+            Image art = Box(card, "Art", Surface2);
+            UIFactory.SetAnchors(art.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(10f, -top - 6f - artHeight), new Vector2(-10f, -top - 6f));
+            Image accent = Diamond(art.transform, "Icon", compact ? 42f : 72f, Yellow);
+            UIFactory.Anchor(accent.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * (compact ? 42f : 72f));
+            Image ring = Diamond(art.transform, "IconRing", compact ? 66f : 108f, new Color(1f, 1f, 1f, 0.10f));
+            UIFactory.Anchor(ring.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * (compact ? 66f : 108f));
+            ring.transform.SetAsFirstSibling();
 
-            TMP_Text key = Label(button.transform, "Key", "", 34f, Yellow, TextAlignmentOptions.TopRight, true, 0f, true);
-            UIFactory.SetAnchors(key.rectTransform, Vector2.zero, Vector2.one, new Vector2(20f, 20f), new Vector2(-48f, -22f));
+            TMP_Text key = Label(art.transform, "Key", "", compact ? 26f : 34f, Yellow, TextAlignmentOptions.TopRight, true, 0f, true);
+            UIFactory.SetAnchors(key.rectTransform, Vector2.zero, Vector2.one, new Vector2(10f, 8f), new Vector2(-14f, -8f));
 
-            return new HudCard { Button = button, Title = title, Sub = sub, Key = key, Accent = accent };
+            float titleTop = top + 6f + artHeight + 10f;
+            TMP_Text title = Label(card, "Title", "", compact ? 28f : 38f, Text, TextAlignmentOptions.Center, false, 3f, true);
+            title.enableAutoSizing = true;
+            title.fontSizeMin = 20f;
+            title.fontSizeMax = compact ? 28f : 38f;
+            UIFactory.SetAnchors(title.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(14f, -titleTop - titleHeight), new Vector2(-14f, -titleTop));
+
+            Image tagBar = Box(card, "TagBar", Surface3);
+            UIFactory.SetAnchors(tagBar.rectTransform, Vector2.zero, new Vector2(1f, 0f), new Vector2(14f, 14f), new Vector2(-14f, 14f + tagHeight));
+            TMP_Text tag = Label(tagBar.transform, "Tag", "", compact ? 20f : 22f, Yellow, TextAlignmentOptions.Center, true, 2f);
+            UIFactory.Stretch(tag.rectTransform);
+
+            TMP_Text sub = Label(card, "Sub", "", 26f, Muted, TextAlignmentOptions.Top, true);
+            UIFactory.SetAnchors(sub.rectTransform, Vector2.zero, Vector2.one, new Vector2(24f, 14f + tagHeight + 12f), new Vector2(-24f, -titleTop - titleHeight - 4f));
+
+            return new HudCard { Button = button, Title = title, Sub = sub, Tag = tag, Key = key, Accent = accent, Stripe = stripe };
         }
 
         // ---- Panels ----

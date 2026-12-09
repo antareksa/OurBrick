@@ -176,56 +176,55 @@ namespace PaddleGame.EditorTools
             part.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
         }
 
-        // ---- HUD (canvas units, 1080 x 1920 portrait reference) in the ReEnd style ----
+        // ---- HUD (canvas units, 1920 x 1080 landscape reference) in the ReEnd style ----
 
         private static PaddleHud BuildHud()
         {
             ReEndKit.Load();
             Canvas canvas = UIFactory.CreateCanvas("HUD");
             CanvasScaler scaler = canvas.GetComponent<CanvasScaler>();
-            scaler.referenceResolution = new Vector2(1080f, 1920f);
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             PaddleHud hud = canvas.gameObject.AddComponent<PaddleHud>();
             Transform root = canvas.transform;
 
-            hud.Phone = BuildPhoneView(root);
-            hud.Desktop = BuildDesktopView(root);
+            hud.Hud = BuildHudView(root);
 
             hud.MessageText = ReEndKit.Label(root, "Message", "", 56f, ReEndKit.Yellow, TextAlignmentOptions.Center, false, 6f, true);
-            UIFactory.Anchor(hud.MessageText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -330f), new Vector2(1000f, 260f));
+            UIFactory.Anchor(hud.MessageText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -240f), new Vector2(1400f, 200f));
 
             // Start
-            PanelParts start = Overlay(root, "Start", "PADDLE BREAKER", new Vector2(900f, 860f), "READY");
+            PanelParts start = Overlay(root, "Start", "PADDLE BREAKER", new Vector2(900f, 740f), "READY");
             TMP_Text title = ReEndKit.Label(start.Content, "Title", "PADDLE\nBREAKER", 112f, ReEndKit.Yellow, TextAlignmentOptions.Center, false, 4f, true);
-            UIFactory.SetAnchors(title.rectTransform, new Vector2(0f, 0.42f), Vector2.one, Vector2.zero, Vector2.zero);
+            UIFactory.SetAnchors(title.rectTransform, new Vector2(0f, 0.4f), Vector2.one, Vector2.zero, Vector2.zero);
             hud.StartHint = ReEndKit.Label(start.Content, "Hint", "", 28f, ReEndKit.Muted, TextAlignmentOptions.Center, true);
-            UIFactory.SetAnchors(hud.StartHint.rectTransform, new Vector2(0f, 0.22f), new Vector2(1f, 0.42f), Vector2.zero, Vector2.zero);
+            UIFactory.SetAnchors(hud.StartHint.rectTransform, new Vector2(0f, 0.2f), new Vector2(1f, 0.4f), Vector2.zero, Vector2.zero);
             hud.StartButton = ReEndKit.MakeButton(start.Content, "StartButton", "START", new Vector2(560f, 120f), ButtonStyle.Primary, out _, 46f);
             UIFactory.Anchor((RectTransform)hud.StartButton.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(560f, 120f));
             hud.StartPanel = start.Root.parent.gameObject;
 
             // Boon (level up)
-            PanelParts boon = Overlay(root, "Boon", "LEVEL UP", new Vector2(1000f, 1260f), "PICK ONE");
+            PanelParts boon = Overlay(root, "Boon", "LEVEL UP", new Vector2(1640f, 800f), "PICK ONE");
             Subtitle(boon.Content, "Add one card to your deck.");
-            hud.BoonCards = BuildCards(boon.Content, 3, new Vector2(944f, 300f), 80f, 328f, false);
+            hud.BoonCards = BuildCards(boon.Content, 3, new Vector2(480f, 560f), 70f, 510f, false);
             hud.BoonPanel = boon.Root.parent.gameObject;
 
             // Passive (after a big brick)
-            PanelParts passive = Overlay(root, "Passive", "BIG BRICK DOWN", new Vector2(1000f, 1260f), "PASSIVE");
+            PanelParts passive = Overlay(root, "Passive", "BIG BRICK DOWN", new Vector2(1640f, 800f), "PASSIVE");
             Subtitle(passive.Content, "Pick a passive. You can hold four.");
-            hud.PassiveCards = BuildCards(passive.Content, 3, new Vector2(944f, 300f), 80f, 328f, false);
+            hud.PassiveCards = BuildCards(passive.Content, 3, new Vector2(480f, 560f), 70f, 510f, false);
             hud.PassivePanel = passive.Root.parent.gameObject;
 
             // Remove (one slot more than the deck limit; spare ones stay hidden)
-            PanelParts remove = Overlay(root, "Remove", "DECK FULL", new Vector2(1000f, 1360f), "REMOVE ONE");
+            PanelParts remove = Overlay(root, "Remove", "DECK FULL", new Vector2(1800f, 800f), "REMOVE ONE");
             remove.Light.color = ReEndKit.Orange;
             hud.RemoveTitle = ReEndKit.Label(remove.Content, "Subtitle", "", 38f, ReEndKit.Text, TextAlignmentOptions.TopLeft, false, 3f, true);
-            UIFactory.SetAnchors(hud.RemoveTitle.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -150f), Vector2.zero);
-            hud.RemoveCards = BuildCards(remove.Content, 8, new Vector2(944f, 112f), 170f, 126f, true);
+            UIFactory.SetAnchors(hud.RemoveTitle.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -130f), Vector2.zero);
+            hud.RemoveCards = BuildCards(remove.Content, 6, new Vector2(270f, 440f), 150f, 280f, true);
             hud.RemovePanel = remove.Root.parent.gameObject;
 
             // Pause
-            PanelParts pause = Overlay(root, "Pause", "PAUSED", new Vector2(800f, 700f), "STANDBY");
+            PanelParts pause = Overlay(root, "Pause", "PAUSED", new Vector2(760f, 600f), "STANDBY");
             pause.Light.color = ReEndKit.Cyan;
             hud.ResumeButton = ReEndKit.MakeButton(pause.Content, "Resume", "RESUME", new Vector2(560f, 110f), ButtonStyle.Primary, out _, 42f);
             UIFactory.Anchor((RectTransform)hud.ResumeButton.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(560f, 110f));
@@ -236,7 +235,7 @@ namespace PaddleGame.EditorTools
             hud.PausePanel = pause.Root.parent.gameObject;
 
             // Game over
-            PanelParts over = Overlay(root, "GameOver", "MISSION FAILED", new Vector2(900f, 1000f), "OFFLINE");
+            PanelParts over = Overlay(root, "GameOver", "MISSION FAILED", new Vector2(900f, 760f), "OFFLINE");
             over.Light.color = ReEndKit.Red;
             hud.OverText = ReEndKit.Label(over.Content, "Result", "", 40f, ReEndKit.Text, TextAlignmentOptions.TopLeft, true, 2f);
             UIFactory.SetAnchors(hud.OverText.rectTransform, new Vector2(0f, 0.2f), Vector2.one, new Vector2(20f, 0f), Vector2.zero);
@@ -267,14 +266,15 @@ namespace PaddleGame.EditorTools
             UIFactory.SetAnchors(label.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -56f), Vector2.zero);
         }
 
-        private static HudCard[] BuildCards(RectTransform content, int count, Vector2 size, float firstY, float step, bool compact)
+        // A row of cards centred in the content area, one step apart. `top` is the gap under the content's top edge.
+        private static HudCard[] BuildCards(RectTransform content, int count, Vector2 size, float top, float step, bool compact)
         {
             HudCard[] cards = new HudCard[count];
             for (int i = 0; i < count; i++)
             {
                 cards[i] = ReEndKit.MakeCard(content, "Card" + i, size, compact);
                 UIFactory.Anchor((RectTransform)cards[i].Button.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                    new Vector2(0f, -firstY - i * step), size);
+                    new Vector2((i - (count - 1) * 0.5f) * step, -top), size);
             }
             return cards;
         }
@@ -285,59 +285,10 @@ namespace PaddleGame.EditorTools
             UIFactory.SetAnchors(rect, new Vector2(anchorLeft, 1f), new Vector2(anchorRight, 1f), new Vector2(left, yBottom), new Vector2(right, yTop));
         }
 
-        private static HudView BuildPhoneView(Transform canvasRoot)
+        private static HudView BuildHudView(Transform canvasRoot)
         {
             HudView view = new HudView();
-            RectTransform root = UIFactory.CreateRect("PhoneHud", canvasRoot);
-            UIFactory.Stretch(root);
-            view.Root = root.gameObject;
-
-            view.PhaseText = ReEndKit.Label(root, "Phase", "PHASE 1", 34f, ReEndKit.Yellow, TextAlignmentOptions.MidlineLeft, false, 6f, true);
-            Top(view.PhaseText.rectTransform, 0f, 0.4f, 24f, 0f, -6f, -54f);
-            view.TimeText = ReEndKit.Label(root, "Time", "00:00", 34f, ReEndKit.Text, TextAlignmentOptions.Center, true);
-            Top(view.TimeText.rectTransform, 0.35f, 0.75f, 0f, 0f, -6f, -54f);
-            view.PauseButton = ReEndKit.MakeButton(root, "Pause", "II", new Vector2(64f, 46f), ButtonStyle.Secondary, out _, 28f);
-            UIFactory.Anchor((RectTransform)view.PauseButton.transform, Vector2.one, Vector2.one, new Vector2(-20f, -8f), new Vector2(64f, 46f));
-
-            TMP_Text hpLabel = ReEndKit.Label(root, "HpLabel", "HP", 24f, ReEndKit.Muted, TextAlignmentOptions.MidlineLeft, true, 2f);
-            Top(hpLabel.rectTransform, 0f, 0f, 24f, 100f, -62f, -94f);
-            view.HpBar = ReEndKit.MakeBar(root, "HpBar", 20, ReEndKit.Green, true);
-            Top((RectTransform)view.HpBar.transform, 0f, 1f, 104f, -196f, -64f, -92f);
-            view.HpValue = ReEndKit.Label(root, "HpValue", "", 26f, ReEndKit.Text, TextAlignmentOptions.MidlineRight, true);
-            Top(view.HpValue.rectTransform, 1f, 1f, -188f, -24f, -62f, -94f);
-
-            view.XpLabel = ReEndKit.Label(root, "XpLabel", "LV 1", 24f, ReEndKit.Muted, TextAlignmentOptions.MidlineLeft, true, 2f);
-            Top(view.XpLabel.rectTransform, 0f, 0f, 24f, 100f, -100f, -128f);
-            view.XpBar = ReEndKit.MakeBar(root, "XpBar", 20, ReEndKit.Purple, false);
-            Top((RectTransform)view.XpBar.transform, 0f, 1f, 104f, -196f, -104f, -124f);
-            view.XpValue = ReEndKit.Label(root, "XpValue", "", 24f, ReEndKit.Muted, TextAlignmentOptions.MidlineRight, true);
-            Top(view.XpValue.rectTransform, 1f, 1f, -188f, -24f, -100f, -128f);
-
-            view.BallsText = ReEndKit.Label(root, "Balls", "", 22f, ReEndKit.Muted, TextAlignmentOptions.MidlineLeft, true);
-            Top(view.BallsText.rectTransform, 0f, 1f, 24f, -24f, -134f, -158f);
-            view.SkillsText = ReEndKit.Label(root, "Skills", "", 22f, ReEndKit.Muted, TextAlignmentOptions.MidlineLeft, true);
-            Top(view.SkillsText.rectTransform, 0f, 1f, 24f, -24f, -158f, -182f);
-            foreach (TMP_Text line in new[] { view.BallsText, view.SkillsText })
-            {
-                line.enableAutoSizing = true;
-                line.fontSizeMin = 14f;
-                line.fontSizeMax = 22f;
-            }
-
-            view.EffectsText = ReEndKit.Label(root, "Effects", "", 30f, ReEndKit.Cyan, TextAlignmentOptions.Center, true, 2f);
-            UIFactory.SetAnchors(view.EffectsText.rectTransform, Vector2.zero, new Vector2(1f, 0f), new Vector2(24f, 30f), new Vector2(-24f, 80f));
-            view.PassivesText = ReEndKit.Label(root, "Passives", "", 24f, ReEndKit.Yellow, TextAlignmentOptions.Center, true);
-            UIFactory.SetAnchors(view.PassivesText.rectTransform, Vector2.zero, new Vector2(1f, 0f), new Vector2(24f, 90f), new Vector2(-24f, 150f));
-            view.PassivesText.enableAutoSizing = true;
-            view.PassivesText.fontSizeMin = 14f;
-            view.PassivesText.fontSizeMax = 24f;
-            return view;
-        }
-
-        private static HudView BuildDesktopView(Transform canvasRoot)
-        {
-            HudView view = new HudView();
-            RectTransform root = UIFactory.CreateRect("DesktopHud", canvasRoot);
+            RectTransform root = UIFactory.CreateRect("Hud", canvasRoot);
             UIFactory.Stretch(root);
             view.Root = root.gameObject;
 
