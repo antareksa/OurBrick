@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace BrickbreakerBase
 {
-    public enum BalloonKind { Ball, Health }
+    public enum BalloonKind { Ball, Health, Chest }
 
     // A balloon a ball can pop. A Ball balloon gives one ball for good; a Health balloon heals when
     // the wave ends. Balloons drift down with the bricks and are harmless if they reach the bottom.
@@ -24,12 +24,20 @@ namespace BrickbreakerBase
             go.transform.localScale = Vector3.one * config.BalloonScale;
 
             SpriteRenderer sprite = go.AddComponent<SpriteRenderer>();
-            sprite.sprite = WorldFactory.Circle;
-            sprite.color = kind == BalloonKind.Health ? config.HealthBalloonColor : config.BalloonColor;
+            sprite.sprite = kind == BalloonKind.Chest ? WorldFactory.Square : WorldFactory.Circle;
+            sprite.color = kind == BalloonKind.Health ? config.HealthBalloonColor
+                : kind == BalloonKind.Chest ? config.BossChestColor : config.BalloonColor;
             sprite.sortingOrder = 2;
+            if (kind == BalloonKind.Chest) go.transform.localScale = Vector3.one * config.BossChestScale;
 
             // What is inside: a ball, or a plus sign for health.
-            if (kind == BalloonKind.Health)
+            if (kind == BalloonKind.Chest)
+            {
+                // A lid band and a lock.
+                AddInner(go.transform, WorldFactory.Square, new Vector3(1f, 0.12f, 1f), new Color(0.35f, 0.22f, 0f, 1f));
+                AddInner(go.transform, WorldFactory.Square, new Vector3(0.18f, 0.28f, 1f), new Color(0.35f, 0.22f, 0f, 1f));
+            }
+            else if (kind == BalloonKind.Health)
             {
                 AddInner(go.transform, WorldFactory.Square, new Vector3(0.6f, 0.2f, 1f));
                 AddInner(go.transform, WorldFactory.Square, new Vector3(0.2f, 0.6f, 1f));
@@ -49,14 +57,14 @@ namespace BrickbreakerBase
             return balloon;
         }
 
-        private static void AddInner(Transform parent, Sprite shape, Vector3 scale)
+        private static void AddInner(Transform parent, Sprite shape, Vector3 scale, Color? color = null)
         {
             GameObject inner = new GameObject("BalloonContent");
             inner.transform.SetParent(parent, false);
             inner.transform.localScale = scale;
             SpriteRenderer sprite = inner.AddComponent<SpriteRenderer>();
             sprite.sprite = shape;
-            sprite.color = Color.white;
+            sprite.color = color ?? Color.white;
             sprite.sortingOrder = 3;
         }
 
@@ -87,6 +95,7 @@ namespace BrickbreakerBase
             GetComponent<Collider2D>().enabled = false;
             GameManager gm = GameManager.Instance;
             if (Kind == BalloonKind.Health) gm.BrickManager.AddPendingHeal(gm.Config.HealthBalloonHeal);
+            else if (Kind == BalloonKind.Chest) gm.BrickManager.OpenBossChest(transform.position);
             else gm.LaunchManager.AddBall();
             gm.BrickManager.RemoveBalloon(this);
             Destroy(gameObject);

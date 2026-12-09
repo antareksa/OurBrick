@@ -47,6 +47,8 @@ namespace BrickbreakerBase
         public int ExecutorBonus { get; private set; }
 
         public UnityEvent OnChanged = new UnityEvent();
+        /// <summary>A boss chest was opened and upgraded this power.</summary>
+        public UnityEvent<PowerOffer> OnChestOpened = new UnityEvent<PowerOffer>();
         public UnityEvent<IReadOnlyList<PowerOffer>> OnDraftOpened = new UnityEvent<IReadOnlyList<PowerOffer>>();
         public UnityEvent OnDraftClosed = new UnityEvent();
         public UnityEvent<int> OnBallsGained = new UnityEvent<int>();
@@ -98,6 +100,47 @@ namespace BrickbreakerBase
                 PendingDrafts++;
             }
             OnChanged.Invoke();
+        }
+
+        /// <summary>
+        /// Boss reward: enough XP to level up at least once (counting the XP Gain bonus), whatever
+        /// the current progress is.
+        /// </summary>
+        public void AddXpGuaranteeLevel()
+        {
+            float needed = Config.GetXpToNextLevel(Level) - Xp;
+            AddXp(Mathf.Max(0f, needed) / (1f + XpGainPercent / 100f) + 0.01f);
+        }
+
+        /// <summary>
+        /// Boss chest: upgrades one power the player already has, picked at random, at a rarity of at
+        /// least Config.BossChestMinRarity. When nothing owned can be upgraded, a General power
+        /// (More Balls, Max Health, ...) is granted instead. False when nothing can be granted.
+        /// </summary>
+        public bool TryOpenChest(out PowerOffer offer)
+        {
+            offer = default;
+            OfferCategory category = OfferCategory.Upgrade;
+            if (!Config.Powers.Exists(p => GetCategory(p) == category && IsEligible(p))) category = OfferCategory.General;
+
+            int min = (int)Config.BossChestMinRarity;
+            int rolled = Mathf.Max(min, (int)RollRarity());
+            // Rolled rarity first, then the higher ones, then the lower ones down to the minimum.
+            for (int step = 0; step < 4; step++)
+            {
+                int index = rolled + step <= 3 ? rolled + step : rolled - (rolled + step - 3);
+                if (index < min || index > 3) continue;
+
+                List<PowerDefinition> candidates = Config.Powers.FindAll(p =>
+                    p.GetValue((Rarity)index) > 0f && GetCategory(p) == category && IsEligible(p));
+                if (candidates.Count == 0) continue;
+
+                offer = new PowerOffer { Definition = candidates[Random.Range(0, candidates.Count)], Rarity = (Rarity)index };
+                Apply(offer.Definition.Id, offer.Value);
+                OnChestOpened.Invoke(offer);
+                return true;
+            }
+            return false;
         }
 
         /// <summary>Opens the next pending draft. False when none is pending or nothing can be offered.</summary>

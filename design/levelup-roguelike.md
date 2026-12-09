@@ -39,6 +39,12 @@ Aim → Shoot balls → Ball hits brick → Brick counter decreased → Brick de
 
 - After 15 waves, spawn a boss brick (value is still subject to balancing).
 
+#### Boss Rules (updated 2026-12-06: make defeating a boss more rewarding)
+
+- Defeating a boss gives the player 2 rewards:
+  - A **Power chest** appears where the boss died. Hit it with a ball to claim it. It upgrades one of the powers the player already has, picked at random, and the card is at least **Uncommon**. (If the player owns nothing that can be upgraded, it grants a General power instead.) A floating text shows what was upgraded. *(Implementation note: like balloons, an unclaimed chest drifts down with the bricks and disappears past the bottom row.)*
+  - **A lot of XP**: enough to guarantee at least one level-up, counting the XP Gain bonus.
+
 - Game over after player’s health reaches 0.
 
 ### New Mechanics

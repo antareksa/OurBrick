@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -368,6 +369,50 @@ namespace BrickbreakerBase
             gm.AddBrickDestroyed();
             gm.Powers.AddXp(gm.Config.XpPerBrick);
             gm.PowerEffects.BrickKilled(brick.transform.position);
+
+            // Boss Rules: a boss also gives enough XP for a level and drops a Power chest.
+            if (brick.IsBoss)
+            {
+                gm.Powers.AddXpGuaranteeLevel();
+                DropBossChest(brick.GridPosition);
+            }
+        }
+
+        private void DropBossChest(Vector2Int cell)
+        {
+            if (_balloons.TryGetValue(cell, out Balloon held) && held != null) Destroy(held.gameObject);
+            _balloons[cell] = Balloon.Create(BalloonKind.Chest, transform, GridToWorld(cell), cell, GameManager.Instance.Config);
+        }
+
+        /// <summary>A ball hit a boss chest: upgrade one owned power and show what it was.</summary>
+        public void OpenBossChest(Vector3 position)
+        {
+            GameManager gm = GameManager.Instance;
+            if (!gm.Powers.TryOpenChest(out PowerOffer offer)) return;
+
+            GameObject go = new GameObject("ChestText");
+            go.transform.position = position + Vector3.up * 0.5f;
+            TextMeshPro text = go.AddComponent<TextMeshPro>();
+            text.text = string.Format(gm.Config.BossChestText, offer.Definition.Name, offer.Rarity);
+            text.fontSize = 3f;
+            text.alignment = TextAlignmentOptions.Center;
+            text.color = gm.Config.BossChestColor;
+            text.sortingOrder = 20;
+            StartCoroutine(FloatAndFade(text));
+        }
+
+        private System.Collections.IEnumerator FloatAndFade(TextMeshPro text)
+        {
+            const float duration = 2.2f;
+            for (float t = 0f; t < duration && text != null; t += Time.deltaTime)
+            {
+                text.transform.position += Vector3.up * (0.6f * Time.deltaTime);
+                Color c = text.color;
+                c.a = Mathf.Clamp01((duration - t) / 0.8f);
+                text.color = c;
+                yield return null;
+            }
+            if (text != null) Destroy(text.gameObject);
         }
 
         private void GameOver()
