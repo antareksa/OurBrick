@@ -54,6 +54,7 @@ namespace PaddleGame.EditorTools
         public static Sprite RingRound;
         public static Sprite Topo;
         public static Sprite Scanline;
+        public static Sprite Vignette;
         public static Sprite Fade;
 
         /// <summary>Makes the sprites and fonts if needed, then loads them.</summary>
@@ -69,6 +70,7 @@ namespace PaddleGame.EditorTools
             RingRound = AssetDatabase.LoadAssetAtPath<Sprite>(ReEndAssets.RingRoundPath);
             Topo = AssetDatabase.LoadAssetAtPath<Sprite>(ReEndAssets.TopoPath);
             Scanline = AssetDatabase.LoadAssetAtPath<Sprite>(ReEndAssets.ScanlinePath);
+            Vignette = AssetDatabase.LoadAssetAtPath<Sprite>(ReEndAssets.VignettePath);
             Fade = AssetDatabase.LoadAssetAtPath<Sprite>(ReEndAssets.FadePath);
         }
 

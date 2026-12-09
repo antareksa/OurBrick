@@ -20,6 +20,7 @@ namespace PaddleGame.EditorTools
         public const string GlowPath = Folder + "/Glow.png";
         public const string RingRoundPath = Folder + "/RingRound.png";
         public const string TopoPath = Folder + "/Topo.png";
+        public const string VignettePath = Folder + "/Vignette.png";
         public const string ScanlinePath = Folder + "/Scanline.png";
         public const string FadePath = Folder + "/Fade.png";
         public const string DisplayFont = Folder + "/Orbitron SDF.asset";
@@ -39,6 +40,14 @@ namespace PaddleGame.EditorTools
             MakeRound();
             // Topography: faint contour lines of a made-up landscape, and scanlines. Both white, tinted where used.
             MakeTile(TopoPath, 1024, 1024, 85f, TopoAlpha, FilterMode.Bilinear);
+            // A vignette: clear in the middle, dark towards the edges; stretched over the whole screen.
+            MakeTile(VignettePath, 256, 256, 100f, (x, y) =>
+            {
+                float dx = (x + 0.5f) / 128f - 1f, dy = (y + 0.5f) / 128f - 1f;
+                float r = Mathf.Sqrt(dx * dx + dy * dy) / 1.2f;
+                float t = Mathf.Clamp01((r - 0.45f) / 0.55f);
+                return t * t * (3f - 2f * t) * 0.85f;
+            }, FilterMode.Bilinear);
             MakeTile(ScanlinePath, 1, 4, 100f, (x, y) => y >= 2 ? 1f : 0f, FilterMode.Point);
             // A line that fades out at both ends: the library's "tech glow" divider.
             MakeTile(FadePath, 128, 2, 100f, (x, y) => Mathf.Sin(Mathf.PI * (x + 0.5f) / 128f), FilterMode.Bilinear);

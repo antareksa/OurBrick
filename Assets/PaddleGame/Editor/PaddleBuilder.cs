@@ -291,11 +291,11 @@ namespace PaddleGame.EditorTools
             PaddleHud hud = canvas.gameObject.AddComponent<PaddleHud>();
             Transform root = canvas.transform;
 
-            // A thin warm band along the very top edge, behind the panels.
-            Image band = ReEndKit.Box(root, "TopBand", new Color(ReEndKit.Yellow.r, ReEndKit.Yellow.g, ReEndKit.Yellow.b, 0.09f));
-            band.sprite = ReEndKit.Glow;
-            band.raycastTarget = false;
-            UIFactory.Anchor(band.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, 10f), new Vector2(2400f, 110f));
+            // A vignette over the background (the world), under the panels.
+            Image vignette = ReEndKit.Box(root, "Vignette", Color.black);
+            vignette.sprite = ReEndKit.Vignette;
+            vignette.raycastTarget = false;
+            UIFactory.Stretch(vignette.rectTransform);
 
             hud.Hud = BuildHudView(root);
 
