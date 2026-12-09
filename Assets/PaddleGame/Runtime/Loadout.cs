@@ -20,6 +20,14 @@ namespace PaddleGame
     /// every copy counts toward the random pick, and a copy can only be removed when a boon has
     /// pushed the deck over its limit. Upgrades come only from chests.
     /// </summary>
+    /// <summary>One upgrade given by a chest.</summary>
+    public struct ChestResult
+    {
+        public Boon Boon;
+        public int From;
+        public int To;
+    }
+
     public class Loadout
     {
         public static readonly string[] BallNames = { "Normal", "Bomb", "Lightning", "Fire", "Pierce" };
@@ -170,9 +178,9 @@ namespace PaddleGame
 
         /// <summary>
         /// A chest: upgrades 1 to 3 different owned ball or skill types that are below the max
-        /// level. Returns a line per upgrade.
+        /// level. Returns one result per upgrade.
         /// </summary>
-        public List<string> OpenChest()
+        public List<ChestResult> OpenChest()
         {
             List<Boon> owned = new List<Boon>();
             foreach (BallType type in _balls)
@@ -200,7 +208,7 @@ namespace PaddleGame
                 }
             }
 
-            List<string> lines = new List<string>();
+            List<ChestResult> results = new List<ChestResult>();
             for (int i = 0; i < count && owned.Count > 0; i++)
             {
                 int index = Random.Range(0, owned.Count);
@@ -209,10 +217,10 @@ namespace PaddleGame
 
                 int[] levels = boon.IsSkill ? _skillLevels : _ballLevels;
                 levels[boon.Type]++;
-                lines.Add((boon.IsSkill ? SkillNames[boon.Type] : BallNames[boon.Type] + " ball") + " Lv " + levels[boon.Type]);
+                results.Add(new ChestResult { Boon = boon, From = levels[boon.Type] - 1, To = levels[boon.Type] });
             }
             Version++;
-            return lines;
+            return results;
         }
     }
 }

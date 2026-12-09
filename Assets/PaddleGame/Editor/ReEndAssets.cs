@@ -16,6 +16,8 @@ namespace PaddleGame.EditorTools
         public const string Folder = "Assets/PaddleGame/Ui";
         public const string FillPath = Folder + "/CutFill.png";
         public const string RingPath = Folder + "/CutRing.png";
+        public const string BeamPath = Folder + "/Beam.png";
+        public const string GlowPath = Folder + "/Glow.png";
         public const string DisplayFont = Folder + "/Orbitron SDF.asset";
         public const string MonoFont = Folder + "/JetBrainsMono SDF.asset";
 
@@ -28,6 +30,8 @@ namespace PaddleGame.EditorTools
         {
             MakeSprite(FillPath, false);
             MakeSprite(RingPath, true);
+            MakeSoft(BeamPath, 64, 256, true);
+            MakeSoft(GlowPath, 128, 128, false);
             MakeFont(Folder + "/Fonts/Orbitron.ttf", DisplayFont);
             MakeFont(Folder + "/Fonts/JetBrainsMono-Regular.ttf", MonoFont);
             AssetDatabase.SaveAssets();
@@ -59,6 +63,45 @@ namespace PaddleGame.EditorTools
             importer.mipmapEnabled = false;
             importer.alphaIsTransparency = true;
             importer.filterMode = FilterMode.Bilinear;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.SaveAndReimport();
+        }
+
+        // A soft white shape: a light beam (bright at the bottom, fading up, soft sides) or a round glow.
+        private static void MakeSoft(string path, int width, int height, bool beam)
+        {
+            Texture2D texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    float u = (x + 0.5f) / width * 2f - 1f;
+                    float v = (y + 0.5f) / height;
+                    float alpha;
+                    if (beam)
+                    {
+                        float side = 1f - Mathf.Abs(u);
+                        alpha = Mathf.SmoothStep(0f, 1f, side * 1.6f) * Mathf.Pow(1f - v, 1.3f);
+                    }
+                    else
+                    {
+                        float vv = (y + 0.5f) / height * 2f - 1f;
+                        alpha = Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(u * u + vv * vv)), 1.8f);
+                    }
+                    texture.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(alpha)));
+                }
+            }
+            File.WriteAllBytes(path, texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
+            AssetDatabase.ImportAsset(path);
+
+            TextureImporter importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Single;
+            importer.spritePixelsPerUnit = 100f;
+            importer.mipmapEnabled = false;
+            importer.alphaIsTransparency = true;
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.textureCompression = TextureImporterCompression.Uncompressed;
             importer.SaveAndReimport();

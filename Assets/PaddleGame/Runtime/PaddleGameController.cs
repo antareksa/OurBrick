@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 
 namespace PaddleGame
 {
-    public enum RunState { Start, Playing, ChoosingBoon, Removing, GameOver, ChoosingPassive, Paused }
+    public enum RunState { Start, Playing, ChoosingBoon, Removing, GameOver, ChoosingPassive, Paused, Chest }
 
     /// <summary>
     /// The whole real-time run: paddle input, ball and drop simulation, descending bricks, drops,
@@ -66,6 +66,7 @@ namespace PaddleGame
         private float _nextBossTime;
         private int _bossCount;
         private int _bricksSinceBallDrop;
+        private int _pendingChests;
         private bool _dragging;
         private float _lastPointerX;
         private Vector2 _lastMouse = new Vector2(float.NaN, float.NaN);
@@ -171,6 +172,9 @@ namespace PaddleGame
                     if (back || confirm) SetPaused(false);
                     if (keyboard.rKey.wasPressedThisFrame) Begin();
                     break;
+                case RunState.Chest:
+                    if (confirm) Hud.Chest.Confirm();
+                    break;
                 case RunState.ChoosingBoon:
                     for (int i = 0; i < 9; i++) if (keyboard[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) PickBoon(i);
                     break;
@@ -271,6 +275,7 @@ namespace PaddleGame
             _drops.Clear();
 
             Loadout.Reset();
+            _pendingChests = 0;
             Hp = Config.MaxHp;
             Elapsed = 0f;
             BricksDestroyed = BossesDestroyed = 0;
@@ -333,9 +338,27 @@ namespace PaddleGame
             if (!TryOpenChoice()) State = RunState.Playing;
         }
 
-        // Opens the next waiting reward screen: passives first, then level-up boons.
+        // The chest window's OPEN button: rolls the upgrades and applies them. The window plays them out.
+        public List<ChestResult> OpenChest() => State == RunState.Chest ? Loadout.OpenChest() : new List<ChestResult>();
+
+        // The chest window's DONE button.
+        public void CloseChest()
+        {
+            if (State != RunState.Chest) return;
+            Resume();
+            Hud.ShowState();
+        }
+
+        // Opens the next waiting reward screen: chests first, then passives, then level-up boons.
         private bool TryOpenChoice()
         {
+            if (_pendingChests > 0)
+            {
+                _pendingChests--;
+                State = RunState.Chest;
+                return true;
+            }
+
             while (Loadout.PendingPassives > 0)
             {
                 _passiveOffers = Loadout.RollPassives();
@@ -967,8 +990,8 @@ namespace PaddleGame
                     Hud.Message("FULL HP!");
                     break;
                 case DropType.Chest:
-                    List<string> lines = Loadout.OpenChest();
-                    Hud.Message(lines.Count > 0 ? "CHEST\n" + string.Join("\n", lines) : "CHEST\nEverything is maxed");
+                    // The game pauses on the treasure window at the end of this step.
+                    _pendingChests++;
                     break;
             }
         }

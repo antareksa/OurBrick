@@ -78,6 +78,10 @@ paddle or lose it.
 
 ## Chests
 - Upgrades 1, 2 or 3 random owned ball or skill types *(placeholder odds: 70% / 25% / 5%)*.
+- Catching a chest pauses the game on a treasure window: "Treasure found!", press OPEN (or Enter / Space).
+  The chest shakes, flashes open with light beams and a coin burst, and each upgrade spins in like a
+  slot reel and lands with a pop. DONE (or Enter / Space) resumes. Pressing again while it plays skips ahead.
+- With nothing left to upgrade the window says ALL MAXED OUT and gives nothing.
 - An upgrade applies to every copy of that type, including balls in play.
 - Max level 5 each *(placeholder)*.
 

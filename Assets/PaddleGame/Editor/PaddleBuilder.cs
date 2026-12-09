@@ -243,11 +243,145 @@ namespace PaddleGame.EditorTools
             UIFactory.Anchor((RectTransform)hud.RestartButton.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(560f, 120f));
             hud.OverPanel = over.Root.parent.gameObject;
 
-            foreach (GameObject panel in new[] { hud.StartPanel, hud.BoonPanel, hud.PassivePanel, hud.RemovePanel, hud.PausePanel, hud.OverPanel })
+            BuildChestWindow(root, hud);
+
+            foreach (GameObject panel in new[] { hud.StartPanel, hud.BoonPanel, hud.PassivePanel, hud.RemovePanel, hud.PausePanel, hud.OverPanel, hud.ChestPanel })
             {
                 panel.SetActive(false);
             }
             return hud;
+        }
+
+        private static void Place(Transform parent, string name, Color color, float x, float y, float width, float height)
+        {
+            Image part = ReEndKit.Box(parent, name, color);
+            UIFactory.Anchor(part.rectTransform, Vector2.zero, Vector2.zero, new Vector2(x, y), new Vector2(width, height));
+        }
+
+        private static void Middle(RectTransform rect, Vector2 position, Vector2 size)
+        {
+            UIFactory.Anchor(rect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), position, size);
+        }
+
+        // The treasure window: light beams, a chest drawn from boxes, a row of upgrade slots, OPEN and DONE.
+        private static void BuildChestWindow(Transform root, PaddleHud hud)
+        {
+            PanelParts panel = Overlay(root, "Chest", "TREASURE", new Vector2(1100f, 960f), "SEALED");
+            GameObject layer = panel.Root.parent.gameObject;
+            ChestWindow window = layer.AddComponent<ChestWindow>();
+            window.Frame = panel.Root;
+            RectTransform content = panel.Content;
+            Vector2 chestAt = new Vector2(0f, -170f);
+
+            // Beams fan out of the chest and sit behind everything else.
+            Color[] beamColors =
+            {
+                new Color(ReEndKit.Yellow.r, ReEndKit.Yellow.g, ReEndKit.Yellow.b, 0.5f),
+                new Color(ReEndKit.Purple.r, ReEndKit.Purple.g, ReEndKit.Purple.b, 0.4f),
+                new Color(ReEndKit.Purple.r, ReEndKit.Purple.g, ReEndKit.Purple.b, 0.4f),
+                new Color(ReEndKit.Cyan.r, ReEndKit.Cyan.g, ReEndKit.Cyan.b, 0.28f),
+                new Color(ReEndKit.Cyan.r, ReEndKit.Cyan.g, ReEndKit.Cyan.b, 0.28f),
+            };
+            float[] beamWidths = { 260f, 200f, 200f, 160f, 160f };
+            window.Beams = new Image[beamColors.Length];
+            for (int i = 0; i < beamColors.Length; i++)
+            {
+                Image beam = ReEndKit.Box(content, "Beam" + i, beamColors[i]);
+                beam.sprite = ReEndKit.Beam;
+                beam.raycastTarget = false;
+                UIFactory.Anchor(beam.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f), chestAt + new Vector2(0f, 40f), new Vector2(beamWidths[i], 640f));
+                window.Beams[i] = beam;
+            }
+
+            Image glow = ReEndKit.Box(content, "Glow", new Color(ReEndKit.Yellow.r, ReEndKit.Yellow.g, ReEndKit.Yellow.b, 0.25f));
+            glow.sprite = ReEndKit.Glow;
+            glow.raycastTarget = false;
+            Middle(glow.rectTransform, chestAt, new Vector2(680f, 680f));
+            window.Glow = glow;
+
+            // The chest.
+            RectTransform chest = UIFactory.CreateRect("Chest", content);
+            Middle(chest, chestAt, new Vector2(340f, 230f));
+            window.ChestRoot = chest;
+            Color wood = new Color32(123, 74, 29, 255), woodDark = new Color32(78, 45, 16, 255), goldDark = new Color32(217, 162, 27, 255);
+            Place(chest, "Body", wood, 0f, 0f, 340f, 140f);
+            Place(chest, "BodyShade", woodDark, 0f, 0f, 340f, 18f);
+            Place(chest, "BandLeft", goldDark, 30f, 0f, 26f, 140f);
+            Place(chest, "BandRight", goldDark, 284f, 0f, 26f, 140f);
+            Image light = ReEndKit.Box(chest, "Light", ReEndKit.YellowBright);
+            UIFactory.Anchor(light.rectTransform, Vector2.zero, Vector2.zero, new Vector2(12f, 124f), new Vector2(316f, 16f));
+            window.Light = light;
+            Place(chest, "Lock", ReEndKit.Yellow, 145f, 88f, 50f, 56f);
+            Place(chest, "Keyhole", woodDark, 165f, 100f, 10f, 22f);
+
+            RectTransform lid = UIFactory.CreateRect("Lid", chest);
+            UIFactory.Anchor(lid, Vector2.zero, Vector2.zero, new Vector2(0f, 140f), new Vector2(340f, 80f));
+            Image lidFill = lid.gameObject.AddComponent<Image>();
+            lidFill.color = new Color32(154, 97, 41, 255);
+            Place(lid, "LidTop", new Color32(185, 122, 56, 255), 0f, 62f, 340f, 18f);
+            Place(lid, "LidBandLeft", goldDark, 30f, 0f, 26f, 80f);
+            Place(lid, "LidBandRight", goldDark, 284f, 0f, 26f, 80f);
+            Place(lid, "LidRim", goldDark, 0f, 0f, 340f, 12f);
+            window.Lid = lid;
+
+            // Sparks and coins are made at run time into this layer.
+            RectTransform fx = UIFactory.CreateRect("Fx", content);
+            UIFactory.Stretch(fx);
+            window.Fx = fx;
+
+            // Upgrade slots.
+            window.Slots = new ChestSlot[3];
+            for (int i = 0; i < 3; i++)
+            {
+                Image slotFill = ReEndKit.Box(content, "Slot" + i, ReEndKit.Surface1);
+                slotFill.sprite = ReEndKit.CutFill;
+                slotFill.type = Image.Type.Sliced;
+                slotFill.raycastTarget = false;
+                Middle(slotFill.rectTransform, new Vector2(0f, 130f), new Vector2(300f, 230f));
+                Image ring = ReEndKit.Box(slotFill.transform, "Ring", ReEndKit.BorderStrong);
+                ring.sprite = ReEndKit.CutRing;
+                ring.type = Image.Type.Sliced;
+                ring.raycastTarget = false;
+                UIFactory.Stretch(ring.rectTransform);
+                Image stripe = ReEndKit.Box(slotFill.transform, "Stripe", ReEndKit.Yellow);
+                stripe.raycastTarget = false;
+                UIFactory.SetAnchors(stripe.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(30f, -14f), new Vector2(-30f, -8f));
+                Image icon = ReEndKit.Diamond(slotFill.transform, "Icon", 76f, ReEndKit.Yellow);
+                icon.raycastTarget = false;
+                UIFactory.Anchor(icon.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -88f), Vector2.one * 76f);
+                icon.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+                TMP_Text slotName = ReEndKit.Label(slotFill.transform, "Name", "", 30f, ReEndKit.Text, TextAlignmentOptions.Center, false, 2f, true);
+                slotName.raycastTarget = false;
+                slotName.enableAutoSizing = true;
+                slotName.fontSizeMin = 18f;
+                slotName.fontSizeMax = 30f;
+                UIFactory.SetAnchors(slotName.rectTransform, Vector2.zero, Vector2.one, new Vector2(12f, 56f), new Vector2(-12f, -150f));
+                TMP_Text slotLevel = ReEndKit.Label(slotFill.transform, "Level", "", 26f, ReEndKit.Yellow, TextAlignmentOptions.Center, true, 1f);
+                slotLevel.raycastTarget = false;
+                UIFactory.SetAnchors(slotLevel.rectTransform, Vector2.zero, new Vector2(1f, 0f), new Vector2(12f, 14f), new Vector2(-12f, 54f));
+                window.Slots[i] = new ChestSlot { Root = slotFill.rectTransform, Icon = icon, Stripe = stripe, Name = slotName, Level = slotLevel };
+            }
+
+            fx.SetAsLastSibling();
+
+            TMP_Text title = ReEndKit.Label(content, "Title", "TREASURE FOUND!", 64f, ReEndKit.Yellow, TextAlignmentOptions.Center, false, 6f, true);
+            title.raycastTarget = false;
+            UIFactory.SetAnchors(title.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -110f), new Vector2(0f, -10f));
+            window.Title = title;
+
+            window.OpenButton = ReEndKit.MakeButton(content, "Open", "OPEN", new Vector2(460f, 104f), ButtonStyle.Primary, out _, 48f);
+            UIFactory.Anchor((RectTransform)window.OpenButton.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(460f, 104f));
+            window.DoneButton = ReEndKit.MakeButton(content, "Done", "DONE", new Vector2(460f, 104f), ButtonStyle.Primary, out _, 48f);
+            UIFactory.Anchor((RectTransform)window.DoneButton.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(460f, 104f));
+
+            // A white flash over the whole screen.
+            Image flash = ReEndKit.Box(layer.transform, "Flash", new Color(1f, 1f, 1f, 0f));
+            flash.raycastTarget = false;
+            UIFactory.Stretch(flash.rectTransform);
+            window.Flash = flash;
+
+            hud.ChestPanel = layer;
+            hud.Chest = window;
         }
 
         // A full-screen dim layer with a centred panel; the layer is Root.parent.

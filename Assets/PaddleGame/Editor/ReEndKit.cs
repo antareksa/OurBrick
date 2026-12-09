@@ -49,6 +49,8 @@ namespace PaddleGame.EditorTools
         public static TMP_FontAsset Mono;
         public static Sprite CutFill;
         public static Sprite CutRing;
+        public static Sprite Beam;
+        public static Sprite Glow;
 
         /// <summary>Makes the sprites and fonts if needed, then loads them.</summary>
         public static void Load()
@@ -58,6 +60,8 @@ namespace PaddleGame.EditorTools
             Mono = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(ReEndAssets.MonoFont);
             CutFill = AssetDatabase.LoadAssetAtPath<Sprite>(ReEndAssets.FillPath);
             CutRing = AssetDatabase.LoadAssetAtPath<Sprite>(ReEndAssets.RingPath);
+            Beam = AssetDatabase.LoadAssetAtPath<Sprite>(ReEndAssets.BeamPath);
+            Glow = AssetDatabase.LoadAssetAtPath<Sprite>(ReEndAssets.GlowPath);
         }
 
         // ---- Basics ----

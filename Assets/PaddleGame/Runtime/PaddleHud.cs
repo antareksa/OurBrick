@@ -74,6 +74,9 @@ namespace PaddleGame
         public Button PauseRestartButton;
         public Button FullscreenButton;
 
+        public GameObject ChestPanel;
+        public ChestWindow Chest;
+
         public GameObject OverPanel;
         public TMP_Text OverText;
         public Button RestartButton;
@@ -151,6 +154,10 @@ namespace PaddleGame
             PassivePanel.SetActive(state == RunState.ChoosingPassive);
             RemovePanel.SetActive(state == RunState.Removing);
             PausePanel.SetActive(state == RunState.Paused);
+            bool chest = state == RunState.Chest;
+            bool chestOpening = chest && !ChestPanel.activeSelf;
+            ChestPanel.SetActive(chest);
+            if (chestOpening) Chest.Begin(_game);
             OverPanel.SetActive(state == RunState.GameOver);
 
             if (state == RunState.ChoosingBoon) ShowBoons();
