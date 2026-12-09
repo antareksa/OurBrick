@@ -56,7 +56,7 @@ MonoBehaviour:
   SpeedGrowthPerMinute: 0.3
   StartingBrickHp: 1
   BrickHpSpread: 1
-  SecondsPerBrickHp: 30
+  SecondsPerBrickHp: 10
   BossInterval: 120
   BossColumns: 3
   BossRows: 3
