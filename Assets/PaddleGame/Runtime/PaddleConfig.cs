@@ -49,7 +49,7 @@ namespace PaddleGame
         public int BoonChoices = 3;
 
         [Header("Drops")]
-        [Range(0f, 1f)] public float DropChance = 0.36f;
+        [Range(0f, 1f)] public float DropChance = 0.26f;
         public float DropFallSpeed = 2.5f;
         public float BallDropWeight = 18f;
         public float SkillDropWeight = 14f;

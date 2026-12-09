@@ -57,10 +57,10 @@ namespace PaddleGame.EditorTools
             camera.backgroundColor = ReEndKit.Canvas;
 
             Transform field = new GameObject("Field").transform;
-            float wallX = config.HalfWidth + 0.5f;
-            Wall(field, "WallLeft", new Vector2(-wallX, config.TopY - 6f), new Vector2(1f, 12f));
-            Wall(field, "WallRight", new Vector2(wallX, config.TopY - 6f), new Vector2(1f, 12f));
-            Wall(field, "WallTop", new Vector2(0f, config.TopY + 0.1f), new Vector2(config.HalfWidth * 2f + 2f, 0.2f));
+            float wallX = config.HalfWidth + 0.1f;
+            Wall(field, "WallLeft", new Vector2(-wallX, config.TopY - 6f), new Vector2(0.2f, 12f));
+            Wall(field, "WallRight", new Vector2(wallX, config.TopY - 6f), new Vector2(0.2f, 12f));
+            Wall(field, "WallTop", new Vector2(0f, config.TopY + 0.1f), new Vector2(config.HalfWidth * 2f + 0.4f, 0.2f));
 
             GameObject floor = Shape("SafetyFloor", _square, new Vector2(config.HalfWidth * 2f, 0.12f), new Color(0.3f, 0.7f, 1f, 0.9f), 3);
             floor.transform.position = new Vector3(0f, config.PaddleY - 0.56f, 0f);

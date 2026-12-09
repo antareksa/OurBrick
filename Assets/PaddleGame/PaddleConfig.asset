@@ -35,7 +35,7 @@ MonoBehaviour:
   XpFirstLevel: 8
   XpAddedPerLevel: 4
   BoonChoices: 3
-  DropChance: 0.36
+  DropChance: 0.26
   DropFallSpeed: 2.5
   BallDropWeight: 18
   SkillDropWeight: 14

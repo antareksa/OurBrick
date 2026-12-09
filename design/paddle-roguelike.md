@@ -53,7 +53,7 @@ do not appear until you have one. The skill deck also holds at most 5 *(placehol
 - Catching a timed skill while it is running adds time.
 
 ## Drops
-A destroyed brick may drop one item *(placeholder: 36%)*. It falls straight down; catch it with the
+A destroyed brick may drop one item *(placeholder: 26%)*. It falls straight down; catch it with the
 paddle or lose it.
 
 | Drop | Effect | Share of drops *(placeholder)* |
