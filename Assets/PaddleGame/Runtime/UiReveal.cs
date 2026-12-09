@@ -20,7 +20,10 @@ namespace PaddleGame
         private CanvasGroup _group;
         private RectTransform _rect;
         private float _time;
-        private Vector2 _applied;
+        private Vector2 _base;
+
+        /// <summary>Where the rect rests when the animation is over.</summary>
+        public Vector2 Base => _base;
 
         private void Awake()
         {
@@ -29,19 +32,19 @@ namespace PaddleGame
             if (_group == null) _group = gameObject.AddComponent<CanvasGroup>();
         }
 
-        private void OnEnable() => Restart();
+        private void OnEnable() => Play(_rect.anchoredPosition);
 
+        // Put the rect back where its owner placed it.
         private void OnDisable()
         {
-            if (_rect != null) _rect.anchoredPosition -= _applied;
-            _applied = Vector2.zero;
+            if (_rect != null) _rect.anchoredPosition = _base;
         }
 
-        /// <summary>Plays from the start. Call after moving the rect, so the offset is added to the new place.</summary>
-        public void Restart()
+        /// <summary>Plays from the start, ending at the given place. Call after the owner moves the rect.</summary>
+        public void Play(Vector2 endPosition)
         {
+            _base = endPosition;
             _time = 0f;
-            _applied = Vector2.zero;
             Apply(0f);
         }
 
@@ -57,9 +60,7 @@ namespace PaddleGame
             if (_group == null) return;
 
             _group.alpha = eased;
-            Vector2 offset = Offset * (1f - eased);
-            _rect.anchoredPosition += offset - _applied;
-            _applied = offset;
+            _rect.anchoredPosition = _base + Offset * (1f - eased);
             _rect.localScale = Vector3.one * Mathf.Lerp(FromScale, 1f, eased);
         }
     }

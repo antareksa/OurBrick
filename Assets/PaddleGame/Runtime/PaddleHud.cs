@@ -327,10 +327,12 @@ namespace PaddleGame
             for (int i = 0; i < cards.Length; i++)
             {
                 RectTransform rect = (RectTransform)cards[i].Button.transform;
-                rect.anchoredPosition = new Vector2((i - (visible - 1) * 0.5f) * step, rect.anchoredPosition.y);
-                // The cards rise in one after another, from the new place.
+                // The cards rise in one after another; the resting height is the reveal's, not the moving rect's.
                 UiReveal reveal = cards[i].Button.GetComponent<UiReveal>();
-                if (reveal != null) reveal.Restart();
+                float y = reveal != null ? reveal.Base.y : rect.anchoredPosition.y;
+                Vector2 place = new Vector2((i - (visible - 1) * 0.5f) * step, y);
+                rect.anchoredPosition = place;
+                if (reveal != null) reveal.Play(place);
             }
         }
 

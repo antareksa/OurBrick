@@ -19,6 +19,7 @@ namespace PaddleGame.EditorTools
         public const string BeamPath = Folder + "/Beam.png";
         public const string GlowPath = Folder + "/Glow.png";
         public const string RingRoundPath = Folder + "/RingRound.png";
+        public const string GridPath = Folder + "/Grid.png";
         public const string FadePath = Folder + "/Fade.png";
         public const string DisplayFont = Folder + "/Orbitron SDF.asset";
         public const string MonoFont = Folder + "/JetBrainsMono SDF.asset";
@@ -35,6 +36,8 @@ namespace PaddleGame.EditorTools
             MakeSoft(BeamPath, 64, 256, true);
             MakeSoft(GlowPath, 128, 128, false);
             MakeRound();
+            // The library's 60px grid overlay: a 1 unit cell, faint white lines.
+            MakeTile(GridPath, 64, 64, 64f, (x, y) => x <= 1 || y <= 1 ? 0.022f : 0f, FilterMode.Bilinear);
             // A line that fades out at both ends: the library's "tech glow" divider.
             MakeTile(FadePath, 128, 2, 100f, (x, y) => Mathf.Sin(Mathf.PI * (x + 0.5f) / 128f), FilterMode.Bilinear);
             MakeFont(Folder + "/Fonts/Orbitron.ttf", DisplayFont);

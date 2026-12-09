@@ -52,6 +52,7 @@ namespace PaddleGame.EditorTools
         public static Sprite Beam;
         public static Sprite Glow;
         public static Sprite RingRound;
+        public static Sprite Grid;
         public static Sprite Fade;
 
         /// <summary>Makes the sprites and fonts if needed, then loads them.</summary>
@@ -65,6 +66,7 @@ namespace PaddleGame.EditorTools
             Beam = AssetDatabase.LoadAssetAtPath<Sprite>(ReEndAssets.BeamPath);
             Glow = AssetDatabase.LoadAssetAtPath<Sprite>(ReEndAssets.GlowPath);
             RingRound = AssetDatabase.LoadAssetAtPath<Sprite>(ReEndAssets.RingRoundPath);
+            Grid = AssetDatabase.LoadAssetAtPath<Sprite>(ReEndAssets.GridPath);
             Fade = AssetDatabase.LoadAssetAtPath<Sprite>(ReEndAssets.FadePath);
         }
 

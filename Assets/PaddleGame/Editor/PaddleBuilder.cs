@@ -210,8 +210,7 @@ namespace PaddleGame.EditorTools
             return material;
         }
 
-        // The ReEnd background: just one decoration, the warm radial glow along the top, over a
-        // flat field panel.
+        // The ReEnd background: one decoration, the faint grid, across the whole picture over a flat field panel.
         private static void BuildBackground(PaddleConfig config)
         {
             Transform parent = new GameObject("Background").transform;
@@ -219,11 +218,16 @@ namespace PaddleGame.EditorTools
             float top = config.TopY + 0.2f;
             float bottom = config.MissY - 0.2f;
 
-            Plate(parent, "Panel", ReEndKit.Surface0, new Vector2(0f, (top + bottom) * 0.5f), new Vector2(half * 2f, top - bottom), -18);
+            GameObject grid = new GameObject("Grid");
+            grid.transform.SetParent(parent, false);
+            grid.transform.position = new Vector3(0.5f, 0f, 0f);
+            SpriteRenderer gridRenderer = grid.AddComponent<SpriteRenderer>();
+            gridRenderer.sprite = ReEndKit.Grid;
+            gridRenderer.drawMode = SpriteDrawMode.Tiled;
+            gridRenderer.size = new Vector2(60f, 40f);
+            gridRenderer.sortingOrder = -20;
 
-            GameObject glow = Shape("TopGlow", ReEndKit.Glow, new Vector2(half * 3.2f, 8f), new Color(ReEndKit.Yellow.r, ReEndKit.Yellow.g, ReEndKit.Yellow.b, 0.16f), -16);
-            glow.transform.SetParent(parent, false);
-            glow.transform.position = new Vector3(0f, config.TopY, 0f);
+            Plate(parent, "Panel", ReEndKit.Surface0, new Vector2(0f, (top + bottom) * 0.5f), new Vector2(half * 2f, top - bottom), -18);
         }
 
         private static void Plate(Transform parent, string name, Color color, Vector2 center, Vector2 size, int order)
