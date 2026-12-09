@@ -162,8 +162,8 @@ namespace PaddleGame
             FullscreenButton.onClick.AddListener(game.ToggleFullscreen);
             Hud.PauseButton.onClick.AddListener(() => game.SetPaused(true));
             FullscreenButton.gameObject.SetActive(HasKeyboard);
-            // The arrows are for touch; the Editor shows them too so they can be tried there.
-            bool arrows = Application.isMobilePlatform || Application.isEditor;
+            // The arrows are for touch screens only (the Android app), not the Editor or PC.
+            bool arrows = Application.isMobilePlatform;
             Hud.Left.gameObject.SetActive(arrows);
             Hud.Right.gameObject.SetActive(arrows);
 
