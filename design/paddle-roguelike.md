@@ -87,7 +87,7 @@ paddle or lose it.
 
 ## Bricks
 - Bricks are square, 7 across.
-- Each brick rolls its HP from a range: base to base+1. The base starts at 1 (so a row is a mix of 1s and 2s) and gains 1 every 10 s, so later rows are 2-3, then 3-4 and so on *(placeholder)*.
+- Each brick rolls its HP from a range: base to base+1. The base starts at 1 (so a row is a mix of 1s and 2s) and gains 1 every 15 s, so later rows are 2-3, then 3-4 and so on *(placeholder)*.
 - Early rows are sparse: 4 starting rows, and each cell's chance of a brick rises from 65% to 85% over the first 3 minutes *(placeholder)*.
 - Bricks move down slowly and continuously; new rows appear at the top automatically.
 - Over time bricks get tougher and move faster: they start at 0.14 rows-speed and speed up by 30% of that per minute played *(placeholder)*.

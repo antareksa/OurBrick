@@ -76,7 +76,7 @@ namespace PaddleGame
         public int StartingBrickHp = 1;
         [Tooltip("Each brick gets the current base hp plus a random 0 to this much, so the rows are mixed (1 or 2 at the start, then 2 or 3, ...).")]
         public int BrickHpSpread = 1;
-        public float SecondsPerBrickHp = 10f;
+        public float SecondsPerBrickHp = 15f;
 
         [Header("Big brick")]
         public float BossInterval = 120f;
