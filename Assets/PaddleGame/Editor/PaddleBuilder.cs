@@ -216,7 +216,7 @@ namespace PaddleGame.EditorTools
         {
             Transform parent = new GameObject("Background").transform;
             float half = config.HalfWidth;
-            float top = config.TopY + 0.2f;
+            float top = config.TopY + 15f;
             float bottom = config.MissY - 15f;
 
             GameObject topo = new GameObject("Topography");

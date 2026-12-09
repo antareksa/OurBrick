@@ -54,7 +54,7 @@ namespace PaddleGame
         public float BallDropWeight = 18f;
         public float SkillDropWeight = 14f;
         public float HealthDropWeight = 0.5f;
-        public float ChestDropWeight = 3.5f;
+        public float ChestDropWeight = 1.5f;
         [Tooltip("After this many destroyed bricks with no Ball drop, the next drop is a Ball.")]
         public int BallPityBricks = 20;
         [Tooltip("Chance of a chest upgrading 1, 2 or 3 things.")]
@@ -70,9 +70,9 @@ namespace PaddleGame
         [Tooltip("...rising to this after FillRampSeconds.")]
         [Range(0f, 1f)] public float CellFillChance = 0.85f;
         public float FillRampSeconds = 180f;
-        public float DescendSpeed = 0.095f;
+        public float DescendSpeed = 0.14f;
         [Tooltip("Descend speed added per minute, as a fraction of the starting speed.")]
-        public float SpeedGrowthPerMinute = 0.1f;
+        public float SpeedGrowthPerMinute = 0.3f;
         public int StartingBrickHp = 2;
         public float SecondsPerBrickHp = 30f;
 

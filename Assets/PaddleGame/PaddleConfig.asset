@@ -40,7 +40,7 @@ MonoBehaviour:
   BallDropWeight: 18
   SkillDropWeight: 14
   HealthDropWeight: 0.5
-  ChestDropWeight: 3.5
+  ChestDropWeight: 1.5
   BallPityBricks: 20
   ChestUpgradeWeights:
   - 70
@@ -52,8 +52,8 @@ MonoBehaviour:
   EarlyCellFillChance: 0.65
   CellFillChance: 0.85
   FillRampSeconds: 180
-  DescendSpeed: 0.095
-  SpeedGrowthPerMinute: 0.1
+  DescendSpeed: 0.14
+  SpeedGrowthPerMinute: 0.3
   StartingBrickHp: 2
   SecondsPerBrickHp: 30
   BossInterval: 120

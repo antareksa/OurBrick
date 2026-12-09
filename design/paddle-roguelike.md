@@ -58,10 +58,10 @@ paddle or lose it.
 
 | Drop | Effect | Share of drops *(placeholder)* |
 |---|---|---|
-| Ball | Adds a random deck ball to play | 50% |
-| Skill | Triggers a random owned skill | 39% |
-| HP | Heals to full (rare) | 1% |
-| Chest | Upgrades 1 to 3 owned balls or skills | 10% |
+| Ball | Adds a random deck ball to play | 53% |
+| Skill | Triggers a random owned skill | 41% |
+| HP | Heals to full (rare) | 2% |
+| Chest | Upgrades 1 to 3 owned balls or skills (rare) | 4% |
 
 - Each drop has its own shape and colour.
 - Drop pity: if no Ball drop has appeared for 20 bricks *(placeholder)*, the next drop is a Ball.
@@ -90,7 +90,7 @@ paddle or lose it.
 - Brick HP starts at 2 and gains 1 every 30 s *(placeholder)*.
 - Early rows are sparse: 4 starting rows, and each cell's chance of a brick rises from 65% to 85% over the first 3 minutes *(placeholder)*.
 - Bricks move down slowly and continuously; new rows appear at the top automatically.
-- Over time bricks get tougher and move faster.
+- Over time bricks get tougher and move faster: they start at 0.14 rows-speed and speed up by 30% of that per minute played *(placeholder)*.
 - Big brick (boss): the first at 2 minutes, then 2 minutes after each one dies, much larger and with far more HP, each tougher than the last.
 - A big brick reaching the paddle line is game over: destroying it in time is the target.
 - The game pauses while you pick a boon.
