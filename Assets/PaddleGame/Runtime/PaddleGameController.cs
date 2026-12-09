@@ -141,6 +141,8 @@ namespace PaddleGame
             else
             {
                 _dragging = false;
+                Hud.Hud.Left.Release();
+                Hud.Hud.Right.Release();
             }
             Hud.Refresh();
         }
@@ -154,6 +156,18 @@ namespace PaddleGame
         // A phone drags; a PC follows the mouse, and A / D or the arrow keys also steer.
         private void ReadPaddleInput(float dt)
         {
+            // The on-screen arrows win over everything else while one is held.
+            float hold = (Hud.Hud.Right.Pressed ? 1f : 0f) - (Hud.Hud.Left.Pressed ? 1f : 0f);
+            if (hold != 0f)
+            {
+                MovePaddle(_paddleX + hold * Config.KeyboardSpeed * dt);
+                _dragging = false;
+#if ENABLE_INPUT_SYSTEM
+                if (Mouse.current != null) _lastMouse = Mouse.current.position.ReadValue();
+#endif
+                return;
+            }
+
             if (Application.isMobilePlatform)
             {
                 ReadDrag();

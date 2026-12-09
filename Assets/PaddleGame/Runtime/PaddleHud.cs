@@ -71,6 +71,9 @@ namespace PaddleGame
         public Button PauseButton;
         /// <summary>The event log text (newest line at the bottom).</summary>
         public TMP_Text LogText;
+        /// <summary>The on-screen left and right arrows beside the field (phone).</summary>
+        public HoldButton Left;
+        public HoldButton Right;
         /// <summary>PC status panel light and word (optional).</summary>
         public Image StatusLight;
         public TMP_Text StatusText;
@@ -159,6 +162,10 @@ namespace PaddleGame
             FullscreenButton.onClick.AddListener(game.ToggleFullscreen);
             Hud.PauseButton.onClick.AddListener(() => game.SetPaused(true));
             FullscreenButton.gameObject.SetActive(HasKeyboard);
+            // The arrows are for touch; the Editor shows them too so they can be tried there.
+            bool arrows = Application.isMobilePlatform || Application.isEditor;
+            Hud.Left.gameObject.SetActive(arrows);
+            Hud.Right.gameObject.SetActive(arrows);
 
             for (int i = 0; i < BoonCards.Length; i++)
             {
