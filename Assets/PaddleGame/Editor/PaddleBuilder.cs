@@ -60,8 +60,8 @@ namespace PaddleGame.EditorTools
             Transform field = new GameObject("Field").transform;
             BuildBackground(config);
             float wallX = config.HalfWidth + 0.1f;
-            Wall(field, "WallLeft", new Vector2(-wallX, config.TopY - 6f), new Vector2(0.2f, 12f));
-            Wall(field, "WallRight", new Vector2(wallX, config.TopY - 6f), new Vector2(0.2f, 12f));
+            Wall(field, "WallLeft", new Vector2(-wallX, config.TopY - 15f), new Vector2(0.2f, 30f));
+            Wall(field, "WallRight", new Vector2(wallX, config.TopY - 15f), new Vector2(0.2f, 30f));
             Wall(field, "WallTop", new Vector2(0f, config.TopY + 0.1f), new Vector2(config.HalfWidth * 2f + 0.4f, 0.2f));
 
             GameObject floor = Shape("SafetyFloor", _square, new Vector2(config.HalfWidth * 2f, 0.12f), new Color(ReEndKit.Blue.r, ReEndKit.Blue.g, ReEndKit.Blue.b, 0.9f), 3);
@@ -217,7 +217,7 @@ namespace PaddleGame.EditorTools
             Transform parent = new GameObject("Background").transform;
             float half = config.HalfWidth;
             float top = config.TopY + 0.2f;
-            float bottom = config.MissY - 0.2f;
+            float bottom = config.MissY - 15f;
 
             GameObject topo = new GameObject("Topography");
             topo.transform.SetParent(parent, false);
