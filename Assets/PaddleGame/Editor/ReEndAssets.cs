@@ -1,0 +1,123 @@
+using System.IO;
+using TMPro;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.TextCore.LowLevel;
+
+namespace PaddleGame.EditorTools
+{
+    /// <summary>
+    /// Makes the assets of the ReEnd style UI: the cut-corner sprites (generated, so nothing to
+    /// download) and the two TextMesh Pro fonts (Orbitron for display, JetBrains Mono for small
+    /// text; both are OFL licensed, see the licence files next to the font files).
+    /// </summary>
+    public static class ReEndAssets
+    {
+        public const string Folder = "Assets/PaddleGame/Ui";
+        public const string FillPath = Folder + "/CutFill.png";
+        public const string RingPath = Folder + "/CutRing.png";
+        public const string DisplayFont = Folder + "/Orbitron SDF.asset";
+        public const string MonoFont = Folder + "/JetBrainsMono SDF.asset";
+
+        private const int Size = 96;
+        private const float Cut = 28f;
+        private const float RingThickness = 4f;
+
+        [MenuItem("Tools/Paddle Game/Build UI Assets")]
+        public static void Build()
+        {
+            MakeSprite(FillPath, false);
+            MakeSprite(RingPath, true);
+            MakeFont(Folder + "/Fonts/Orbitron.ttf", DisplayFont);
+            MakeFont(Folder + "/Fonts/JetBrainsMono-Regular.ttf", MonoFont);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+        }
+
+        // A square with its top-right and bottom-left corners cut, like the library's clip-corner.
+        private static void MakeSprite(string path, bool ring)
+        {
+            Texture2D texture = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
+            for (int y = 0; y < Size; y++)
+            {
+                for (int x = 0; x < Size; x++)
+                {
+                    float alpha = Coverage(x, y, 0f);
+                    if (ring) alpha = Mathf.Clamp01(alpha - Coverage(x, y, RingThickness));
+                    texture.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                }
+            }
+            File.WriteAllBytes(path, texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
+            AssetDatabase.ImportAsset(path);
+
+            TextureImporter importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Single;
+            importer.spriteBorder = new Vector4(32f, 32f, 32f, 32f);
+            importer.spritePixelsPerUnit = 200f;
+            importer.mipmapEnabled = false;
+            importer.alphaIsTransparency = true;
+            importer.filterMode = FilterMode.Bilinear;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.SaveAndReimport();
+        }
+
+        // Share of the pixel inside the shape inset by `inset`, from a 4 x 4 grid of samples.
+        private static float Coverage(int px, int py, float inset)
+        {
+            int hits = 0;
+            for (int sy = 0; sy < 4; sy++)
+            {
+                for (int sx = 0; sx < 4; sx++)
+                {
+                    if (Inside(px + (sx + 0.5f) / 4f, py + (sy + 0.5f) / 4f, inset)) hits++;
+                }
+            }
+            return hits / 16f;
+        }
+
+        private static bool Inside(float x, float y, float inset)
+        {
+            if (x < inset || x > Size - inset || y < inset || y > Size - inset) return false;
+            float sum = x + y;
+            float shift = inset * 1.41421356f;
+            return sum <= Size + Size - Cut - shift && sum >= Cut + shift;
+        }
+
+        private static void MakeFont(string fontPath, string assetPath)
+        {
+            if (AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(assetPath) != null) return;
+
+            Font font = AssetDatabase.LoadAssetAtPath<Font>(fontPath);
+            TMP_FontAsset asset = TMP_FontAsset.CreateFontAsset(font, 90, 9, GlyphRenderMode.SDFAA, 1024, 1024,
+                AtlasPopulationMode.Dynamic, true);
+            asset.name = Path.GetFileNameWithoutExtension(assetPath);
+            AssetDatabase.CreateAsset(asset, assetPath);
+            asset.material.name = asset.name + " Material";
+            AssetDatabase.AddObjectToAsset(asset.material, asset);
+            foreach (Texture2D atlas in asset.atlasTextures)
+            {
+                atlas.name = asset.name + " Atlas";
+                AssetDatabase.AddObjectToAsset(atlas, asset);
+            }
+
+            // Pre-fill the atlas with plain ASCII so the text shows without building glyphs at runtime.
+            string ascii = "";
+            for (char c = ' '; c <= '~'; c++) ascii += c;
+            asset.TryAddCharacters(ascii, out string missing);
+            if (!string.IsNullOrEmpty(missing)) Debug.LogWarning("[Paddle UI] Font " + asset.name + " lacks: " + missing);
+
+            // Keep the pre-filled glyphs in builds.
+            SerializedObject serialized = new SerializedObject(asset);
+            SerializedProperty keep = serialized.FindProperty("m_ClearDynamicDataOnBuild");
+            if (keep != null)
+            {
+                keep.boolValue = false;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+            EditorUtility.SetDirty(asset);
+        }
+    }
+}

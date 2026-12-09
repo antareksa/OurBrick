@@ -1,10 +1,13 @@
 using System.Collections.Generic;
 using BrickbreakerBase;
 using UnityEngine;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 
 namespace PaddleGame
 {
-    public enum RunState { Start, Playing, ChoosingBoon, Removing, GameOver, ChoosingPassive }
+    public enum RunState { Start, Playing, ChoosingBoon, Removing, GameOver, ChoosingPassive, Paused }
 
     /// <summary>
     /// The whole real-time run: paddle input, ball and drop simulation, descending bricks, drops,
@@ -65,6 +68,7 @@ namespace PaddleGame
         private int _bricksSinceBallDrop;
         private bool _dragging;
         private float _lastPointerX;
+        private Vector2 _lastMouse = new Vector2(float.NaN, float.NaN);
 
         public IReadOnlyList<Brick> Bricks => _bricks;
         public int BallCount => _balls.Count;
@@ -92,9 +96,10 @@ namespace PaddleGame
         private void Update()
         {
             FitCamera();
+            ReadKeys();
             if (State == RunState.Playing)
             {
-                ReadDrag();
+                ReadPaddleInput(Mathf.Min(Time.deltaTime, 0.05f));
                 Step(Mathf.Min(Time.deltaTime, 0.05f));
             }
             else
@@ -109,6 +114,96 @@ namespace PaddleGame
         {
             Camera.orthographicSize = Mathf.Max(Config.MinCameraSize, (Config.HalfWidth + 0.15f) / Camera.aspect);
         }
+
+        // A phone drags; a PC follows the mouse, and A / D or the arrow keys also steer.
+        private void ReadPaddleInput(float dt)
+        {
+            if (Application.isMobilePlatform)
+            {
+                ReadDrag();
+                return;
+            }
+            _dragging = false;
+
+#if ENABLE_INPUT_SYSTEM
+            Mouse mouse = Mouse.current;
+            if (mouse != null)
+            {
+                Vector2 position = mouse.position.ReadValue();
+                bool inside = position.x >= 0f && position.x <= Screen.width && position.y >= 0f && position.y <= Screen.height;
+                if (inside && position != _lastMouse) MovePaddle(Camera.ScreenToWorldPoint(position).x);
+                _lastMouse = position;
+            }
+
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard != null)
+            {
+                float axis = (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed ? 1f : 0f) -
+                    (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed ? 1f : 0f);
+                if (axis != 0f) MovePaddle(_paddleX + axis * Config.KeyboardSpeed * dt);
+            }
+#endif
+        }
+
+        // Keys for the menus: Enter starts, Esc / P pauses, 1-9 picks a card, F11 toggles fullscreen.
+        private void ReadKeys()
+        {
+#if ENABLE_INPUT_SYSTEM
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard == null) return;
+
+            if (keyboard.f11Key.wasPressedThisFrame) ToggleFullscreen();
+            bool confirm = keyboard.enterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame;
+            bool back = keyboard.escapeKey.wasPressedThisFrame || keyboard.pKey.wasPressedThisFrame;
+
+            switch (State)
+            {
+                case RunState.Start:
+                    if (confirm) Begin();
+                    break;
+                case RunState.GameOver:
+                    if (confirm || keyboard.rKey.wasPressedThisFrame) Begin();
+                    break;
+                case RunState.Playing:
+                    if (back) SetPaused(true);
+                    break;
+                case RunState.Paused:
+                    if (back || confirm) SetPaused(false);
+                    if (keyboard.rKey.wasPressedThisFrame) Begin();
+                    break;
+                case RunState.ChoosingBoon:
+                    for (int i = 0; i < 9; i++) if (keyboard[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) PickBoon(i);
+                    break;
+                case RunState.ChoosingPassive:
+                    for (int i = 0; i < 9; i++) if (keyboard[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) PickPassive(i);
+                    break;
+                case RunState.Removing:
+                    for (int i = 0; i < 9; i++) if (keyboard[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) RemoveCopy(i);
+                    break;
+            }
+#endif
+        }
+
+        public void SetPaused(bool paused)
+        {
+            if (paused && State == RunState.Playing) State = RunState.Paused;
+            else if (!paused && State == RunState.Paused) State = RunState.Playing;
+            else return;
+            Hud.ShowState();
+        }
+
+        public void ToggleFullscreen()
+        {
+            Screen.fullScreenMode = Screen.fullScreen ? FullScreenMode.Windowed : FullScreenMode.FullScreenWindow;
+        }
+
+#if !UNITY_EDITOR
+        // Leaving the app (a call, the home button, another window) pauses the run.
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused) SetPaused(true);
+        }
+#endif
 
         // Drag anywhere: the paddle moves by however far the finger moves.
         private void ReadDrag()

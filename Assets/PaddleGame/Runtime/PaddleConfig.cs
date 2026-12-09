@@ -18,6 +18,8 @@ namespace PaddleGame
         public float MinCameraSize = 6.5f;
 
         [Header("Paddle")]
+        [Tooltip("Paddle speed with the A / D or arrow keys (world units per second).")]
+        public float KeyboardSpeed = 14f;
         public float PaddleWidth = 1.5f;
         public float PaddleHeight = 0.25f;
         public float MaxBounceAngle = 65f;
@@ -47,12 +49,12 @@ namespace PaddleGame
         public int BoonChoices = 3;
 
         [Header("Drops")]
-        [Range(0f, 1f)] public float DropChance = 0.25f;
+        [Range(0f, 1f)] public float DropChance = 0.36f;
         public float DropFallSpeed = 2.5f;
-        public float BallDropWeight = 48f;
-        public float SkillDropWeight = 36f;
-        public float HealthDropWeight = 2f;
-        public float ChestDropWeight = 14f;
+        public float BallDropWeight = 18f;
+        public float SkillDropWeight = 14f;
+        public float HealthDropWeight = 0.5f;
+        public float ChestDropWeight = 3.5f;
         [Tooltip("After this many destroyed bricks with no Ball drop, the next drop is a Ball.")]
         public int BallPityBricks = 20;
         [Tooltip("Chance of a chest upgrading 1, 2 or 3 things.")]
@@ -62,13 +64,13 @@ namespace PaddleGame
         public int Columns = 7;
         [Tooltip("Bricks are square: this should equal the field width divided by Columns.")]
         public float RowHeight = 1f;
-        public int StartingRows = 2;
+        public int StartingRows = 4;
         [Tooltip("Chance a cell of a new row holds a brick, at the start of a run...")]
-        [Range(0f, 1f)] public float EarlyCellFillChance = 0.35f;
+        [Range(0f, 1f)] public float EarlyCellFillChance = 0.65f;
         [Tooltip("...rising to this after FillRampSeconds.")]
-        [Range(0f, 1f)] public float CellFillChance = 0.65f;
+        [Range(0f, 1f)] public float CellFillChance = 0.85f;
         public float FillRampSeconds = 180f;
-        public float DescendSpeed = 0.08f;
+        public float DescendSpeed = 0.095f;
         [Tooltip("Descend speed added per minute, as a fraction of the starting speed.")]
         public float SpeedGrowthPerMinute = 0.1f;
         public int StartingBrickHp = 2;

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text;
 using TMPro;
@@ -6,34 +7,68 @@ using UnityEngine.UI;
 
 namespace PaddleGame
 {
-    /// <summary>HUD and the start, boon, remove and game over screens. The widgets are built into the scene by PaddleBuilder.</summary>
+    /// <summary>One choice card (boon, passive or deck copy to remove).</summary>
+    [Serializable]
+    public class HudCard
+    {
+        public Button Button;
+        public TMP_Text Title;
+        public TMP_Text Sub;
+        /// <summary>Keyboard hint such as [1]; shown only where there is a keyboard.</summary>
+        public TMP_Text Key;
+        public Image Accent;
+    }
+
+    /// <summary>The always-on HUD in one layout. The phone one is compact; the PC one fills two side panels.</summary>
+    [Serializable]
+    public class HudView
+    {
+        public GameObject Root;
+        public SegmentBar HpBar;
+        public SegmentBar XpBar;
+        public TMP_Text HpValue;
+        public TMP_Text XpLabel;
+        public TMP_Text XpValue;
+        public TMP_Text PhaseText;
+        public TMP_Text TimeText;
+        public TMP_Text BallsText;
+        public TMP_Text SkillsText;
+        public TMP_Text PassivesText;
+        public TMP_Text EffectsText;
+        public Button PauseButton;
+        /// <summary>PC status panel light and word (optional).</summary>
+        public Image StatusLight;
+        public TMP_Text StatusText;
+    }
+
+    /// <summary>
+    /// HUD and the start, boon, passive, remove, pause and game over screens. The widgets are built
+    /// into the scene by PaddleBuilder in the ReEnd style. A wide screen gets the PC layout.
+    /// </summary>
     public class PaddleHud : MonoBehaviour
     {
-        public RectTransform HpFill;
-        public TMP_Text HpText;
-        public RectTransform XpFill;
-        public TMP_Text XpText;
-        public TMP_Text TimeText;
-        public TMP_Text DeckText;
-        public TMP_Text EffectsText;
+        public HudView Phone;
+        public HudView Desktop;
         public TMP_Text MessageText;
 
         public GameObject StartPanel;
         public Button StartButton;
+        public TMP_Text StartHint;
 
         public GameObject BoonPanel;
-        public Button[] BoonButtons;
-        public TMP_Text[] BoonLabels;
+        public HudCard[] BoonCards;
 
-        public TMP_Text PassiveText;
         public GameObject PassivePanel;
-        public Button[] PassiveButtons;
-        public TMP_Text[] PassiveLabels;
+        public HudCard[] PassiveCards;
 
         public GameObject RemovePanel;
         public TMP_Text RemoveTitle;
-        public Button[] RemoveButtons;
-        public TMP_Text[] RemoveLabels;
+        public HudCard[] RemoveCards;
+
+        public GameObject PausePanel;
+        public Button ResumeButton;
+        public Button PauseRestartButton;
+        public Button FullscreenButton;
 
         public GameObject OverPanel;
         public TMP_Text OverText;
@@ -50,30 +85,54 @@ namespace PaddleGame
             "Bricks stop moving for a while", "No misses for a while",
         };
 
+        private static readonly Color SkillColor = new Color32(255, 212, 41, 255);
+        private static readonly Color PassiveColor = new Color32(165, 94, 234, 255);
+        private static readonly Color RemoveColor = new Color32(255, 71, 87, 255);
+
         private PaddleGameController _game;
         private int _deckVersion = -1;
         private float _messageTime;
+        private bool _desktop;
+        private bool _layoutKnown;
+        private Rect _safeArea;
+        private readonly StringBuilder _text = new StringBuilder();
+
+        public bool IsDesktopLayout => _desktop;
+        private HudView View => _desktop ? Desktop : Phone;
+        private static bool HasKeyboard => !Application.isMobilePlatform;
 
         public void Bind(PaddleGameController game)
         {
             _game = game;
             StartButton.onClick.AddListener(game.Begin);
             RestartButton.onClick.AddListener(game.Begin);
-            for (int i = 0; i < BoonButtons.Length; i++)
+            PauseRestartButton.onClick.AddListener(game.Begin);
+            ResumeButton.onClick.AddListener(() => game.SetPaused(false));
+            FullscreenButton.onClick.AddListener(game.ToggleFullscreen);
+            Phone.PauseButton.onClick.AddListener(() => game.SetPaused(true));
+            Desktop.PauseButton.onClick.AddListener(() => game.SetPaused(true));
+            FullscreenButton.gameObject.SetActive(HasKeyboard);
+
+            for (int i = 0; i < BoonCards.Length; i++)
             {
                 int index = i;
-                BoonButtons[i].onClick.AddListener(() => game.PickBoon(index));
+                BoonCards[i].Button.onClick.AddListener(() => game.PickBoon(index));
             }
-            for (int i = 0; i < PassiveButtons.Length; i++)
+            for (int i = 0; i < PassiveCards.Length; i++)
             {
                 int index = i;
-                PassiveButtons[i].onClick.AddListener(() => game.PickPassive(index));
+                PassiveCards[i].Button.onClick.AddListener(() => game.PickPassive(index));
             }
-            for (int i = 0; i < RemoveButtons.Length; i++)
+            for (int i = 0; i < RemoveCards.Length; i++)
             {
                 int index = i;
-                RemoveButtons[i].onClick.AddListener(() => game.RemoveCopy(index));
+                RemoveCards[i].Button.onClick.AddListener(() => game.RemoveCopy(index));
             }
+
+            StartHint.text = HasKeyboard
+                ? "Move the mouse, or use A / D, to steer the paddle.\nESC pauses."
+                : "Drag anywhere to move the paddle.";
+            ApplyLayout(true);
             ShowState();
         }
 
@@ -89,68 +148,105 @@ namespace PaddleGame
             RunState state = _game.State;
             StartPanel.SetActive(state == RunState.Start);
             BoonPanel.SetActive(state == RunState.ChoosingBoon);
-            RemovePanel.SetActive(state == RunState.Removing);
-            OverPanel.SetActive(state == RunState.GameOver);
             PassivePanel.SetActive(state == RunState.ChoosingPassive);
+            RemovePanel.SetActive(state == RunState.Removing);
+            PausePanel.SetActive(state == RunState.Paused);
+            OverPanel.SetActive(state == RunState.GameOver);
 
             if (state == RunState.ChoosingBoon) ShowBoons();
-            if (state == RunState.Removing) ShowRemove();
             if (state == RunState.ChoosingPassive) ShowPassives();
+            if (state == RunState.Removing) ShowRemove();
             if (state == RunState.Playing && _game.Elapsed <= 0f) { _messageTime = 0f; _deckVersion = -1; }
         }
 
         public void ShowGameOver(string reason)
         {
-            OverText.text = "GAME OVER\n<size=55%>" + reason + "\n\nTime " + Clock(_game.Elapsed) +
-                "\nLevel " + _game.Loadout.Level + "\nBricks " + _game.BricksDestroyed +
-                "\nPhase " + _game.Phase + "</size>";
+            OverText.text = "<color=#FF4757>" + reason.ToUpperInvariant() + "</color>\n\n" +
+                "TIME      " + Clock(_game.Elapsed) + "\n" +
+                "PHASE     " + _game.Phase + "\n" +
+                "LEVEL     " + _game.Loadout.Level + "\n" +
+                "BRICKS    " + _game.BricksDestroyed;
             ShowState();
         }
+
+        // ---- Layout ----
+
+        // A wide window gets the two side panels; a phone gets the compact top lines. The phone
+        // layout also keeps clear of notches.
+        private void ApplyLayout(bool force)
+        {
+            bool desktop = Screen.width >= Screen.height * 1.2f;
+            Rect safe = Screen.safeArea;
+            if (!force && _layoutKnown && desktop == _desktop && safe == _safeArea) return;
+
+            _layoutKnown = true;
+            _desktop = desktop;
+            _safeArea = safe;
+            Phone.Root.SetActive(!desktop);
+            Desktop.Root.SetActive(desktop);
+
+            // The canvas scales to a landscape reference on PC so the side panels keep a readable size;
+            // the centred screens are shrunk to fit the shorter height.
+            CanvasScaler scaler = GetComponent<CanvasScaler>();
+            if (scaler != null) scaler.referenceResolution = desktop ? new Vector2(1920f, 1080f) : new Vector2(1080f, 1920f);
+            foreach (GameObject screen in new[] { StartPanel, BoonPanel, PassivePanel, RemovePanel, PausePanel, OverPanel })
+            {
+                screen.transform.GetChild(0).localScale = Vector3.one * (desktop ? 0.72f : 1f);
+            }
+
+            RectTransform rect = (RectTransform)Phone.Root.transform;
+            rect.anchorMin = new Vector2(safe.xMin / Screen.width, safe.yMin / Screen.height);
+            rect.anchorMax = new Vector2(safe.xMax / Screen.width, safe.yMax / Screen.height);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+
+            bool keys = HasKeyboard;
+            foreach (HudCard[] cards in new[] { BoonCards, PassiveCards, RemoveCards })
+            {
+                for (int i = 0; i < cards.Length; i++)
+                {
+                    cards[i].Key.enabled = keys;
+                    cards[i].Key.text = "[" + (i + 1) + "]";
+                }
+            }
+            _deckVersion = -1;
+        }
+
+        // ---- Choice screens ----
 
         private void ShowBoons()
         {
             Loadout loadout = _game.Loadout;
-            for (int i = 0; i < BoonButtons.Length; i++)
+            for (int i = 0; i < BoonCards.Length; i++)
             {
+                HudCard card = BoonCards[i];
                 bool has = i < _game.Offers.Count;
-                BoonButtons[i].gameObject.SetActive(has);
+                card.Button.gameObject.SetActive(has);
                 if (!has) continue;
 
                 Boon boon = _game.Offers[i];
                 int owned = Count(boon);
-                string name = boon.IsSkill ? Loadout.SkillNames[boon.Type] : Loadout.BallNames[boon.Type] + " ball";
                 int level = boon.IsSkill ? loadout.SkillLevel((SkillType)boon.Type) : loadout.BallLevel((BallType)boon.Type);
-                BoonLabels[i].text = name + "\n<size=60%>" + (boon.IsSkill ? "SKILL" : "BALL") + "  Lv " + level +
-                    "  in deck: " + owned + "\n" + (boon.IsSkill ? SkillHelp[boon.Type] : BallHelp[boon.Type]) + "</size>";
+                card.Title.text = (boon.IsSkill ? Loadout.SkillNames[boon.Type] : Loadout.BallNames[boon.Type] + " ball").ToUpperInvariant();
+                card.Sub.text = (boon.IsSkill ? "SKILL" : "BALL") + "   LV " + level + "   IN DECK " + owned + "\n" +
+                    (boon.IsSkill ? SkillHelp[boon.Type] : BallHelp[boon.Type]);
+                card.Accent.color = boon.IsSkill ? SkillColor : PaddleGameController.BallColors[boon.Type];
             }
-        }
-
-        private int Count(Boon boon)
-        {
-            int count = 0;
-            if (boon.IsSkill)
-            {
-                foreach (SkillType type in _game.Loadout.Skills) if ((int)type == boon.Type) count++;
-            }
-            else
-            {
-                foreach (BallType type in _game.Loadout.Balls) if ((int)type == boon.Type) count++;
-            }
-            return count;
         }
 
         private void ShowPassives()
         {
-            for (int i = 0; i < PassiveButtons.Length; i++)
+            for (int i = 0; i < PassiveCards.Length; i++)
             {
+                HudCard card = PassiveCards[i];
                 bool has = i < _game.PassiveOffers.Count;
-                PassiveButtons[i].gameObject.SetActive(has);
+                card.Button.gameObject.SetActive(has);
                 if (!has) continue;
 
                 PassiveType type = _game.PassiveOffers[i];
                 int level = _game.Loadout.PassiveLevel(type);
-                PassiveLabels[i].text = Loadout.PassiveNames[(int)type] + "\n<size=60%>" +
-                    (level == 0 ? "NEW" : "Lv " + level + " > " + (level + 1)) + "\n" + PassiveHelp(type, level + 1) + "</size>";
+                card.Title.text = Loadout.PassiveNames[(int)type].ToUpperInvariant();
+                card.Sub.text = (level == 0 ? "NEW" : "LV " + level + " > " + (level + 1)) + "\n" + PassiveHelp(type, level + 1);
+                card.Accent.color = PassiveColor;
             }
         }
 
@@ -179,18 +275,18 @@ namespace PaddleGame
 
         private static string Percent(float share) => Mathf.RoundToInt(share * 100f) + "%";
 
-        private string PassiveLine()
+        private int Count(Boon boon)
         {
-            Loadout loadout = _game.Loadout;
-            StringBuilder text = new StringBuilder();
-            foreach (PassiveType type in loadout.Passives)
+            int count = 0;
+            if (boon.IsSkill)
             {
-                if (text.Length > 0) text.Append(", ");
-                text.Append(Loadout.PassiveNames[(int)type]);
-                int level = loadout.PassiveLevel(type);
-                if (level > 1) text.Append(" (Lv ").Append(level).Append(')');
+                foreach (SkillType type in _game.Loadout.Skills) if ((int)type == boon.Type) count++;
             }
-            return DeckLine("PASSIVES", loadout.Passives.Count, _game.Config.MaxPassives, text.ToString());
+            else
+            {
+                foreach (BallType type in _game.Loadout.Balls) if ((int)type == boon.Type) count++;
+            }
+            return count;
         }
 
         private void ShowRemove()
@@ -200,69 +296,103 @@ namespace PaddleGame
             IReadOnlyList<BallType> ballDeck = _game.Loadout.Balls;
             int count = skills ? skillDeck.Count : ballDeck.Count;
 
-            RemoveTitle.text = (skills ? "SKILL" : "BALL") + " DECK IS FULL\n<size=60%>Tap one to remove</size>";
-            for (int i = 0; i < RemoveButtons.Length; i++)
+            RemoveTitle.text = "<color=#FFD429>" + (skills ? "SKILL" : "BALL") + " DECK IS FULL</color>\n<size=70%><color=#999999>Remove one card. You may remove the new one.</color></size>";
+            for (int i = 0; i < RemoveCards.Length; i++)
             {
-                RemoveButtons[i].gameObject.SetActive(i < count);
+                HudCard card = RemoveCards[i];
+                card.Button.gameObject.SetActive(i < count);
                 if (i >= count) continue;
 
                 string name = skills ? Loadout.SkillNames[(int)skillDeck[i]] : Loadout.BallNames[(int)ballDeck[i]];
+                card.Title.text = name.ToUpperInvariant();
                 // The newest card is the last one.
-                RemoveLabels[i].text = name + (i == count - 1 ? "  (new)" : "");
+                card.Sub.text = i == count - 1 ? "NEWEST" : "";
+                card.Accent.color = RemoveColor;
             }
         }
 
+        // ---- Every frame ----
+
         public void Refresh()
         {
+            ApplyLayout(false);
             PaddleConfig config = _game.Config;
             Loadout loadout = _game.Loadout;
+            HudView view = View;
 
-            HpFill.anchorMax = new Vector2(Mathf.Clamp01(_game.Hp / config.MaxHp), 1f);
-            HpText.text = "HP " + Mathf.CeilToInt(_game.Hp) + " / " + Mathf.RoundToInt(config.MaxHp);
+            float hpRatio = _game.Hp / config.MaxHp;
+            view.HpBar.Set(hpRatio);
+            view.HpValue.text = Mathf.CeilToInt(_game.Hp) + " / " + Mathf.RoundToInt(config.MaxHp);
             int needed = config.XpNeeded(loadout.Level);
-            XpFill.anchorMax = new Vector2(Mathf.Clamp01(loadout.Xp / (float)needed), 1f);
-            XpText.text = "LV " + loadout.Level + "   " + loadout.Xp + " / " + needed;
-            TimeText.text = "PHASE " + _game.Phase + "   " + Clock(_game.Elapsed);
+            view.XpBar.Set(loadout.Xp / (float)needed);
+            view.XpLabel.text = "LV " + loadout.Level;
+            view.XpValue.text = loadout.Xp + " / " + needed;
+            view.PhaseText.text = "PHASE " + _game.Phase;
+            view.TimeText.text = Clock(_game.Elapsed);
+
+            if (view.StatusLight != null)
+            {
+                bool critical = hpRatio <= 0.15f, low = hpRatio <= 0.3f;
+                view.StatusLight.color = critical ? new Color32(255, 71, 87, 255) : low ? new Color32(255, 165, 2, 255) : new Color32(46, 213, 115, 255);
+                view.StatusText.text = critical ? "CRITICAL" : low ? "CAUTION" : "ONLINE";
+            }
 
             if (_deckVersion != loadout.Version)
             {
                 _deckVersion = loadout.Version;
-                DeckText.text = DeckLine("BALLS", loadout.Balls.Count, config.DeckLimit, DeckSummary(false)) + "\n" +
-                    DeckLine("SKILLS", loadout.Skills.Count, config.DeckLimit, DeckSummary(true));
-                PassiveText.text = PassiveLine();
+                view.BallsText.text = DeckText("BALLS", loadout.Balls.Count, config.DeckLimit, false);
+                view.SkillsText.text = DeckText("SKILLS", loadout.Skills.Count, config.DeckLimit, true);
+                view.PassivesText.text = PassiveText();
             }
 
-            StringBuilder effects = new StringBuilder();
-            if (_game.WideTime > 0f) effects.Append("Wide ").Append(Mathf.CeilToInt(_game.WideTime)).Append("s   ");
-            if (_game.FreezeTime > 0f) effects.Append("Freeze ").Append(Mathf.CeilToInt(_game.FreezeTime)).Append("s   ");
-            if (_game.FloorTime > 0f) effects.Append("Floor ").Append(Mathf.CeilToInt(_game.FloorTime)).Append('s');
-            EffectsText.text = effects.ToString();
+            _text.Clear();
+            if (_game.WideTime > 0f) _text.Append("WIDE ").Append(Mathf.CeilToInt(_game.WideTime)).Append("s   ");
+            if (_game.FreezeTime > 0f) _text.Append("FREEZE ").Append(Mathf.CeilToInt(_game.FreezeTime)).Append("s   ");
+            if (_game.FloorTime > 0f) _text.Append("FLOOR ").Append(Mathf.CeilToInt(_game.FloorTime)).Append('s');
+            view.EffectsText.text = _text.ToString();
 
             if (_messageTime > 0f && _game.State == RunState.Playing) _messageTime -= Time.deltaTime;
             MessageText.enabled = _messageTime > 0f;
         }
 
-        private static string DeckLine(string title, int count, int limit, string summary) =>
-            title + " " + count + "/" + limit + (summary.Length > 0 ? ":  " + summary : "");
-
-        // "Normal x3 (Lv 2), Bomb"
-        private string DeckSummary(bool skills)
+        // Phone: "BALLS 3/5  Normal x3, Bomb". PC: a heading and one line per card type.
+        private string DeckText(string title, int count, int limit, bool skills)
         {
             Loadout loadout = _game.Loadout;
-            StringBuilder text = new StringBuilder();
+            string separator = _desktop ? "\n" : ", ";
+            _text.Clear();
             for (int type = 0; type < 5; type++)
             {
-                int count = Count(new Boon { IsSkill = skills, Type = type });
-                if (count == 0) continue;
+                int copies = Count(new Boon { IsSkill = skills, Type = type });
+                if (copies == 0) continue;
 
-                if (text.Length > 0) text.Append(", ");
-                text.Append(skills ? Loadout.SkillNames[type] : Loadout.BallNames[type]);
-                if (count > 1) text.Append(" x").Append(count);
+                if (_text.Length > 0) _text.Append(separator);
+                _text.Append(skills ? Loadout.SkillNames[type] : Loadout.BallNames[type]);
+                if (copies > 1) _text.Append(" x").Append(copies);
                 int level = skills ? loadout.SkillLevel((SkillType)type) : loadout.BallLevel((BallType)type);
-                if (level > 1) text.Append(" (Lv ").Append(level).Append(')');
+                if (level > 1) _text.Append(_desktop ? "   LV " : " (Lv ").Append(level).Append(_desktop ? "" : ")");
             }
-            return text.ToString();
+            return Heading(title, count, limit) + (_text.Length > 0 ? (_desktop ? "\n" : "  ") + _text : "");
         }
+
+        private string PassiveText()
+        {
+            Loadout loadout = _game.Loadout;
+            string separator = _desktop ? "\n" : ", ";
+            _text.Clear();
+            foreach (PassiveType type in loadout.Passives)
+            {
+                if (_text.Length > 0) _text.Append(separator);
+                _text.Append(Loadout.PassiveNames[(int)type]);
+                int level = loadout.PassiveLevel(type);
+                if (level > 1) _text.Append(_desktop ? "   LV " : " (Lv ").Append(level).Append(_desktop ? "" : ")");
+            }
+            return Heading("PASSIVES", loadout.Passives.Count, _game.Config.MaxPassives) +
+                (_text.Length > 0 ? (_desktop ? "\n" : "  ") + _text : "");
+        }
+
+        private string Heading(string title, int count, int limit) =>
+            _desktop ? "<color=#FFD429>" + title + "  " + count + "/" + limit + "</color>" : title + " " + count + "/" + limit;
 
         private static string Clock(float seconds) => ((int)seconds / 60).ToString("00") + ":" + ((int)seconds % 60).ToString("00");
     }

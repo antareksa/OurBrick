@@ -53,15 +53,15 @@ do not appear until you have one. The skill deck also holds at most 5 *(placehol
 - Catching a timed skill while it is running adds time.
 
 ## Drops
-A destroyed brick may drop one item *(placeholder: 25%)*. It falls straight down; catch it with the
+A destroyed brick may drop one item *(placeholder: 36%)*. It falls straight down; catch it with the
 paddle or lose it.
 
 | Drop | Effect | Share of drops *(placeholder)* |
 |---|---|---|
-| Ball | Adds a random deck ball to play | 48% |
-| Skill | Triggers a random owned skill | 36% |
-| HP | Heals to full (rare) | 2% |
-| Chest | Upgrades 1 to 3 owned balls or skills | 14% |
+| Ball | Adds a random deck ball to play | 50% |
+| Skill | Triggers a random owned skill | 39% |
+| HP | Heals to full (rare) | 1% |
+| Chest | Upgrades 1 to 3 owned balls or skills | 10% |
 
 - Each drop has its own shape and colour.
 - Drop pity: if no Ball drop has appeared for 20 bricks *(placeholder)*, the next drop is a Ball.
@@ -84,7 +84,7 @@ paddle or lose it.
 ## Bricks
 - Bricks are square, 7 across.
 - Brick HP starts at 2 and gains 1 every 30 s *(placeholder)*.
-- Early rows are sparse: 2 starting rows, and each cell's chance of a brick rises from 35% to 65% over the first 3 minutes *(placeholder)*.
+- Early rows are sparse: 4 starting rows, and each cell's chance of a brick rises from 65% to 85% over the first 3 minutes *(placeholder)*.
 - Bricks move down slowly and continuously; new rows appear at the top automatically.
 - Over time bricks get tougher and move faster.
 - Big brick (boss): the first at 2 minutes, then 2 minutes after each one dies, much larger and with far more HP, each tougher than the last.

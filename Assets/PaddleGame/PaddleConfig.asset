@@ -35,12 +35,12 @@ MonoBehaviour:
   XpFirstLevel: 8
   XpAddedPerLevel: 4
   BoonChoices: 3
-  DropChance: 0.25
+  DropChance: 0.36
   DropFallSpeed: 2.5
-  BallDropWeight: 48
-  SkillDropWeight: 36
-  HealthDropWeight: 2
-  ChestDropWeight: 14
+  BallDropWeight: 18
+  SkillDropWeight: 14
+  HealthDropWeight: 0.5
+  ChestDropWeight: 3.5
   BallPityBricks: 20
   ChestUpgradeWeights:
   - 70
@@ -48,11 +48,11 @@ MonoBehaviour:
   - 5
   Columns: 7
   RowHeight: 1
-  StartingRows: 2
-  EarlyCellFillChance: 0.35
-  CellFillChance: 0.65
+  StartingRows: 4
+  EarlyCellFillChance: 0.65
+  CellFillChance: 0.85
   FillRampSeconds: 180
-  DescendSpeed: 0.08
+  DescendSpeed: 0.095
   SpeedGrowthPerMinute: 0.1
   StartingBrickHp: 2
   SecondsPerBrickHp: 30
