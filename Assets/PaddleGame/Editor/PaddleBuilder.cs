@@ -674,8 +674,8 @@ namespace PaddleGame.EditorTools
             view.Passives = BuildSection(l, "Passives", -524f, 4);
 
             // Left and right arrows in the gaps beside the field, for thumbs.
-            view.Left = Arrow(root, "ArrowLeft", "<", new Vector2(0f, 1f), new Vector2(590f, -483f));
-            view.Right = Arrow(root, "ArrowRight", ">", new Vector2(1f, 1f), new Vector2(-590f, -483f));
+            view.Left = Arrow(root, "ArrowLeft", "<", new Vector2(0f, 1f), new Vector2(575f, -950f));
+            view.Right = Arrow(root, "ArrowRight", ">", new Vector2(1f, 1f), new Vector2(-575f, -950f));
 
             return view;
         }
