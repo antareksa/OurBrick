@@ -666,8 +666,8 @@ namespace PaddleGame.EditorTools
             UIFactory.Stretch(view.LogText.rectTransform);
 
             // Right: loadout
-            PanelParts loadout = ReEndKit.MakePanel(root, "LoadoutPanel", "LOADOUT", new Vector2(520f, 900f), "DECK");
-            UIFactory.Anchor(loadout.Root, Vector2.one, Vector2.one, new Vector2(-40f, -40f), new Vector2(520f, 900f));
+            PanelParts loadout = ReEndKit.MakePanel(root, "LoadoutPanel", "LOADOUT", new Vector2(440f, 900f), "DECK");
+            UIFactory.Anchor(loadout.Root, Vector2.one, Vector2.one, new Vector2(-40f, -40f), new Vector2(440f, 900f));
             RectTransform l = loadout.Content;
             view.Balls = BuildSection(l, "Balls", 0f, 5);
             view.Skills = BuildSection(l, "Skills", -262f, 5);
