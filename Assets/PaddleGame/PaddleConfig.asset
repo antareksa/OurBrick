@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: PaddleConfig
   m_EditorClassIdentifier: 
   HalfWidth: 3.5
-  TopY: 5
+  TopY: 6.2
   PaddleY: -5
   MissY: -5.9
   MinCameraSize: 6.5

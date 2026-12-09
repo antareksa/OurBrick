@@ -11,7 +11,7 @@ namespace PaddleGame
     {
         [Header("Field (world units)")]
         public float HalfWidth = 3.5f;
-        public float TopY = 5f;
+        public float TopY = 6.2f;
         public float PaddleY = -5f;
         public float MissY = -5.9f;
         [Tooltip("Camera never zooms in past this orthographic size.")]
