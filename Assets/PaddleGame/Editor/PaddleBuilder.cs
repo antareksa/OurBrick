@@ -619,8 +619,8 @@ namespace PaddleGame.EditorTools
             view.Root = root.gameObject;
 
             // Left: status
-            PanelParts status = ReEndKit.MakePanel(root, "StatusPanel", "STATUS", new Vector2(440f, 560f), "ONLINE", 64f, 26f);
-            UIFactory.Anchor(status.Root, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -40f), new Vector2(440f, 560f));
+            PanelParts status = ReEndKit.MakePanel(root, "StatusPanel", "STATUS", new Vector2(520f, 560f), "ONLINE", 64f, 26f);
+            UIFactory.Anchor(status.Root, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -40f), new Vector2(520f, 560f));
             view.StatusLight = status.Light;
             view.StatusText = status.Status;
             RectTransform c = status.Content;
@@ -655,8 +655,8 @@ namespace PaddleGame.EditorTools
             UIFactory.Anchor((RectTransform)view.PauseButton.transform, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(200f, 60f));
 
             // Under it: the event log (what the player did and what happened), like the library's data stream.
-            PanelParts log = ReEndKit.MakePanel(root, "LogPanel", "EVENT LOG", new Vector2(440f, 250f), "LIVE", 52f, 22f);
-            UIFactory.Anchor(log.Root, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -624f), new Vector2(440f, 250f));
+            PanelParts log = ReEndKit.MakePanel(root, "LogPanel", "EVENT LOG", new Vector2(520f, 250f), "LIVE", 52f, 22f);
+            UIFactory.Anchor(log.Root, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -624f), new Vector2(520f, 250f));
             UIFactory.SetAnchors(log.Content, Vector2.zero, Vector2.one, new Vector2(20f, 14f), new Vector2(-20f, -52f - 12f));
             log.Content.gameObject.AddComponent<RectMask2D>();
             view.LogText = ReEndKit.Label(log.Content, "Lines", "", 18f, ReEndKit.Text, TextAlignmentOptions.BottomLeft, true);
@@ -666,8 +666,8 @@ namespace PaddleGame.EditorTools
             UIFactory.Stretch(view.LogText.rectTransform);
 
             // Right: loadout
-            PanelParts loadout = ReEndKit.MakePanel(root, "LoadoutPanel", "LOADOUT", new Vector2(440f, 900f), "DECK");
-            UIFactory.Anchor(loadout.Root, Vector2.one, Vector2.one, new Vector2(-40f, -40f), new Vector2(440f, 900f));
+            PanelParts loadout = ReEndKit.MakePanel(root, "LoadoutPanel", "LOADOUT", new Vector2(520f, 900f), "DECK");
+            UIFactory.Anchor(loadout.Root, Vector2.one, Vector2.one, new Vector2(-40f, -40f), new Vector2(520f, 900f));
             RectTransform l = loadout.Content;
             view.Balls = BuildSection(l, "Balls", 0f, 5);
             view.Skills = BuildSection(l, "Skills", -262f, 5);
