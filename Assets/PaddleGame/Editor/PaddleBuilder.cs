@@ -55,7 +55,7 @@ namespace PaddleGame.EditorTools
             camera.orthographicSize = config.MinCameraSize;
             camera.transform.position = new Vector3(0f, 0f, -10f);
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = ReEndKit.Canvas;
+            camera.backgroundColor = new Color32(34, 34, 34, 255);
 
             Transform field = new GameObject("Field").transform;
             BuildBackground(config);

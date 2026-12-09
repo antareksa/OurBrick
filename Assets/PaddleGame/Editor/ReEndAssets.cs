@@ -45,7 +45,7 @@ namespace PaddleGame.EditorTools
             {
                 float dx = (x + 0.5f) / 128f - 1f, dy = (y + 0.5f) / 128f - 1f;
                 float r = Mathf.Sqrt(dx * dx + dy * dy) / 1.2f;
-                float t = Mathf.Clamp01((r - 0.45f) / 0.55f);
+                float t = Mathf.Clamp01((r - 0.25f) / 0.75f);
                 return t * t * (3f - 2f * t) * 0.85f;
             }, FilterMode.Bilinear);
             MakeTile(ScanlinePath, 1, 4, 100f, (x, y) => y >= 2 ? 1f : 0f, FilterMode.Point);
