@@ -226,7 +226,7 @@ namespace PaddleGame.EditorTools
             topoRenderer.sprite = ReEndKit.Topo;
             topoRenderer.drawMode = SpriteDrawMode.Tiled;
             topoRenderer.size = new Vector2(60f, 40f);
-            topoRenderer.color = new Color(1f, 1f, 1f, 0.04f);
+            topoRenderer.color = new Color(1f, 1f, 1f, 0.02f);
             topoRenderer.sortingOrder = -20;
 
             Plate(parent, "Panel", new Color(ReEndKit.Surface0.r, ReEndKit.Surface0.g, ReEndKit.Surface0.b, 0.9f), new Vector2(0f, (top + bottom) * 0.5f), new Vector2(half * 2f, top - bottom), -18);
