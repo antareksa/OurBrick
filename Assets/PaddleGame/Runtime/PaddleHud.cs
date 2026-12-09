@@ -139,7 +139,7 @@ namespace PaddleGame
         private int _deckVersion = -1;
         private float _messageTime;
         private float _toastAge;
-        private const int LogLines = 7;
+        private const int LogLines = 9;
         private readonly List<string> _log = new List<string>();
         private readonly List<Color> _logColors = new List<Color>();
         private bool _logDirty = true;

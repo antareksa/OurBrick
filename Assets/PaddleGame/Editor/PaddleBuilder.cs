@@ -655,8 +655,8 @@ namespace PaddleGame.EditorTools
             UIFactory.Anchor((RectTransform)view.PauseButton.transform, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(200f, 60f));
 
             // Under it: the event log (what the player did and what happened), like the library's data stream.
-            PanelParts log = ReEndKit.MakePanel(root, "LogPanel", "EVENT LOG", new Vector2(520f, 250f), "LIVE", 52f, 22f);
-            UIFactory.Anchor(log.Root, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -624f), new Vector2(520f, 250f));
+            PanelParts log = ReEndKit.MakePanel(root, "LogPanel", "EVENT LOG", new Vector2(520f, 316f), "LIVE", 52f, 22f);
+            UIFactory.Anchor(log.Root, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -624f), new Vector2(520f, 316f));
             UIFactory.SetAnchors(log.Content, Vector2.zero, Vector2.one, new Vector2(20f, 14f), new Vector2(-20f, -52f - 12f));
             log.Content.gameObject.AddComponent<RectMask2D>();
             view.LogText = ReEndKit.Label(log.Content, "Lines", "", 18f, ReEndKit.Text, TextAlignmentOptions.BottomLeft, true);
@@ -674,13 +674,9 @@ namespace PaddleGame.EditorTools
             view.Passives = BuildSection(l, "Passives", -524f, 4);
 
             // Left and right arrows in the gaps beside the field, for thumbs.
-            view.Left = Arrow(root, "ArrowLeft", "<", new Vector2(0f, 1f), new Vector2(565f, -925f));
-            view.Right = Arrow(root, "ArrowRight", ">", new Vector2(1f, 1f), new Vector2(-565f, -925f));
+            view.Left = Arrow(root, "ArrowLeft", "<", new Vector2(0f, 1f), new Vector2(565f, -950f));
+            view.Right = Arrow(root, "ArrowRight", ">", new Vector2(1f, 1f), new Vector2(-565f, -950f));
 
-            // Bottom left: keys
-            TMP_Text keys = ReEndKit.Label(root, "Keys", "MOUSE / A D<pos=58%>MOVE\nESC<pos=58%>PAUSE\n1 2 3<pos=58%>PICK A CARD\nF11<pos=58%>FULLSCREEN",
-                22f, ReEndKit.Muted, TextAlignmentOptions.BottomLeft, true, 1f);
-            UIFactory.Anchor(keys.rectTransform, Vector2.zero, Vector2.zero, new Vector2(40f, 40f), new Vector2(520f, 150f));
             return view;
         }
     }
