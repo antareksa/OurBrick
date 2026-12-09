@@ -31,6 +31,7 @@ namespace PaddleGame
         public GameObject[] DropPrefabs;   // indexed by DropType
         public Sprite Square;
         public Sprite Circle;
+        public Sprite Ring;
 
         public static readonly Color[] BallColors =
         {
@@ -67,6 +68,21 @@ namespace PaddleGame
         private int _bossCount;
         private int _bricksSinceBallDrop;
         private int _pendingChests;
+        private Sparks _fx;
+        private float _shake;
+        private float _paddleFlash;
+        private SpriteRenderer _paddleBody;
+        private Transform _paddleGlow;
+
+        private static readonly Color PaddleColor = new Color32(240, 240, 240, 255);
+        private static readonly Color PaddleHitColor = new Color32(255, 212, 41, 255);
+        private static readonly Color Gold = new Color32(255, 212, 41, 255);
+        private static readonly Color Red = new Color32(255, 71, 87, 255);
+        private static readonly Color[] DropColors =
+        {
+            new Color32(77, 168, 218, 255), new Color32(255, 212, 41, 255),
+            new Color32(46, 213, 115, 255), new Color32(255, 165, 2, 255),
+        };
         private bool _dragging;
         private float _lastPointerX;
         private Vector2 _lastMouse = new Vector2(float.NaN, float.NaN);
@@ -91,7 +107,26 @@ namespace PaddleGame
 
         private void Start()
         {
+            _fx = new GameObject("Sparks").AddComponent<Sparks>();
+            _fx.Init(Square, Ring);
             Hud.Bind(this);
+        }
+
+        /// <summary>Shakes the camera for a moment; bigger numbers shake harder (world units).</summary>
+        public void Shake(float amount)
+        {
+            _shake = Mathf.Max(_shake, amount);
+        }
+
+        // The camera shake and the paddle's flash when it hits a ball.
+        private void LateUpdate()
+        {
+            Camera.transform.position = new Vector3(0f, 0f, -10f) + (Vector3)(Random.insideUnitCircle * _shake);
+            _shake = Mathf.MoveTowards(_shake, 0f, Time.deltaTime * 0.9f);
+
+            if (_paddleBody == null) _paddleBody = Paddle.GetComponent<SpriteRenderer>();
+            _paddleFlash = Mathf.Max(0f, _paddleFlash - Time.deltaTime * 6f);
+            _paddleBody.color = Color.Lerp(PaddleColor, PaddleHitColor, _paddleFlash);
         }
 
         private void Update()
@@ -235,7 +270,11 @@ namespace PaddleGame
         {
             Paddle.position = new Vector3(_paddleX, Config.PaddleY, 0f);
             float width = Loadout != null ? PaddleWidth : Config.PaddleWidth;
-            Paddle.localScale = new Vector3(width, Config.PaddleHeight, 1f);
+            Paddle.localScale = Vector3.one;
+            if (_paddleBody == null) _paddleBody = Paddle.GetComponent<SpriteRenderer>();
+            _paddleBody.size = new Vector2(width, Config.PaddleHeight);
+            if (_paddleGlow == null) _paddleGlow = Paddle.Find("Glow");
+            if (_paddleGlow != null) _paddleGlow.localScale = new Vector3(width * 1.9f, 1.1f, 1f);
             ShowSweetZone();
         }
 
@@ -254,11 +293,11 @@ namespace PaddleGame
                 _sweetMark = new GameObject("SweetSpot").AddComponent<SpriteRenderer>();
                 _sweetMark.transform.SetParent(Paddle, false);
                 _sweetMark.sprite = Square;
-                _sweetMark.color = new Color(1f, 0.8f, 0.15f);
+                _sweetMark.color = Gold;
                 _sweetMark.sortingOrder = 4;
             }
             _sweetMark.enabled = true;
-            _sweetMark.transform.localScale = new Vector3(SweetZone(level), 1f, 1f);
+            _sweetMark.transform.localScale = new Vector3(SweetZone(level) * PaddleWidth, Config.PaddleHeight * 0.5f, 1f);
         }
 
         private float SweetZone(int level) => Config.SweetZone + Config.SweetZonePerLevel * (level - 1);
@@ -551,6 +590,8 @@ namespace PaddleGame
                 }
 
                 Hp = Mathf.Max(0f, Hp - Config.BrickReachDamage);
+                _fx.Burst(brick.transform.position, Red, 18, 6f, 0.12f, 0.5f, 8f);
+                Shake(0.2f);
                 Destroy(brick.gameObject);
                 _bricks.RemoveAt(i);
             }
@@ -562,9 +603,19 @@ namespace PaddleGame
             if (brick.IsDead || amount <= 0) return;
 
             brick.Damage(amount);
-            if (!brick.IsDead) return;
+            Vector2 at = brick.transform.position;
+            if (!brick.IsDead)
+            {
+                brick.Hit();
+                _fx.Burst(at + Random.insideUnitCircle * (brick.Size * 0.3f), brick.Tint, brick.IsBoss ? 6 : 4, 4f, 0.07f, 0.3f, 6f);
+                return;
+            }
 
-            // Destroyed. It leaves the list in RemoveDeadBricks, after the loops that may hold it.
+            // Destroyed: a spray of shards, a ring and a little shake. It leaves the list in
+            // RemoveDeadBricks, after the loops that may hold it.
+            _fx.Burst(at, brick.Tint, brick.IsBoss ? 70 : 14, brick.IsBoss ? 9f : 5.5f, brick.IsBoss ? 0.16f : 0.1f, 0.6f, 8f);
+            _fx.Ring(at, brick.Tint, 0.4f, brick.IsBoss ? 5f : 1.8f, 0.35f);
+            Shake(brick.IsBoss ? 0.4f : 0.04f);
             brick.gameObject.SetActive(false);
             BricksDestroyed++;
             if (brick.IsBoss)
@@ -666,6 +717,17 @@ namespace PaddleGame
             view.color = color;
             float size = Config.BallRadius * 2f * (ball.Sweet ? 1.35f : 1f);
             ball.View.localScale = Vector3.one * (size / view.sprite.bounds.size.x);
+
+            // The glow behind the ball and the trail line follow its colour.
+            SpriteRenderer glow = ball.View.childCount > 0 ? ball.View.GetChild(0).GetComponent<SpriteRenderer>() : null;
+            if (glow != null) glow.color = new Color(color.r, color.g, color.b, color.a * 0.35f);
+            TrailRenderer trail = ball.View.GetComponent<TrailRenderer>();
+            if (trail != null)
+            {
+                trail.startColor = new Color(color.r, color.g, color.b, color.a * 0.85f);
+                trail.endColor = new Color(color.r, color.g, color.b, 0f);
+                trail.widthMultiplier = size * 0.8f;
+            }
         }
 
         private int PierceCount(BallType type) => type == BallType.Pierce
@@ -704,6 +766,8 @@ namespace PaddleGame
                 if (missed)
                 {
                     if (!ball.IsCopy) Hp = Mathf.Max(0f, Hp - Config.MissDamage);
+                    _fx.Burst(new Vector2(ball.Position.x, Config.MissY + 0.3f), Red, ball.IsCopy ? 4 : 14, 5f, 0.1f, 0.5f, 8f, 90f, 70f);
+                    if (!ball.IsCopy) Shake(0.12f);
                     Destroy(ball.View.gameObject);
                     _balls.RemoveAt(i);
                 }
@@ -719,9 +783,9 @@ namespace PaddleGame
             float r = Config.BallRadius;
             float side = Config.HalfWidth - r;
 
-            if (ball.Position.x < -side) { ball.Position.x = -side; ball.Direction.x = Mathf.Abs(ball.Direction.x); ChargeFromWall(ball); }
-            if (ball.Position.x > side) { ball.Position.x = side; ball.Direction.x = -Mathf.Abs(ball.Direction.x); ChargeFromWall(ball); }
-            if (ball.Position.y > Config.TopY - r) { ball.Position.y = Config.TopY - r; ball.Direction.y = -Mathf.Abs(ball.Direction.y); ChargeFromWall(ball); }
+            if (ball.Position.x < -side) { ball.Position.x = -side; ball.Direction.x = Mathf.Abs(ball.Direction.x); WallBounce(ball); }
+            if (ball.Position.x > side) { ball.Position.x = side; ball.Direction.x = -Mathf.Abs(ball.Direction.x); WallBounce(ball); }
+            if (ball.Position.y > Config.TopY - r) { ball.Position.y = Config.TopY - r; ball.Direction.y = -Mathf.Abs(ball.Direction.y); WallBounce(ball); }
 
             float floor = Config.PaddleY - 0.5f;
             if (FloorTime > 0f && ball.Direction.y < 0f && ball.Position.y < floor + r)
@@ -729,6 +793,12 @@ namespace PaddleGame
                 ball.Position.y = floor + r;
                 ball.Direction.y = Mathf.Abs(ball.Direction.y);
             }
+        }
+
+        private void WallBounce(BallState ball)
+        {
+            _fx.Burst(ball.Position, new Color(1f, 1f, 1f, 0.8f), 3, 3f, 0.06f, 0.22f);
+            ChargeFromWall(ball);
         }
 
         private void ChargeFromWall(BallState ball)
@@ -757,6 +827,10 @@ namespace PaddleGame
             ball.Charge = 0;
             int sweet = Loadout.PassiveLevel(PassiveType.SweetSpot);
             ball.Sweet = sweet > 0 && Mathf.Abs(offset / halfWidth) <= SweetZone(sweet);
+            _paddleFlash = 1f;
+            Vector2 contact = new Vector2(ball.Position.x, top);
+            _fx.Burst(contact, ball.Sweet ? Gold : BallColors[(int)ball.Type], ball.Sweet ? 10 : 5, 4.5f, 0.08f, 0.3f, 6f, 90f, 55f);
+            if (ball.Sweet) _fx.Ring(contact, Gold, 0.2f, 1.3f, 0.3f);
             RefreshBallView(ball);
             TrySplit(ball);
         }
@@ -967,6 +1041,11 @@ namespace PaddleGame
 
         public void Collect(DropType type)
         {
+            Vector2 caughtAt = new Vector2(_paddleX, Config.PaddleY + 0.3f);
+            _fx.Burst(caughtAt, DropColors[(int)type], 12, 5f, 0.09f, 0.5f, 6f, 90f, 70f);
+            _fx.Ring(caughtAt, DropColors[(int)type], 0.3f, 1.4f, 0.3f);
+            _paddleFlash = 1f;
+
             switch (type)
             {
                 case DropType.Ball:

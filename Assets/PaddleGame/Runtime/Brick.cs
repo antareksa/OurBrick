@@ -3,16 +3,23 @@ using UnityEngine;
 
 namespace PaddleGame
 {
-    /// <summary>One brick (or big brick): hit points, burn state and look. Movement is done by PaddleGameController.</summary>
+    /// <summary>
+    /// One brick (or big brick): hit points, burn state and look. Movement is done by
+    /// PaddleGameController. A dark panel with a bright border in the colour of its hit points;
+    /// a hit flashes it and squashes it for a moment.
+    /// </summary>
     public class Brick : MonoBehaviour
     {
         public SpriteRenderer Body;
+        public SpriteRenderer Ring;
         public TMP_Text HpText;
 
         public Vector2 Size { get; private set; }
         public int Hp { get; private set; }
         public bool IsBoss { get; private set; }
         public bool IsDead => Hp <= 0;
+        /// <summary>The bright colour of this brick, for sparks.</summary>
+        public Color Tint { get; private set; } = Color.white;
 
         public int BurnDamage;
         public float BurnTime;
@@ -20,18 +27,22 @@ namespace PaddleGame
 
         private static readonly Color[] HpColors =
         {
-            new Color(0.20f, 0.70f, 0.30f), new Color(0.20f, 0.60f, 0.75f), new Color(0.30f, 0.45f, 0.85f),
-            new Color(0.55f, 0.35f, 0.85f), new Color(0.80f, 0.30f, 0.65f), new Color(0.85f, 0.45f, 0.20f),
+            new Color32(46, 213, 115, 255), new Color32(77, 168, 218, 255), new Color32(0, 229, 255, 255),
+            new Color32(165, 94, 234, 255), new Color32(255, 165, 2, 255), new Color32(255, 107, 168, 255),
         };
-        private static readonly Color BossColor = new Color(0.55f, 0.12f, 0.2f);
-        private static readonly Color BurnColor = new Color(1f, 0.45f, 0.1f);
+        private static readonly Color BossColor = new Color32(255, 71, 87, 255);
+        private static readonly Color BurnColor = new Color32(255, 120, 30, 255);
+
+        private float _flash;
 
         public void Setup(Vector2 size, int hp, bool isBoss)
         {
             Size = size;
             Hp = hp;
             IsBoss = isBoss;
-            Body.transform.localScale = new Vector3(size.x - 0.06f, size.y - 0.06f, 1f);
+            Vector2 face = new Vector2(size.x - 0.06f, size.y - 0.06f);
+            Body.size = face;
+            Ring.size = face;
             HpText.rectTransform.sizeDelta = new Vector2(size.x - 0.1f, size.y - 0.08f);
             HpText.fontSizeMax = isBoss ? 8f : 3.5f;
             Refresh();
@@ -43,11 +54,36 @@ namespace PaddleGame
             Refresh();
         }
 
+        /// <summary>A short white flash and squash, for when the brick is hit.</summary>
+        public void Hit()
+        {
+            _flash = 1f;
+        }
+
         public void Refresh()
         {
             HpText.text = Mathf.Max(0, Hp).ToString();
             Color color = IsBoss ? BossColor : HpColors[Mathf.Max(0, Hp - 1) % HpColors.Length];
-            Body.color = BurnTime > 0f ? Color.Lerp(color, BurnColor, 0.65f) : color;
+            Tint = BurnTime > 0f ? Color.Lerp(color, BurnColor, 0.7f) : color;
+            Apply();
+        }
+
+        private void Update()
+        {
+            if (_flash <= 0f) return;
+
+            _flash = Mathf.Max(0f, _flash - Time.deltaTime * 7f);
+            transform.localScale = Vector3.one * (1f - 0.1f * _flash);
+            Apply();
+        }
+
+        // Dark panel, bright border; a hit pulls the panel towards white.
+        private void Apply()
+        {
+            Color panel = Color.Lerp(new Color(Tint.r * 0.32f, Tint.g * 0.32f, Tint.b * 0.32f, 1f), Color.white, _flash * 0.85f);
+            Body.color = panel;
+            Ring.color = Color.Lerp(Tint, Color.white, 0.25f + _flash * 0.6f);
+            HpText.color = Color.Lerp(Tint, Color.white, 0.55f);
         }
 
         /// <summary>Distance from a point to this brick's rectangle (0 inside).</summary>

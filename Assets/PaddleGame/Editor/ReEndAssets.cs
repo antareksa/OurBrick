@@ -18,6 +18,10 @@ namespace PaddleGame.EditorTools
         public const string RingPath = Folder + "/CutRing.png";
         public const string BeamPath = Folder + "/Beam.png";
         public const string GlowPath = Folder + "/Glow.png";
+        public const string RingRoundPath = Folder + "/RingRound.png";
+        public const string GridPath = Folder + "/Grid.png";
+        public const string DiagonalPath = Folder + "/Diagonal.png";
+        public const string ScanlinePath = Folder + "/Scanline.png";
         public const string DisplayFont = Folder + "/Orbitron SDF.asset";
         public const string MonoFont = Folder + "/JetBrainsMono SDF.asset";
 
@@ -32,6 +36,11 @@ namespace PaddleGame.EditorTools
             MakeSprite(RingPath, true);
             MakeSoft(BeamPath, 64, 256, true);
             MakeSoft(GlowPath, 128, 128, false);
+            MakeRound();
+            // The library's background decorations: a grid, diagonal lines and scanlines.
+            MakeTile(GridPath, 64, 64, 64f, (x, y) => x <= 1 && y >= 0 || y <= 1 ? 0.045f : 0f, FilterMode.Bilinear);
+            MakeTile(DiagonalPath, 32, 32, 64f, (x, y) => (x + y) % 16 < 5 ? 0.011f : 0f, FilterMode.Bilinear);
+            MakeTile(ScanlinePath, 1, 4, 100f, (x, y) => y >= 2 ? 0.02f : 0f, FilterMode.Point);
             MakeFont(Folder + "/Fonts/Orbitron.ttf", DisplayFont);
             MakeFont(Folder + "/Fonts/JetBrainsMono-Regular.ttf", MonoFont);
             AssetDatabase.SaveAssets();
@@ -65,6 +74,10 @@ namespace PaddleGame.EditorTools
             importer.filterMode = FilterMode.Bilinear;
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.textureCompression = TextureImporterCompression.Uncompressed;
+            TextureImporterSettings settings = new TextureImporterSettings();
+            importer.ReadTextureSettings(settings);
+            settings.spriteMeshType = SpriteMeshType.FullRect;
+            importer.SetTextureSettings(settings);
             importer.SaveAndReimport();
         }
 
@@ -104,6 +117,62 @@ namespace PaddleGame.EditorTools
             importer.alphaIsTransparency = true;
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.SaveAndReimport();
+        }
+
+        // A thin round ring, white, one world unit wide.
+        private static void MakeRound()
+        {
+            const int size = 128;
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float distance = Mathf.Sqrt((x + 0.5f - size * 0.5f) * (x + 0.5f - size * 0.5f) + (y + 0.5f - size * 0.5f) * (y + 0.5f - size * 0.5f));
+                    texture.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(3f - Mathf.Abs(distance - 59f))));
+                }
+            }
+            File.WriteAllBytes(RingRoundPath, texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
+            AssetDatabase.ImportAsset(RingRoundPath);
+
+            TextureImporter importer = (TextureImporter)AssetImporter.GetAtPath(RingRoundPath);
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Single;
+            importer.spritePixelsPerUnit = 128f;
+            importer.mipmapEnabled = false;
+            importer.alphaIsTransparency = true;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.SaveAndReimport();
+        }
+
+        // A small repeating pattern, white with the given alpha, for tiled sprites (a point-filtered texture that repeats).
+        private static void MakeTile(string path, int width, int height, float pixelsPerUnit, System.Func<int, int, float> alpha, FilterMode filter)
+        {
+            Texture2D texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++) texture.SetPixel(x, y, new Color(1f, 1f, 1f, alpha(x, y)));
+            }
+            File.WriteAllBytes(path, texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
+            AssetDatabase.ImportAsset(path);
+
+            TextureImporter importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Single;
+            importer.spritePixelsPerUnit = pixelsPerUnit;
+            importer.mipmapEnabled = false;
+            importer.alphaIsTransparency = true;
+            importer.filterMode = filter;
+            importer.wrapMode = TextureWrapMode.Repeat;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            TextureImporterSettings settings = new TextureImporterSettings();
+            importer.ReadTextureSettings(settings);
+            settings.spriteMeshType = SpriteMeshType.FullRect;
+            importer.SetTextureSettings(settings);
             importer.SaveAndReimport();
         }
 

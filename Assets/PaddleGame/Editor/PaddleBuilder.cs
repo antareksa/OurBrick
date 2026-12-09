@@ -20,7 +20,7 @@ namespace PaddleGame.EditorTools
         public const string ScenePath = "Assets/Scenes/Paddle.unity";
         private const string ArtFolder = "Assets/BrickbreakerBase/Art";
 
-        private static readonly Color WallColor = new Color(0.14f, 0.14f, 0.15f, 1f);
+        private static readonly Color WallColor = new Color32(34, 34, 34, 255);
         private static readonly Color Dim = new Color(0.8f, 0.85f, 0.95f, 1f);
 
         private static Sprite _square;
@@ -29,6 +29,7 @@ namespace PaddleGame.EditorTools
         [MenuItem("Tools/Paddle Game/Build Scene and Prefabs")]
         public static void Build()
         {
+            ReEndKit.Load();
             if (!AssetDatabase.IsValidFolder(PrefabFolder)) AssetDatabase.CreateFolder(Root, "Prefabs");
             _square = AssetDatabase.LoadAssetAtPath<Sprite>(ArtFolder + "/Square.png");
             _circle = AssetDatabase.LoadAssetAtPath<Sprite>(ArtFolder + "/Circle.png");
@@ -43,7 +44,7 @@ namespace PaddleGame.EditorTools
             }
 
             Brick brick = BuildBrickPrefab();
-            SpriteRenderer ball = SavePrefab(Shape("Ball", _circle, Vector2.one * 0.3f, Color.white, 4), "Ball").GetComponent<SpriteRenderer>();
+            SpriteRenderer ball = BuildBallPrefab();
             GameObject[] drops = BuildDropPrefabs();
 
             // ---- Scene ----
@@ -57,15 +58,30 @@ namespace PaddleGame.EditorTools
             camera.backgroundColor = ReEndKit.Canvas;
 
             Transform field = new GameObject("Field").transform;
+            BuildBackground(config);
             float wallX = config.HalfWidth + 0.1f;
             Wall(field, "WallLeft", new Vector2(-wallX, config.TopY - 6f), new Vector2(0.2f, 12f));
             Wall(field, "WallRight", new Vector2(wallX, config.TopY - 6f), new Vector2(0.2f, 12f));
             Wall(field, "WallTop", new Vector2(0f, config.TopY + 0.1f), new Vector2(config.HalfWidth * 2f + 0.4f, 0.2f));
 
-            GameObject floor = Shape("SafetyFloor", _square, new Vector2(config.HalfWidth * 2f, 0.12f), new Color(0.3f, 0.7f, 1f, 0.9f), 3);
+            GameObject floor = Shape("SafetyFloor", _square, new Vector2(config.HalfWidth * 2f, 0.12f), new Color(ReEndKit.Blue.r, ReEndKit.Blue.g, ReEndKit.Blue.b, 0.9f), 3);
             floor.transform.position = new Vector3(0f, config.PaddleY - 0.56f, 0f);
 
-            GameObject paddle = Shape("Paddle", _square, new Vector2(config.PaddleWidth, config.PaddleHeight), new Color(0.9f, 0.93f, 1f, 1f), 3);
+            // The paddle: a cut-corner plate with a soft cyan glow under it. The controller sets its width.
+            GameObject paddle = new GameObject("Paddle");
+            SpriteRenderer paddleBody = paddle.AddComponent<SpriteRenderer>();
+            paddleBody.sprite = ReEndKit.CutFill;
+            paddleBody.drawMode = SpriteDrawMode.Sliced;
+            paddleBody.size = new Vector2(config.PaddleWidth, config.PaddleHeight);
+            paddleBody.color = ReEndKit.Text;
+            paddleBody.sortingOrder = 3;
+            GameObject paddleGlow = new GameObject("Glow");
+            paddleGlow.transform.SetParent(paddle.transform, false);
+            SpriteRenderer paddleGlowRenderer = paddleGlow.AddComponent<SpriteRenderer>();
+            paddleGlowRenderer.sprite = ReEndKit.Glow;
+            paddleGlowRenderer.color = new Color(ReEndKit.Cyan.r, ReEndKit.Cyan.g, ReEndKit.Cyan.b, 0.3f);
+            paddleGlowRenderer.sortingOrder = 2;
+            paddleGlow.transform.localScale = new Vector3(config.PaddleWidth * 1.9f, 1.1f, 1f);
             paddle.transform.position = new Vector3(0f, config.PaddleY, 0f);
 
             PaddleHud hud = BuildHud();
@@ -82,6 +98,7 @@ namespace PaddleGame.EditorTools
             game.DropPrefabs = drops;
             game.Square = _square;
             game.Circle = _circle;
+            game.Ring = ReEndKit.RingRound;
 
             new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
 
@@ -117,27 +134,136 @@ namespace PaddleGame.EditorTools
             return prefab;
         }
 
+        // A dark panel with a bright cut-corner border; the controller sets its size and colours.
         private static Brick BuildBrickPrefab()
         {
             GameObject root = new GameObject("Brick");
 
-            GameObject body = Shape("Body", _square, new Vector2(0.94f, 0.44f), Color.green, 1);
-            body.transform.SetParent(root.transform, false);
+            SpriteRenderer body = NewPlate(root.transform, "Body", ReEndKit.CutFill, 1);
+            SpriteRenderer ring = NewPlate(root.transform, "Ring", ReEndKit.CutRing, 2);
 
             GameObject textObject = new GameObject("Hp");
             textObject.transform.SetParent(root.transform, false);
             TextMeshPro text = textObject.AddComponent<TextMeshPro>();
+            text.font = ReEndKit.Mono;
+            text.fontStyle = FontStyles.Bold;
             text.alignment = TextAlignmentOptions.Center;
             text.enableAutoSizing = true;
             text.fontSizeMin = 1f;
             text.fontSizeMax = 3.5f;
             text.rectTransform.sizeDelta = new Vector2(0.9f, 0.42f);
-            text.sortingOrder = 2;
+            text.sortingOrder = 3;
 
             Brick brick = root.AddComponent<Brick>();
-            brick.Body = body.GetComponent<SpriteRenderer>();
+            brick.Body = body;
+            brick.Ring = ring;
             brick.HpText = text;
             return SavePrefab(root, "Brick").GetComponent<Brick>();
+        }
+
+        // A sliced sprite child, drawn at the size the owner sets.
+        private static SpriteRenderer NewPlate(Transform parent, string name, Sprite sprite, int order)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            SpriteRenderer renderer = go.AddComponent<SpriteRenderer>();
+            renderer.sprite = sprite;
+            renderer.drawMode = SpriteDrawMode.Sliced;
+            renderer.size = Vector2.one;
+            renderer.sortingOrder = order;
+            return renderer;
+        }
+
+        // A ball: a bright dot, a soft glow behind it and a fading trail line.
+        private static SpriteRenderer BuildBallPrefab()
+        {
+            GameObject go = Shape("Ball", _circle, Vector2.one * 0.3f, Color.white, 4);
+
+            GameObject glow = new GameObject("Glow");
+            glow.transform.SetParent(go.transform, false);
+            SpriteRenderer glowRenderer = glow.AddComponent<SpriteRenderer>();
+            glowRenderer.sprite = ReEndKit.Glow;
+            glowRenderer.color = new Color(1f, 1f, 1f, 0.35f);
+            glowRenderer.sortingOrder = 3;
+            glow.transform.localScale = Vector3.one * 3.5f * _circle.bounds.size.x / ReEndKit.Glow.bounds.size.x;
+
+            TrailRenderer trail = go.AddComponent<TrailRenderer>();
+            trail.sharedMaterial = TrailMaterial();
+            trail.time = 0.28f;
+            trail.minVertexDistance = 0.03f;
+            trail.widthMultiplier = 0.24f;
+            trail.widthCurve = AnimationCurve.Linear(0f, 1f, 1f, 0f);
+            trail.alignment = LineAlignment.View;
+            trail.numCapVertices = 3;
+            trail.sortingOrder = 3;
+            return SavePrefab(go, "Ball").GetComponent<SpriteRenderer>();
+        }
+
+        private static Material TrailMaterial()
+        {
+            const string path = PrefabFolder + "/Trail.mat";
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material != null) return material;
+
+            material = new Material(Shader.Find("Sprites/Default"));
+            AssetDatabase.CreateAsset(material, path);
+            return material;
+        }
+
+        // The ReEnd background: near black canvas, a faint grid over everything, a slightly lighter
+        // field panel with diagonal lines, a warm glow along the top, and yellow corner brackets.
+        private static void BuildBackground(PaddleConfig config)
+        {
+            Transform parent = new GameObject("Background").transform;
+            float half = config.HalfWidth;
+            float top = config.TopY + 0.2f;
+            float bottom = config.MissY - 0.2f;
+            float height = top - bottom;
+            Vector2 center = new Vector2(0f, (top + bottom) * 0.5f);
+
+            Tiled(parent, "Grid", ReEndKit.Grid, new Vector2(0.5f, 0f), new Vector2(60f, 40f), Color.white, -20);
+
+            Plate(parent, "Panel", ReEndKit.Surface0, center, new Vector2(half * 2f, height), -18);
+            Tiled(parent, "Diagonal", ReEndKit.Diagonal, center, new Vector2(half * 2f, height), Color.white, -17);
+
+            GameObject glow = Shape("TopGlow", ReEndKit.Glow, new Vector2(half * 2.8f, 7f), new Color(ReEndKit.Yellow.r, ReEndKit.Yellow.g, ReEndKit.Yellow.b, 0.16f), -16);
+            glow.transform.SetParent(parent, false);
+            glow.transform.position = new Vector3(0f, config.TopY, 0f);
+            GameObject low = Shape("BottomGlow", ReEndKit.Glow, new Vector2(half * 2.4f, 4f), new Color(ReEndKit.Cyan.r, ReEndKit.Cyan.g, ReEndKit.Cyan.b, 0.07f), -16);
+            low.transform.SetParent(parent, false);
+            low.transform.position = new Vector3(0f, config.PaddleY - 0.4f, 0f);
+
+            // Corner brackets.
+            Color bracket = new Color(ReEndKit.Yellow.r, ReEndKit.Yellow.g, ReEndKit.Yellow.b, 0.6f);
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                foreach (float sy in new[] { -1f, 1f })
+                {
+                    Vector2 corner = new Vector2(sx * half, sy > 0f ? top : bottom);
+                    Plate(parent, "BracketH", bracket, corner + new Vector2(-sx * 0.35f, -sy * 0.03f), new Vector2(0.7f, 0.06f), 8);
+                    Plate(parent, "BracketV", bracket, corner + new Vector2(-sx * 0.03f, -sy * 0.35f), new Vector2(0.06f, 0.7f), 8);
+                }
+            }
+        }
+
+        private static void Plate(Transform parent, string name, Color color, Vector2 center, Vector2 size, int order)
+        {
+            GameObject go = Shape(name, _square, size, color, order);
+            go.transform.SetParent(parent, false);
+            go.transform.position = center;
+        }
+
+        private static void Tiled(Transform parent, string name, Sprite sprite, Vector2 center, Vector2 size, Color color, int order)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = center;
+            SpriteRenderer renderer = go.AddComponent<SpriteRenderer>();
+            renderer.sprite = sprite;
+            renderer.drawMode = SpriteDrawMode.Tiled;
+            renderer.size = size;
+            renderer.color = color;
+            renderer.sortingOrder = order;
         }
 
         // Each drop has its own shape and colour: ball = circle, skill = diamond,
@@ -145,18 +271,22 @@ namespace PaddleGame.EditorTools
         private static GameObject[] BuildDropPrefabs()
         {
             GameObject ball = new GameObject("DropBall");
+            Part(ball, ReEndKit.Glow, Vector2.zero, Vector2.one * 1.1f, new Color(0.3f, 0.75f, 1f, 0.4f), 4, 0f);
             Part(ball, _circle, Vector2.zero, new Vector2(0.4f, 0.4f), new Color(0.3f, 0.75f, 1f), 5, 0f);
             Part(ball, _circle, Vector2.zero, new Vector2(0.18f, 0.18f), Color.white, 6, 0f);
 
             GameObject skill = new GameObject("DropSkill");
+            Part(skill, ReEndKit.Glow, Vector2.zero, Vector2.one * 1.1f, new Color(1f, 0.85f, 0.2f, 0.4f), 4, 0f);
             Part(skill, _square, Vector2.zero, new Vector2(0.3f, 0.3f), new Color(1f, 0.85f, 0.2f), 5, 45f);
 
             GameObject health = new GameObject("DropHealth");
+            Part(health, ReEndKit.Glow, Vector2.zero, Vector2.one * 1.1f, new Color(0.3f, 0.95f, 0.4f, 0.4f), 4, 0f);
             Color green = new Color(0.3f, 0.95f, 0.4f);
             Part(health, _square, Vector2.zero, new Vector2(0.42f, 0.14f), green, 5, 0f);
             Part(health, _square, Vector2.zero, new Vector2(0.14f, 0.42f), green, 5, 0f);
 
             GameObject chest = new GameObject("DropChest");
+            Part(chest, ReEndKit.Glow, Vector2.zero, Vector2.one * 1.3f, new Color(1f, 0.65f, 0.1f, 0.4f), 4, 0f);
             Part(chest, _square, new Vector2(0f, -0.04f), new Vector2(0.48f, 0.3f), new Color(0.75f, 0.45f, 0.15f), 5, 0f);
             Part(chest, _square, new Vector2(0f, 0.14f), new Vector2(0.52f, 0.12f), new Color(1f, 0.8f, 0.2f), 6, 0f);
             Part(chest, _square, new Vector2(0f, 0f), new Vector2(0.1f, 0.12f), Color.white, 7, 0f);
@@ -187,6 +317,13 @@ namespace PaddleGame.EditorTools
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             PaddleHud hud = canvas.gameObject.AddComponent<PaddleHud>();
             Transform root = canvas.transform;
+
+            // Faint scanlines over the whole picture, under the HUD panels.
+            Image scan = ReEndKit.Box(root, "Scanlines", Color.white);
+            scan.sprite = ReEndKit.Scanline;
+            scan.type = Image.Type.Tiled;
+            scan.raycastTarget = false;
+            UIFactory.Stretch(scan.rectTransform);
 
             hud.Hud = BuildHudView(root);
 
