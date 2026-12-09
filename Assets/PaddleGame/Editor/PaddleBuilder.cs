@@ -572,8 +572,8 @@ namespace PaddleGame.EditorTools
         // A tall hold-to-move button.
         private static HoldButton Arrow(Transform parent, string name, string label, Vector2 anchor, Vector2 position)
         {
-            Vector2 size = new Vector2(150f, 300f);
-            Button button = ReEndKit.MakeButton(parent, name, label, size, ButtonStyle.Secondary, out TMP_Text text, 90f);
+            Vector2 size = new Vector2(80f, 115f);
+            Button button = ReEndKit.MakeButton(parent, name, label, size, ButtonStyle.Secondary, out TMP_Text text, 52f);
             text.characterSpacing = 0f;
             UIFactory.Anchor((RectTransform)button.transform, anchor, anchor, position, size);
             return button.gameObject.AddComponent<HoldButton>();
@@ -666,16 +666,16 @@ namespace PaddleGame.EditorTools
             UIFactory.Stretch(view.LogText.rectTransform);
 
             // Right: loadout
-            PanelParts loadout = ReEndKit.MakePanel(root, "LoadoutPanel", "LOADOUT", new Vector2(440f, 900f), "DECK");
-            UIFactory.Anchor(loadout.Root, Vector2.one, Vector2.one, new Vector2(-40f, -40f), new Vector2(440f, 900f));
+            PanelParts loadout = ReEndKit.MakePanel(root, "LoadoutPanel", "LOADOUT", new Vector2(520f, 900f), "DECK");
+            UIFactory.Anchor(loadout.Root, Vector2.one, Vector2.one, new Vector2(-40f, -40f), new Vector2(520f, 900f));
             RectTransform l = loadout.Content;
             view.Balls = BuildSection(l, "Balls", 0f, 5);
             view.Skills = BuildSection(l, "Skills", -262f, 5);
             view.Passives = BuildSection(l, "Passives", -524f, 4);
 
             // Left and right arrows in the gaps beside the field, for thumbs.
-            view.Left = Arrow(root, "ArrowLeft", "<", new Vector2(0f, 1f), new Vector2(495f, -640f));
-            view.Right = Arrow(root, "ArrowRight", ">", new Vector2(1f, 1f), new Vector2(-495f, -640f));
+            view.Left = Arrow(root, "ArrowLeft", "<", new Vector2(0f, 1f), new Vector2(565f, -925f));
+            view.Right = Arrow(root, "ArrowRight", ">", new Vector2(1f, 1f), new Vector2(-565f, -925f));
 
             // Bottom left: keys
             TMP_Text keys = ReEndKit.Label(root, "Keys", "MOUSE / A D<pos=58%>MOVE\nESC<pos=58%>PAUSE\n1 2 3<pos=58%>PICK A CARD\nF11<pos=58%>FULLSCREEN",
