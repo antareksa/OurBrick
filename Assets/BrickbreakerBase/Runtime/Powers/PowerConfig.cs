@@ -133,7 +133,7 @@ namespace BrickbreakerBase
         public Color BossChestColor = new Color(1f, 0.84f, 0.1f, 1f);
         /// <summary>The chest never grants a card below this rarity.</summary>
         public Rarity BossChestMinRarity = Rarity.Uncommon;
-        public string BossChestText = "POWER CHEST: {0} ({1})";
+        public string BossChestText = "POWER CHEST\n{0}\n({1})";
         public string BossWarningText = "BOSS REACHES YOU IN {0} WAVES";
         public string BossWarningNextText = "BOSS HITS YOU NEXT WAVE";
         public Color BossWarningColor = new Color(1f, 0.35f, 0.3f, 1f);

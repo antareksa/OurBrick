@@ -394,7 +394,9 @@ namespace BrickbreakerBase
             go.transform.position = position + Vector3.up * 0.5f;
             TextMeshPro text = go.AddComponent<TextMeshPro>();
             text.text = string.Format(gm.Config.BossChestText, offer.Definition.Name, offer.Rarity);
-            text.fontSize = 3f;
+            text.fontSize = 2.2f;
+            text.rectTransform.sizeDelta = new Vector2(4.5f, 2f);
+            text.enableWordWrapping = true;
             text.alignment = TextAlignmentOptions.Center;
             text.color = gm.Config.BossChestColor;
             text.sortingOrder = 20;
