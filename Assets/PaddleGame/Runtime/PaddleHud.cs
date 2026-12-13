@@ -584,7 +584,12 @@ namespace PaddleGame
                 float y = reveal != null ? reveal.Base.y : rect.anchoredPosition.y;
                 Vector2 place = new Vector2((i - (visible - 1) * 0.5f) * step, y);
                 rect.anchoredPosition = place;
-                if (reveal != null) reveal.Play(place);
+                if (reveal != null)
+                {
+                    // However many cards there are, the last one starts rising within 0.4 s.
+                    reveal.Delay = i * Mathf.Min(0.12f, 0.4f / Mathf.Max(1, visible - 1));
+                    reveal.Play(place);
+                }
             }
         }
 
