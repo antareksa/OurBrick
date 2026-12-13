@@ -53,8 +53,8 @@ namespace PaddleGame
         public float DropFallSpeed = 2.5f;
         public float BallDropWeight = 18f;
         public float SkillDropWeight = 14f;
-        public float HealthDropWeight = 0.5f;
-        public float ChestDropWeight = 1.5f;
+        public float HealthDropWeight = 0.4f;
+        public float ChestDropWeight = 0.8f;
         [Tooltip("After this many destroyed bricks with no Ball drop, the next drop is a Ball.")]
         public int BallPityBricks = 20;
         [Tooltip("Chance of a chest upgrading 1, 2 or 3 things.")]

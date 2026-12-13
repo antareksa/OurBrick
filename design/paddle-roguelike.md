@@ -81,10 +81,10 @@ paddle or lose it.
 
 | Drop | Effect | Share of drops *(placeholder)* |
 |---|---|---|
-| Ball | Adds a random deck ball to play | 92% |
+| Ball | Adds a random deck ball to play | 94% |
 | Skill | *(removed: skills come from the skill meter)* | 0% |
-| HP | Heals to full (rare) | 3% |
-| Chest | Upgrades 1 to 3 owned balls or skills (rare) | 5% |
+| HP | Heals to full (rare) | 2% |
+| Chest | Upgrades 1 to 3 owned balls or skills (rare) | 4% |
 
 - Each drop has its own shape and colour.
 - Drop pity: if no Ball drop has appeared for 20 bricks *(placeholder)*, the next drop is a Ball.

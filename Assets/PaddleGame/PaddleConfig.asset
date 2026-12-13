@@ -39,8 +39,8 @@ MonoBehaviour:
   DropFallSpeed: 2.5
   BallDropWeight: 18
   SkillDropWeight: 14
-  HealthDropWeight: 0.5
-  ChestDropWeight: 1.5
+  HealthDropWeight: 0.4
+  ChestDropWeight: 0.8
   BallPityBricks: 20
   ChestUpgradeWeights:
   - 70
