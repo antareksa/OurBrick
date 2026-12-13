@@ -6,7 +6,7 @@ namespace PaddleGame
     public enum BallType { Normal, Bomb, Lightning, Fire, Pierce, Split, Charge, Gambler, Vampire, Satellite, Rubber, Virus }
     public enum SkillType { Laser, Meteor, Wide, Freeze, SafetyFloor, Multiball, Rewind, Sweep, ChainMark, Minefield, PaddleBlast }
     public enum ComboType { Napalm, Thunderclap, Conduction, EmberTrail, Firestorm, Demolition }
-    public enum DropType { Ball, Skill, Health, Chest }
+    public enum DropType { Ball, Skill, Health, Chest, Coin }
     public enum PassiveType { SweetSpot, ComboHeat, Split, WallCharge, Echo, ChainReaction }
 
     /// <summary>One card offered when the EXP bar fills: a ball or a skill to add to its deck.</summary>
@@ -69,6 +69,10 @@ namespace PaddleGame
 
         public IReadOnlyList<BallType> Balls => _balls;
         public IReadOnlyList<SkillType> Skills => _skills;
+        public int BallLimit { get; private set; }
+        public int SkillLimit { get; private set; }
+        private int _ballSlotsBought;
+        private int _skillSlotsBought;
         public int Xp { get; private set; }
         public int Level { get; private set; } = 1;
         public int PendingBoons { get; private set; }
@@ -91,12 +95,30 @@ namespace PaddleGame
             for (int i = 0; i < _config.StartingNormalBalls; i++) _balls.Add(BallType.Normal);
             for (int i = 0; i < _ballLevels.Length; i++) _ballLevels[i] = 1;
             for (int i = 0; i < _skillLevels.Length; i++) _skillLevels[i] = 1;
+            BallLimit = SkillLimit = _config.DeckLimit;
+            _ballSlotsBought = _skillSlotsBought = 0;
             Xp = 0;
             Level = 1;
             PendingBoons = 0;
             _passives.Clear();
             for (int i = 0; i < _passiveLevels.Length; i++) _passiveLevels[i] = 0;
             PendingPassives = 0;
+            Version++;
+        }
+
+        public int Limit(bool skills) => skills ? SkillLimit : BallLimit;
+
+        /// <summary>Coin price of the next slot for that deck; -1 once the deck is at its largest.</summary>
+        public int SlotCost(bool skills)
+        {
+            if (Limit(skills) >= _config.MaxDeckLimit) return -1;
+            return _config.SlotCostBase + _config.SlotCostStep * (skills ? _skillSlotsBought : _ballSlotsBought);
+        }
+
+        public void AddSlot(bool skills)
+        {
+            if (skills) { SkillLimit++; _skillSlotsBought++; }
+            else { BallLimit++; _ballSlotsBought++; }
             Version++;
         }
 
@@ -196,13 +218,40 @@ namespace PaddleGame
         }
 
         /// <summary>Adds the card. Returns true when that deck is now over its limit and one must be removed.</summary>
+        /// <summary>A new random card that is not among the given ones; false when the pool is empty.</summary>
+        public bool RollBoonExcept(IList<Boon> exclude, out Boon boon)
+        {
+            List<Boon> pool = new List<Boon>();
+            for (int i = 0; i < BallNames.Length; i++) pool.Add(new Boon { IsSkill = false, Type = i });
+            for (int i = 0; i < SkillNames.Length; i++) pool.Add(new Boon { IsSkill = true, Type = i });
+            pool.RemoveAll(b => exclude.Contains(b));
+            boon = pool.Count > 0 ? pool[Random.Range(0, pool.Count)] : default;
+            return pool.Count > 0;
+        }
+
+        /// <summary>A new random passive that is not among the given ones, following the same slot rules as RollPassives.</summary>
+        public bool RollPassiveExcept(IList<PassiveType> exclude, out PassiveType passive)
+        {
+            bool full = _passives.Count >= _config.MaxPassives;
+            List<PassiveType> pool = new List<PassiveType>();
+            for (int i = 0; i < PassiveNames.Length; i++)
+            {
+                PassiveType type = (PassiveType)i;
+                if (_passiveLevels[i] >= _config.MaxPassiveLevel || exclude.Contains(type)) continue;
+                if (full && !_passives.Contains(type)) continue;
+                pool.Add(type);
+            }
+            passive = pool.Count > 0 ? pool[Random.Range(0, pool.Count)] : default;
+            return pool.Count > 0;
+        }
+
         public bool Take(Boon boon)
         {
             PendingBoons = Mathf.Max(0, PendingBoons - 1);
             if (boon.IsSkill) _skills.Add((SkillType)boon.Type);
             else _balls.Add((BallType)boon.Type);
             Version++;
-            return (boon.IsSkill ? _skills.Count : _balls.Count) > _config.DeckLimit;
+            return (boon.IsSkill ? _skills.Count : _balls.Count) > Limit(boon.IsSkill);
         }
 
         public void Remove(bool skillDeck, int index)

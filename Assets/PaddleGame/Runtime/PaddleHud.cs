@@ -22,6 +22,9 @@ namespace PaddleGame
         /// <summary>The colour block in the card art and the stripe along the top.</summary>
         public Image Accent;
         public Image Stripe;
+        /// <summary>Buys a new card in this one's place (choice screens only).</summary>
+        public Button Reroll;
+        public TMP_Text RerollText;
     }
 
     /// <summary>The toast colours: a semantic colour per kind of notice.</summary>
@@ -63,6 +66,7 @@ namespace PaddleGame
         public TMP_Text XpLabel;
         public TMP_Text XpValue;
         public TMP_Text PhaseText;
+        public TMP_Text CoinText;
         public TMP_Text TimeText;
         public HudSection Balls;
         public HudSection Skills;
@@ -109,12 +113,21 @@ namespace PaddleGame
 
         public GameObject BoonPanel;
         public HudCard[] BoonCards;
+        public TMP_Text BoonSubtitle;
+        public Button BuyBallSlot;
+        public TMP_Text BuyBallSlotText;
+        public Button BuySkillSlot;
+        public TMP_Text BuySkillSlotText;
 
         public GameObject PassivePanel;
         public HudCard[] PassiveCards;
+        public TMP_Text PassiveSubtitle;
+        public TMP_Text PassiveTitle;
 
         public GameObject RemovePanel;
         public TMP_Text RemoveTitle;
+        public Button RemoveBuy;
+        public TMP_Text RemoveBuyText;
         public HudCard[] RemoveCards;
 
         public GameObject PausePanel;
@@ -189,12 +202,17 @@ namespace PaddleGame
             {
                 int index = i;
                 BoonCards[i].Button.onClick.AddListener(() => game.PickBoon(index));
+                BoonCards[i].Reroll.onClick.AddListener(() => game.RerollBoon(index));
             }
             for (int i = 0; i < PassiveCards.Length; i++)
             {
                 int index = i;
                 PassiveCards[i].Button.onClick.AddListener(() => game.PickPassive(index));
+                PassiveCards[i].Reroll.onClick.AddListener(() => game.RerollPassive(index));
             }
+            BuyBallSlot.onClick.AddListener(() => game.BuySlot(false));
+            BuySkillSlot.onClick.AddListener(() => game.BuySlot(true));
+            RemoveBuy.onClick.AddListener(() => game.BuySlot(game.RemovingSkill));
             for (int i = 0; i < RemoveCards.Length; i++)
             {
                 int index = i;
@@ -268,7 +286,7 @@ namespace PaddleGame
         }
 
         /// <summary>Shows the screen that belongs to the current run state.</summary>
-        public void ShowState()
+        public void ShowState(bool animate = true)
         {
             RunState state = _game.State;
             StartPanel.SetActive(state == RunState.Start);
@@ -282,8 +300,8 @@ namespace PaddleGame
             if (chestOpening) Chest.Begin(_game);
             OverPanel.SetActive(state == RunState.GameOver);
 
-            if (state == RunState.ChoosingBoon) ShowBoons();
-            if (state == RunState.ChoosingPassive) ShowPassives();
+            if (state == RunState.ChoosingBoon) ShowBoons(animate);
+            if (state == RunState.ChoosingPassive) ShowPassives(animate);
             if (state == RunState.Removing) ShowRemove();
             if (state == RunState.Playing && _game.Elapsed <= 0f) { _messageTime = 0f; _deckVersion = -1; _activeCombos.Clear(); ClearLog(); }
         }
@@ -330,7 +348,7 @@ namespace PaddleGame
 
         // ---- Choice screens ----
 
-        private void ShowBoons()
+        private void ShowBoons(bool animate)
         {
             Loadout loadout = _game.Loadout;
             for (int i = 0; i < BoonCards.Length; i++)
@@ -348,11 +366,12 @@ namespace PaddleGame
                 card.Tag.text = (boon.IsSkill ? "SKILL" : "BALL") + "  /  LV " + level + "  /  IN DECK " + owned;
                 Tint(card, boon.IsSkill ? SkillColor : PaddleGameController.BallColors[boon.Type]);
             }
-            CenterRow(BoonCards, Mathf.Min(BoonCards.Length, _game.Offers.Count));
+            if (animate) CenterRow(BoonCards, Mathf.Min(BoonCards.Length, _game.Offers.Count));
         }
 
-        private void ShowPassives()
+        private void ShowPassives(bool animate)
         {
+            PassiveTitle.text = _game.StartingPick ? "CHOOSE A PASSIVE" : "TARGET ELIMINATED";
             for (int i = 0; i < PassiveCards.Length; i++)
             {
                 HudCard card = PassiveCards[i];
@@ -367,7 +386,7 @@ namespace PaddleGame
                 card.Tag.text = level == 0 ? "PASSIVE  /  NEW" : "PASSIVE  /  LV " + level + " > " + (level + 1);
                 Tint(card, PassiveColor);
             }
-            CenterRow(PassiveCards, Mathf.Min(PassiveCards.Length, _game.PassiveOffers.Count));
+            if (animate) CenterRow(PassiveCards, Mathf.Min(PassiveCards.Length, _game.PassiveOffers.Count));
         }
 
         // What the passive does at the given level.
@@ -477,6 +496,7 @@ namespace PaddleGame
             view.XpLabel.text = "LV " + loadout.Level;
             view.XpValue.text = loadout.Xp + " / " + needed;
             view.PhaseText.text = "PHASE " + _game.Phase;
+            view.CoinText.text = "COIN " + _game.Coins;
             view.TimeText.text = Clock(_game.Elapsed);
 
             if (view.StatusLight != null)
@@ -489,13 +509,14 @@ namespace PaddleGame
             if (_deckVersion != loadout.Version)
             {
                 _deckVersion = loadout.Version;
-                FillDeck(view.Balls, "BALLS", loadout.Balls.Count, config.DeckLimit, false);
-                FillDeck(view.Skills, "SKILLS", loadout.Skills.Count, config.DeckLimit, true);
+                FillDeck(view.Balls, "BALLS", loadout.Balls.Count, loadout.BallLimit, false);
+                FillDeck(view.Skills, "SKILLS", loadout.Skills.Count, loadout.SkillLimit, true);
                 FillPassives(view.Passives, config.MaxPassives);
             }
 
             RefreshSkillMeter(config);
             RefreshCombos(loadout);
+            RefreshShop();
 
             _text.Clear();
             if (_game.BlastTime > 0f) _text.Append("BLAST ").Append(Mathf.CeilToInt(_game.BlastTime)).Append("s   ");
@@ -514,6 +535,49 @@ namespace PaddleGame
                 Log("DAT", "Level " + level + " reached", Tone.Info);
             }
             DrawLog();
+        }
+
+        // The price tags and what can be afforded on the choice screens, updated as coins arrive.
+        private void RefreshShop()
+        {
+            RunState state = _game.State;
+            int coins = _game.Coins;
+            if (state == RunState.ChoosingBoon)
+            {
+                BoonSubtitle.text = "Select one card to add to the deck.   <color=#FFD429>COIN " + coins + "</color>";
+                string price = _game.RerollCost.ToString();
+                foreach (HudCard card in BoonCards)
+                {
+                    card.RerollText.text = "REROLL  " + price;
+                    card.Reroll.interactable = coins >= _game.RerollCost;
+                }
+                SlotButton(BuyBallSlot, BuyBallSlotText, "BALL", false, coins);
+                SlotButton(BuySkillSlot, BuySkillSlotText, "SKILL", true, coins);
+            }
+            else if (state == RunState.ChoosingPassive)
+            {
+                bool start = _game.StartingPick;
+                PassiveSubtitle.text = (start ? "Pick your first passive. Each card can be rerolled once, free." : "Select a passive.") +
+                    (start ? "" : "   <color=#FFD429>COIN " + coins + "</color>");
+                for (int i = 0; i < PassiveCards.Length; i++)
+                {
+                    HudCard card = PassiveCards[i];
+                    bool used = start && _game.StartRerolled(i);
+                    card.RerollText.text = start ? (used ? "REROLLED" : "REROLL  FREE") : "REROLL  " + _game.RerollCost;
+                    card.Reroll.interactable = start ? !used : coins >= _game.RerollCost;
+                }
+            }
+            else if (state == RunState.Removing)
+            {
+                SlotButton(RemoveBuy, RemoveBuyText, _game.RemovingSkill ? "SKILL" : "BALL", _game.RemovingSkill, coins);
+            }
+        }
+
+        private void SlotButton(Button button, TMP_Text text, string deck, bool skills, int coins)
+        {
+            int cost = _game.Loadout.SlotCost(skills);
+            text.text = cost < 0 ? deck + " DECK MAX" : "+1 " + deck + " SLOT  " + cost;
+            button.interactable = cost >= 0 && coins >= cost;
         }
 
         private readonly System.Collections.Generic.HashSet<int> _activeCombos = new System.Collections.Generic.HashSet<int>();
@@ -579,7 +643,8 @@ namespace PaddleGame
             Loadout loadout = _game.Loadout;
             Heading(section, title, count, limit);
             int row = 0;
-            for (int type = 0; type < 5 && row < section.Rows.Length; type++)
+            int kinds = skills ? Loadout.SkillNames.Length : Loadout.BallNames.Length;
+            for (int type = 0; type < kinds && row < section.Rows.Length; type++)
             {
                 int copies = Count(new Boon { IsSkill = skills, Type = type });
                 if (copies == 0) continue;

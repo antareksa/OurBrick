@@ -117,6 +117,26 @@ namespace PaddleGame
         public int SplitBallHits = 3;
         public int SplitBallHitsPerLevel = 1;
 
+        [Header("Coins")]
+        [Tooltip("Chance a broken brick also drops a coin.")]
+        [Range(0f, 1f)] public float CoinDropChance = 0.12f;
+        public int CoinMin = 1;
+        public int CoinMax = 5;
+        [Tooltip("A big brick drops this many coins when it breaks.")]
+        public int BossCoinCount = 4;
+        public int BossCoinMin = 5;
+        public int BossCoinMax = 10;
+
+        [Header("Shop (level-up screens)")]
+        public int RerollBaseCost = 5;
+        [Tooltip("Each reroll on the same screen costs this much more.")]
+        public int RerollCostStep = 5;
+        [Tooltip("Most cards a deck can ever hold after buying slots.")]
+        public int MaxDeckLimit = 7;
+        public int SlotCostBase = 40;
+        [Tooltip("Each slot already bought makes the next one cost this much more.")]
+        public int SlotCostStep = 30;
+
         [Header("Charge ball")]
         [Tooltip("Each wall bounce since the last paddle touch adds 1 damage, up to this (level 1).")]
         public int ChargeCap = 4;

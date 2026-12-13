@@ -170,3 +170,8 @@ A boon with a downside, taken for a stronger upside. Notes only for now:
 - Slow charge: skills do double damage, but the skill meter needs twice the bricks.
 - Heavy paddle: the paddle is 25% wider, but moves slower.
 - Hungry bricks: bricks have +1 HP, but give double EXP.
+
+## Coins and the shop
+- Bricks drop coins (12% chance, 1 to 5 each); a big brick drops 4 coins worth 5 to 10. Collect them with the paddle like any drop. The count shows beside the clock.
+- **Reroll:** every card on a level-up or passive screen has its own REROLL button. It replaces only that card. The price starts at 5 and rises by 5 with each reroll on the same screen, and resets on the next screen.
+- **Deck slots:** the level-up screen and the Deck Full screen have +1 BALL SLOT / +1 SKILL SLOT buttons. The first slot costs 40, each later one 30 more, up to 7 cards per deck. Buying a slot on the Deck Full screen means nothing has to be removed.

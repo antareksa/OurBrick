@@ -264,10 +264,17 @@ namespace PaddleGame.EditorTools
             Part(chest, _square, new Vector2(0f, 0.14f), new Vector2(0.52f, 0.12f), new Color(1f, 0.8f, 0.2f), 6, 0f);
             Part(chest, _square, new Vector2(0f, 0f), new Vector2(0.1f, 0.12f), Color.white, 7, 0f);
 
+            GameObject coin = new GameObject("DropCoin");
+            Color gold = new Color(1f, 0.83f, 0.16f);
+            Part(coin, ReEndKit.Glow, Vector2.zero, Vector2.one * 0.9f, new Color(1f, 0.83f, 0.16f, 0.4f), 4, 0f);
+            Part(coin, _circle, Vector2.zero, new Vector2(0.34f, 0.34f), gold, 5, 0f);
+            Part(coin, _circle, Vector2.zero, new Vector2(0.22f, 0.22f), new Color(1f, 0.93f, 0.55f), 6, 0f);
+            Part(coin, _square, Vector2.zero, new Vector2(0.06f, 0.14f), new Color(0.75f, 0.55f, 0.05f), 7, 0f);
+
             return new[]
             {
                 SavePrefab(ball, "DropBall"), SavePrefab(skill, "DropSkill"),
-                SavePrefab(health, "DropHealth"), SavePrefab(chest, "DropChest"),
+                SavePrefab(health, "DropHealth"), SavePrefab(chest, "DropChest"), SavePrefab(coin, "DropCoin"),
             };
         }
 
@@ -315,14 +322,19 @@ namespace PaddleGame.EditorTools
 
             // Boon (level up)
             PanelParts boon = Overlay(root, "Boon", "LEVEL UP", new Vector2(1640f, 800f), "PICK ONE");
-            Subtitle(boon.Content, "Select one card to add to the deck.");
+            hud.BoonSubtitle = Subtitle(boon.Content, "Select one card to add to the deck.");
             hud.BoonCards = BuildCards(boon.Content, 3, new Vector2(480f, 560f), 70f, 510f, false);
+            foreach (HudCard card in hud.BoonCards) AddReroll(card, 480f);
+            hud.BuySkillSlot = SlotButton(boon.Content, "BuySkillSlot", 0f, out hud.BuySkillSlotText);
+            hud.BuyBallSlot = SlotButton(boon.Content, "BuyBallSlot", -340f, out hud.BuyBallSlotText);
             hud.BoonPanel = boon.Root.parent.gameObject;
 
             // Passive (after a big brick)
             PanelParts passive = Overlay(root, "Passive", "TARGET ELIMINATED", new Vector2(1640f, 800f), "PASSIVE");
-            Subtitle(passive.Content, "Select a passive. Capacity: 4.");
+            hud.PassiveSubtitle = Subtitle(passive.Content, "Select a passive.");
             hud.PassiveCards = BuildCards(passive.Content, 3, new Vector2(480f, 560f), 70f, 510f, false);
+            foreach (HudCard card in hud.PassiveCards) AddReroll(card, 480f);
+            hud.PassiveTitle = passive.Title;
             hud.PassivePanel = passive.Root.parent.gameObject;
 
             // Remove (one slot more than the deck limit; spare ones stay hidden)
@@ -330,7 +342,9 @@ namespace PaddleGame.EditorTools
             remove.Light.color = ReEndKit.Orange;
             hud.RemoveTitle = ReEndKit.Label(remove.Content, "Subtitle", "", 38f, ReEndKit.Text, TextAlignmentOptions.TopLeft, false, 3f, true);
             UIFactory.SetAnchors(hud.RemoveTitle.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -130f), Vector2.zero);
-            hud.RemoveCards = BuildCards(remove.Content, 6, new Vector2(270f, 440f), 150f, 280f, true);
+            hud.RemoveCards = BuildCards(remove.Content, 8, new Vector2(204f, 400f), 150f, 212f, true);
+            hud.RemoveBuy = ReEndKit.MakeButton(remove.Content, "BuySlot", "", new Vector2(480f, 64f), ButtonStyle.Secondary, out hud.RemoveBuyText, 26f);
+            UIFactory.Anchor((RectTransform)hud.RemoveBuy.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 20f), new Vector2(480f, 64f));
             hud.RemovePanel = remove.Root.parent.gameObject;
 
             // Pause
@@ -541,10 +555,27 @@ namespace PaddleGame.EditorTools
             return panel;
         }
 
-        private static void Subtitle(RectTransform content, string text)
+        private static TMP_Text Subtitle(RectTransform content, string text)
         {
             TMP_Text label = ReEndKit.Label(content, "Subtitle", text, 28f, ReEndKit.Muted, TextAlignmentOptions.TopLeft, true);
             UIFactory.SetAnchors(label.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -56f), Vector2.zero);
+            return label;
+        }
+
+        // A small REROLL button inside the bottom of a card; it buys a new card in this one's place.
+        private static void AddReroll(HudCard card, float cardWidth)
+        {
+            Vector2 size = new Vector2(cardWidth - 60f, 58f);
+            card.Reroll = ReEndKit.MakeButton(card.Button.transform, "Reroll", "REROLL", size, ButtonStyle.Secondary, out card.RerollText, 24f);
+            UIFactory.Anchor((RectTransform)card.Reroll.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), size);
+        }
+
+        private static Button SlotButton(RectTransform content, string name, float x, out TMP_Text text)
+        {
+            Vector2 size = new Vector2(330f, 50f);
+            Button button = ReEndKit.MakeButton(content, name, "", size, ButtonStyle.Secondary, out text, 22f);
+            UIFactory.Anchor((RectTransform)button.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(x, 0f), size);
+            return button;
         }
 
         // A row of cards centred in the content area, one step apart. `top` is the gap under the content's top edge.
@@ -592,10 +623,10 @@ namespace PaddleGame.EditorTools
 
             for (int i = 0; i < rows; i++)
             {
-                float y = yTop - 50f - i * 40f;
+                float y = yTop - 50f - i * 34f;
                 HudRow row = new HudRow();
                 RectTransform rect = UIFactory.CreateRect(name + "Row" + i, parent);
-                Top(rect, 0f, 1f, 0f, 0f, y, y - 38f);
+                Top(rect, 0f, 1f, 0f, 0f, y, y - 32f);
                 row.Root = rect.gameObject;
                 Image bullet = ReEndKit.Diamond(rect, "Bullet", 9f, ReEndKit.Yellow);
                 bullet.raycastTarget = false;
@@ -628,7 +659,9 @@ namespace PaddleGame.EditorTools
             view.PhaseText = ReEndKit.Label(c, "Phase", "PHASE 1", 52f, ReEndKit.Yellow, TextAlignmentOptions.MidlineLeft, false, 5f, true);
             Top(view.PhaseText.rectTransform, 0f, 1f, 0f, 0f, 0f, -70f);
             view.TimeText = ReEndKit.Label(c, "Time", "00:00", 38f, ReEndKit.Text, TextAlignmentOptions.MidlineLeft, true);
-            Top(view.TimeText.rectTransform, 0f, 1f, 0f, 0f, -72f, -122f);
+            Top(view.TimeText.rectTransform, 0f, 0.5f, 0f, 0f, -72f, -122f);
+            view.CoinText = ReEndKit.Label(c, "Coins", "COIN 0", 30f, ReEndKit.Yellow, TextAlignmentOptions.MidlineRight, false, 2f, true);
+            Top(view.CoinText.rectTransform, 0.5f, 1f, 0f, 0f, -72f, -122f);
 
             // A tech glow rule under the clock.
             Image rule = ReEndKit.TechDivider(c, "Rule");
@@ -689,9 +722,9 @@ namespace PaddleGame.EditorTools
             PanelParts loadout = ReEndKit.MakePanel(root, "LoadoutPanel", "LOADOUT", new Vector2(520f, 900f), "DECK");
             UIFactory.Anchor(loadout.Root, Vector2.one, Vector2.one, new Vector2(-40f, -90f), new Vector2(520f, 900f));
             RectTransform l = loadout.Content;
-            view.Balls = BuildSection(l, "Balls", 0f, 5);
-            view.Skills = BuildSection(l, "Skills", -262f, 5);
-            view.Passives = BuildSection(l, "Passives", -524f, 4);
+            view.Balls = BuildSection(l, "Balls", 0f, 7);
+            view.Skills = BuildSection(l, "Skills", -296f, 7);
+            view.Passives = BuildSection(l, "Passives", -592f, 4);
 
             // Left and right arrows in the gaps beside the field, for thumbs.
             view.Left = Arrow(root, "ArrowLeft", "<", new Vector2(0f, 1f), new Vector2(575f, -950f));

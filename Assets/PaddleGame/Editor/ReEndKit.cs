@@ -16,6 +16,7 @@ namespace PaddleGame.EditorTools
         public RectTransform HeaderRight;
         public Image Light;
         public TMP_Text Status;
+        public TMP_Text Title;
     }
 
     /// <summary>
@@ -251,6 +252,7 @@ namespace PaddleGame.EditorTools
             UIFactory.SetAnchors(rule.rectTransform, Vector2.zero, new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, 2f));
 
             TMP_Text titleText = Label(header.transform, "Title", title, titleSize, Text, TextAlignmentOptions.MidlineLeft, false, 8f, true);
+            parts.Title = titleText;
             UIFactory.SetAnchors(titleText.rectTransform, Vector2.zero, Vector2.one, new Vector2(28f, 0f), new Vector2(size.x < 500f ? -190f : -280f, 0f));
 
             RectTransform right = UIFactory.CreateRect("HeaderRight", header.transform);

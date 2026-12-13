@@ -57,6 +57,11 @@ namespace PaddleGame
         public SkillType NextSkill { get; private set; }
         public IReadOnlyList<Boon> Offers => _offers;
         public bool RemovingSkill { get; private set; }
+        /// <summary>Coins picked up this run; spent on rerolls and deck slots at the choice screens.</summary>
+        public int Coins { get; private set; }
+        /// <summary>Rerolls bought on the choice screen that is open; each one costs more.</summary>
+        public int RerollsThisScreen { get; private set; }
+        public int RerollCost => Config.RerollBaseCost + Config.RerollCostStep * RerollsThisScreen;
         public IReadOnlyList<PassiveType> PassiveOffers => _passiveOffers;
         /// <summary>One big brick killed ends one phase.</summary>
         public int Phase => BossesDestroyed + 1;
@@ -66,6 +71,9 @@ namespace PaddleGame
         private readonly List<DropState> _drops = new List<DropState>();
         private List<Boon> _offers = new List<Boon>();
         private List<PassiveType> _passiveOffers = new List<PassiveType>();
+        private readonly bool[] _startRerolled = new bool[8];
+        /// <summary>True while the first passive of a run is being picked (free single reroll per card).</summary>
+        public bool StartingPick { get; private set; }
         private SpriteRenderer _sweetMark;
 
         private float _paddleX;
@@ -89,6 +97,7 @@ namespace PaddleGame
         {
             new Color32(77, 168, 218, 255), new Color32(255, 212, 41, 255),
             new Color32(46, 213, 115, 255), new Color32(255, 165, 2, 255),
+            new Color32(255, 212, 41, 255),
         };
         private bool _dragging;
         private float _lastPointerX;
@@ -336,6 +345,8 @@ namespace PaddleGame
             _drops.Clear();
 
             Loadout.Reset();
+            Coins = 0;
+            RerollsThisScreen = 0;
             _pendingChests = 0;
             Hp = Config.MaxHp;
             Elapsed = 0f;
@@ -377,6 +388,70 @@ namespace PaddleGame
                 Resume();
             }
             Hud.ShowState();
+        }
+
+        // ---- The shop on the choice screens: coins buy a new card in place of one, or a bigger deck ----
+
+        public bool Spend(int amount)
+        {
+            if (amount < 0 || Coins < amount) return false;
+            Coins -= amount;
+            return true;
+        }
+
+        /// <summary>Replaces one level-up card with a new one for coins. Only that card changes.</summary>
+        public bool RerollBoon(int index)
+        {
+            if (State != RunState.ChoosingBoon || index < 0 || index >= _offers.Count) return false;
+            if (!Loadout.RollBoonExcept(_offers, out Boon fresh)) return false;
+            if (!Spend(RerollCost)) return false;
+
+            RerollsThisScreen++;
+            _offers[index] = fresh;
+            Hud.ShowState(false);
+            return true;
+        }
+
+        /// <summary>Replaces one passive card. The starting pick is free, but each card can be rerolled once only.</summary>
+        public bool RerollPassive(int index)
+        {
+            if (State != RunState.ChoosingPassive || index < 0 || index >= _passiveOffers.Count) return false;
+            if (!Loadout.RollPassiveExcept(_passiveOffers, out PassiveType fresh)) return false;
+
+            if (StartingPick)
+            {
+                if (_startRerolled[index]) return false;
+                _startRerolled[index] = true;
+            }
+            else
+            {
+                if (!Spend(RerollCost)) return false;
+                RerollsThisScreen++;
+            }
+            _passiveOffers[index] = fresh;
+            Hud.ShowState(false);
+            return true;
+        }
+
+        public bool StartRerolled(int index) => index >= 0 && index < _startRerolled.Length && _startRerolled[index];
+
+        /// <summary>Buys one more slot for the ball or skill deck.</summary>
+        public bool BuySlot(bool skills)
+        {
+            if (State != RunState.ChoosingBoon && State != RunState.Removing) return false;
+            int cost = Loadout.SlotCost(skills);
+            if (cost < 0 || !Spend(cost)) return false;
+
+            Loadout.AddSlot(skills);
+            Hud.Log("DAT", (skills ? "Skill" : "Ball") + " deck slot bought", Tone.Brand);
+            // Bought while a card has to be dropped: the new slot makes room for it.
+            if (State == RunState.Removing && RemovingSkill == skills &&
+                (skills ? Loadout.Skills.Count : Loadout.Balls.Count) <= Loadout.Limit(skills))
+            {
+                Resume();
+            }
+            Hud.ShowState();
+            return true;
         }
 
         public void RemoveCopy(int index)
@@ -430,6 +505,7 @@ namespace PaddleGame
                 _passiveOffers = Loadout.RollPassives();
                 if (_passiveOffers.Count > 0)
                 {
+                    RerollsThisScreen = 0;
                     State = RunState.ChoosingPassive;
                     return true;
                 }
@@ -448,6 +524,7 @@ namespace PaddleGame
 
         private void OpenBoons()
         {
+            RerollsThisScreen = 0;
             _offers = Loadout.RollBoons();
             State = RunState.ChoosingBoon;
         }
@@ -663,6 +740,10 @@ namespace PaddleGame
                 _nextBossTime = Elapsed + Config.BossInterval;
                 Loadout.AddPendingPassive();
                 Hud.Message("Phase " + Phase, "", Tone.Brand);
+                for (int i = 0; i < Config.BossCoinCount; i++)
+                {
+                    SpawnDrop(DropType.Coin, at + new Vector2(Random.Range(-0.8f, 0.8f), Random.Range(-0.3f, 0.5f)), Random.Range(Config.BossCoinMin, Config.BossCoinMax + 1));
+                }
             }
             Loadout.AddXp(Config.XpPerBrick);
             RollDrop(brick.transform.position);
@@ -1264,6 +1345,10 @@ namespace PaddleGame
         private void RollDrop(Vector2 position)
         {
             _bricksSinceBallDrop++;
+            if (Random.value < Config.CoinDropChance)
+            {
+                SpawnDrop(DropType.Coin, position + new Vector2(Random.Range(-0.2f, 0.2f), 0f), Random.Range(Config.CoinMin, Config.CoinMax + 1));
+            }
             if (Random.value >= Config.DropChance) return;
 
             DropType type = _bricksSinceBallDrop > Config.BallPityBricks ? DropType.Ball : RandomDropType();
@@ -1284,10 +1369,10 @@ namespace PaddleGame
             return DropType.Chest;
         }
 
-        public void SpawnDrop(DropType type, Vector2 position)
+        public void SpawnDrop(DropType type, Vector2 position, int value = 0)
         {
             GameObject view = Instantiate(DropPrefabs[(int)type], position, DropPrefabs[(int)type].transform.rotation, PieceRoot);
-            _drops.Add(new DropState { Type = type, View = view.transform });
+            _drops.Add(new DropState { Type = type, View = view.transform, Value = value });
         }
 
         private void StepDrops(float dt)
@@ -1305,11 +1390,11 @@ namespace PaddleGame
 
                 _drops.RemoveAt(i);
                 Destroy(drop.View.gameObject);
-                if (caught) Collect(drop.Type);
+                if (caught) Collect(drop.Type, drop.Value);
             }
         }
 
-        public void Collect(DropType type)
+        public void Collect(DropType type, int value = 0)
         {
             Vector2 caughtAt = new Vector2(_paddleX, Config.PaddleY + 0.3f);
             _fx.Burst(caughtAt, DropColors[(int)type], 12, 5f, 0.09f, 0.5f, 6f, 90f, 70f);
@@ -1328,6 +1413,9 @@ namespace PaddleGame
                 case DropType.Health:
                     Hp = Config.MaxHp;
                     Hud.Message("Systems restored", "HP full", Tone.Good);
+                    break;
+                case DropType.Coin:
+                    Coins += Mathf.Max(1, value);
                     break;
                 case DropType.Chest:
                     // The game pauses on the treasure window at the end of this step.

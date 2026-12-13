@@ -39,6 +39,8 @@ namespace PaddleGame
     {
         public Transform View;
         public DropType Type;
+        /// <summary>Coin worth.</summary>
+        public int Value;
     }
 
     /// <summary>A short fading flash or line so effects can be seen. Display only.</summary>
