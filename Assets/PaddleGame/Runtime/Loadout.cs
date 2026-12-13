@@ -3,8 +3,9 @@ using UnityEngine;
 
 namespace PaddleGame
 {
-    public enum BallType { Normal, Bomb, Lightning, Fire, Pierce }
-    public enum SkillType { Laser, Meteor, Wide, Freeze, SafetyFloor }
+    public enum BallType { Normal, Bomb, Lightning, Fire, Pierce, Split }
+    public enum SkillType { Laser, Meteor, Wide, Freeze, SafetyFloor, Multiball, Rewind, Sweep, ChainMark, Minefield, PaddleBlast }
+    public enum ComboType { Napalm, Thunderclap, Conduction, EmberTrail, Firestorm, Demolition }
     public enum DropType { Ball, Skill, Health, Chest }
     public enum PassiveType { SweetSpot, ComboHeat, Split, WallCharge, Echo, ChainReaction }
 
@@ -30,8 +31,31 @@ namespace PaddleGame
 
     public class Loadout
     {
-        public static readonly string[] BallNames = { "Normal", "Bomb", "Lightning", "Fire", "Pierce" };
-        public static readonly string[] SkillNames = { "Laser", "Meteor", "Wide Paddle", "Freeze", "Safety Floor" };
+        public static readonly string[] BallNames = { "Normal", "Bomb", "Lightning", "Fire", "Pierce", "Split" };
+        public static readonly string[] SkillNames =
+        {
+            "Laser", "Meteor", "Wide Paddle", "Freeze", "Safety Floor",
+            "Multiball", "Rewind", "Sweep", "Chain Mark", "Minefield", "Paddle Blast",
+        };
+
+        /// <summary>A combo is on while both of its parts are in the decks.</summary>
+        public struct ComboDef
+        {
+            public string Name;
+            public string Text;
+            public bool AIsSkill; public int A;
+            public bool BIsSkill; public int B;
+        }
+
+        public static readonly ComboDef[] Combos =
+        {
+            new ComboDef { Name = "Napalm", Text = "Bomb blasts set bricks on fire", A = (int)BallType.Bomb, B = (int)BallType.Fire },
+            new ComboDef { Name = "Thunderclap", Text = "Lightning strikes explode", A = (int)BallType.Lightning, B = (int)BallType.Bomb },
+            new ComboDef { Name = "Conduction", Text = "Pierce hits also chain lightning", A = (int)BallType.Lightning, B = (int)BallType.Pierce },
+            new ComboDef { Name = "Ember Trail", Text = "Pierce ignites what it passes", A = (int)BallType.Fire, B = (int)BallType.Pierce },
+            new ComboDef { Name = "Firestorm", Text = "Meteors set bricks on fire", A = (int)BallType.Fire, BIsSkill = true, B = (int)SkillType.Meteor },
+            new ComboDef { Name = "Demolition", Text = "Mines blow up bigger", A = (int)BallType.Bomb, BIsSkill = true, B = (int)SkillType.Minefield },
+        };
 
         public static readonly string[] PassiveNames = { "Sweet Spot", "Combo Heat", "Split", "Wall Charge", "Echo", "Chain Reaction" };
 
@@ -40,8 +64,8 @@ namespace PaddleGame
         private readonly int[] _passiveLevels = new int[6];
         private readonly List<BallType> _balls = new List<BallType>();
         private readonly List<SkillType> _skills = new List<SkillType>();
-        private readonly int[] _ballLevels = new int[5];
-        private readonly int[] _skillLevels = new int[5];
+        private readonly int[] _ballLevels = new int[BallNames.Length];
+        private readonly int[] _skillLevels = new int[SkillNames.Length];
 
         public IReadOnlyList<BallType> Balls => _balls;
         public IReadOnlyList<SkillType> Skills => _skills;
@@ -65,7 +89,8 @@ namespace PaddleGame
             _balls.Clear();
             _skills.Clear();
             for (int i = 0; i < _config.StartingNormalBalls; i++) _balls.Add(BallType.Normal);
-            for (int i = 0; i < 5; i++) _ballLevels[i] = _skillLevels[i] = 1;
+            for (int i = 0; i < _ballLevels.Length; i++) _ballLevels[i] = 1;
+            for (int i = 0; i < _skillLevels.Length; i++) _skillLevels[i] = 1;
             Xp = 0;
             Level = 1;
             PendingBoons = 0;
@@ -115,6 +140,17 @@ namespace PaddleGame
             if (!_passives.Contains(type)) _passives.Add(type);
             _passiveLevels[(int)type] = Mathf.Min(_config.MaxPassiveLevel, _passiveLevels[(int)type] + 1);
             Version++;
+        }
+
+        public bool Has(BallType type) => _balls.Contains(type);
+        public bool Has(SkillType type) => _skills.Contains(type);
+
+        public bool ComboActive(ComboType combo)
+        {
+            ComboDef def = Combos[(int)combo];
+            bool a = def.AIsSkill ? Has((SkillType)def.A) : Has((BallType)def.A);
+            bool b = def.BIsSkill ? Has((SkillType)def.B) : Has((BallType)def.B);
+            return a && b;
         }
 
         public int BallLevel(BallType type) => _ballLevels[(int)type];

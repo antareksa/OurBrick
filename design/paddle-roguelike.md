@@ -35,11 +35,16 @@ survive as the bricks keep coming. The run is endless; it ends when HP reaches 0
 | Lightning | Chains to nearby bricks | Damage, number of chains |
 | Fire | Burns bricks over time | Burn damage, burn time |
 | Pierce | Passes through bricks | Damage, bricks pierced |
+| Split | Every time it touches the paddle it throws 2 copies (+1 every 2 levels). A copy vanishes after 3 brick hits and costs no HP if lost | Damage, copy hits (+1 each level) |
 
 ## Skills and skill deck
-Skills work like balls: you have a skill deck, and more copies of a skill make it trigger more often.
-A Skill drop triggers one skill picked at random from that deck. You start with none, and Skill drops
-do not appear until you have one. The skill deck also holds at most 5 *(placeholder)*.
+Skills work like balls: you have a skill deck, and more copies of a skill make it more likely to be picked.
+You start with none. The skill deck also holds at most 5 *(placeholder)*.
+
+**Skill meter.** Skills are no longer dropped. Every brick you break charges a skill meter *(12 bricks,
+placeholder)*. When it is full, the next skill is picked at random from the deck, shown in the HUD
+("NEXT ..."), and waits: you fire it when you want with SPACE / E or the SKILL button. The meter does
+not charge again until it is fired. Echo still can fire a skill twice.
 
 | Skill | Type | Effect | Chest upgrade makes stronger |
 |---|---|---|---|
@@ -48,9 +53,27 @@ do not appear until you have one. The skill deck also holds at most 5 *(placehol
 | Wide paddle | Timed | Wider paddle | Width, duration |
 | Freeze | Timed | Bricks stop moving | Duration |
 | Safety floor | Timed | Balls cannot be missed | Duration |
+| Multiball | One shot | Launches 3 extra balls (from the deck) at once | Number of balls |
+| Rewind | One shot | Pushes all bricks back up 1.5 rows (stops at the top wall) | Rows |
+| Sweep | One shot | A beam hits the row of bricks nearest the paddle | Damage, rows (one more every 2 levels) |
+| Chain Mark | One shot | Marks 5 random bricks (purple ring); when one breaks the other marked bricks take 2 damage | Marks, damage |
+| Minefield | One shot | Plants 4 mines on random bricks (orange ring); a mined brick explodes when it breaks | Mines, damage |
+| Paddle blast | Timed | Every ball that touches the paddle fires a shockwave up its column | Damage, duration |
 
 - Catching a one-shot skill again just fires it again.
 - Catching a timed skill while it is running adds time.
+
+## Combos
+A combo switches on while both of its parts are in the decks (any copies). It shows in the HUD and the log.
+
+| Combo | Parts | Effect |
+|---|---|---|
+| Napalm | Bomb + Fire | Bomb blasts also set the bricks they hit on fire |
+| Thunderclap | Lightning + Bomb | Every lightning strike explodes |
+| Conduction | Lightning + Pierce | Pierce hits also chain lightning to 2 bricks |
+| Ember Trail | Fire + Pierce | Pierce ignites every brick it passes through |
+| Firestorm | Fire + Meteor | Meteors set the bricks around the target on fire |
+| Demolition | Bomb + Minefield | Mines explode 50% wider |
 
 ## Drops
 A destroyed brick may drop one item *(placeholder: 26%)*. It falls straight down; catch it with the
@@ -58,10 +81,10 @@ paddle or lose it.
 
 | Drop | Effect | Share of drops *(placeholder)* |
 |---|---|---|
-| Ball | Adds a random deck ball to play | 53% |
-| Skill | Triggers a random owned skill | 41% |
-| HP | Heals to full (rare) | 2% |
-| Chest | Upgrades 1 to 3 owned balls or skills (rare) | 4% |
+| Ball | Adds a random deck ball to play | 92% |
+| Skill | *(removed: skills come from the skill meter)* | 0% |
+| HP | Heals to full (rare) | 3% |
+| Chest | Upgrades 1 to 3 owned balls or skills (rare) | 5% |
 
 - Each drop has its own shape and colour.
 - Drop pity: if no Ball drop has appeared for 20 bricks *(placeholder)*, the next drop is a Ball.
@@ -133,3 +156,11 @@ paddle or lose it.
 > for skill basicly same as ball, but if catch skill item. It will activate the skill
 > now for chest. Same as Vampire survivor, it will upgrade random skill or ball. Have chance to upgrade 1 - 3 skill or ball
 > Now for wave. [...] brick will now go slowly to bottom, and automatic spawn brick on top
+
+## Curses (idea, not built)
+A boon with a downside, taken for a stronger upside. Notes only for now:
+- Bigger decks: +2 deck slots for balls and skills, but bricks fall 20% faster.
+- Glass cannon: all balls deal +1 damage, but a missed ball costs double HP.
+- Slow charge: skills do double damage, but the skill meter needs twice the bricks.
+- Heavy paddle: the paddle is 25% wider, but moves slower.
+- Hungry bricks: bricks have +1 HP, but give double EXP.

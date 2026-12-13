@@ -313,6 +313,8 @@ MonoBehaviour:
   Body: {fileID: 6014780277734229013}
   Ring: {fileID: 5795424722179623843}
   HpText: {fileID: 6695812304871645899}
+  Marked: 0
+  Mined: 0
   BurnDamage: 0
   BurnTime: 0
   BurnTick: 0

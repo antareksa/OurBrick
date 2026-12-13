@@ -21,6 +21,11 @@ namespace PaddleGame
         /// <summary>The bright colour of this brick, for sparks.</summary>
         public Color Tint { get; private set; } = Color.white;
 
+        /// <summary>Chain Mark: when a marked brick breaks, the other marked bricks are hurt.</summary>
+        public bool Marked;
+        /// <summary>Minefield: explodes when it breaks.</summary>
+        public bool Mined;
+
         public int BurnDamage;
         public float BurnTime;
         public float BurnTick;
@@ -60,6 +65,9 @@ namespace PaddleGame
             _flash = 1f;
         }
 
+        /// <summary>Redraws after Marked / Mined changed.</summary>
+        public void Repaint() => Apply();
+
         public void Refresh()
         {
             HpText.text = Mathf.Max(0, Hp).ToString();
@@ -83,6 +91,8 @@ namespace PaddleGame
             Color panel = Color.Lerp(new Color(Tint.r * 0.32f, Tint.g * 0.32f, Tint.b * 0.32f, 1f), Color.white, _flash * 0.85f);
             Body.color = panel;
             Ring.color = Color.Lerp(Tint, Color.white, 0.25f + _flash * 0.6f);
+            if (Marked) Ring.color = Color.Lerp(new Color32(165, 94, 234, 255), Color.white, _flash * 0.6f);
+            if (Mined) Ring.color = Color.Lerp(new Color32(255, 165, 2, 255), Color.white, _flash * 0.6f);
             HpText.color = Color.Lerp(Tint, Color.white, 0.55f);
         }
 

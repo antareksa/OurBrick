@@ -648,11 +648,31 @@ namespace PaddleGame.EditorTools
             view.XpBar = ReEndKit.MakeBar(c, "XpBar", ReEndKit.Purple, false);
             Top((RectTransform)view.XpBar.transform, 0f, 1f, 0f, 0f, -258f, -268f);
 
-            view.EffectsText = ReEndKit.Label(c, "Effects", "", 24f, ReEndKit.Cyan, TextAlignmentOptions.TopLeft, true, 2f);
-            Top(view.EffectsText.rectTransform, 0f, 1f, 0f, 0f, -284f, -340f);
+            // The skill meter: charges as bricks break, then waits to be fired.
+            view.SkillLabel = ReEndKit.Label(c, "SkillLabel", "SKILL", 24f, ReEndKit.Muted, TextAlignmentOptions.MidlineLeft, true, 2f);
+            Top(view.SkillLabel.rectTransform, 0f, 0.5f, 0f, 0f, -274f, -298f);
+            view.SkillValue = ReEndKit.Label(c, "SkillValue", "", 26f, ReEndKit.Yellow, TextAlignmentOptions.MidlineRight, false, 2f, true);
+            Top(view.SkillValue.rectTransform, 0.5f, 1f, 0f, 0f, -274f, -298f);
+            view.SkillBar = ReEndKit.MakeBar(c, "SkillBar", ReEndKit.Cyan, false);
+            Top((RectTransform)view.SkillBar.transform, 0f, 1f, 0f, 0f, -302f, -310f);
+            view.SkillHint = ReEndKit.Label(c, "SkillHint", "", 20f, ReEndKit.Muted, TextAlignmentOptions.MidlineLeft, true, 1f);
+            Top(view.SkillHint.rectTransform, 0f, 0.5f, 0f, 0f, -314f, -336f);
+
+            view.EffectsText = ReEndKit.Label(c, "Effects", "", 20f, ReEndKit.Cyan, TextAlignmentOptions.TopRight, true, 1f);
+            view.EffectsText.enableAutoSizing = true;
+            view.EffectsText.fontSizeMin = 12f;
+            view.EffectsText.fontSizeMax = 20f;
+            Top(view.EffectsText.rectTransform, 0.5f, 1f, 0f, 0f, -314f, -336f);
+            view.ComboText = ReEndKit.Label(c, "Combos", "", 20f, ReEndKit.Green, TextAlignmentOptions.TopLeft, true, 1f);
+            view.ComboText.enableAutoSizing = true;
+            view.ComboText.fontSizeMin = 12f;
+            view.ComboText.fontSizeMax = 20f;
+            Top(view.ComboText.rectTransform, 0f, 1f, 0f, 0f, -338f, -360f);
 
             view.PauseButton = ReEndKit.MakeButton(c, "Pause", "PAUSE", new Vector2(200f, 60f), ButtonStyle.Secondary, out _, 26f);
             UIFactory.Anchor((RectTransform)view.PauseButton.transform, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(200f, 60f));
+            view.SkillButton = ReEndKit.MakeButton(c, "SkillButton", "SKILL", new Vector2(260f, 60f), ButtonStyle.Primary, out view.SkillButtonText, 24f);
+            UIFactory.Anchor((RectTransform)view.SkillButton.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(260f, 60f));
 
             // Under it: the event log (what the player did and what happened), like the library's data stream.
             PanelParts log = ReEndKit.MakePanel(root, "LogPanel", "EVENT LOG", new Vector2(520f, 316f), "LIVE", 52f, 22f);

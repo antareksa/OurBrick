@@ -69,6 +69,15 @@ namespace PaddleGame
         public HudSection Passives;
         public TMP_Text EffectsText;
         public Button PauseButton;
+        /// <summary>The skill meter: label, value, bar, "next skill" line and the fire button.</summary>
+        public TMP_Text SkillLabel;
+        public TMP_Text SkillValue;
+        public SlimBar SkillBar;
+        public TMP_Text SkillHint;
+        public Button SkillButton;
+        public TMP_Text SkillButtonText;
+        /// <summary>The ball and skill combos that are on.</summary>
+        public TMP_Text ComboText;
         /// <summary>The event log text (newest line at the bottom).</summary>
         public TMP_Text LogText;
         /// <summary>The on-screen left and right arrows beside the field (phone).</summary>
@@ -124,11 +133,15 @@ namespace PaddleGame
         {
             "Plain hit", "Damages neighbouring bricks", "Chains to nearby bricks",
             "Burns the brick over time", "Passes through bricks",
+            "Splits into copies when it touches the paddle",
         };
         private static readonly string[] SkillHelp =
         {
             "Paddle fires upward once", "Strikes random bricks once", "Wider paddle for a while",
             "Bricks stop moving for a while", "No misses for a while",
+            "Launches extra balls at once", "Pushes all bricks back up", "Hits the row nearest the paddle",
+            "Marked bricks hurt each other when one breaks", "Plants mines that explode when broken",
+            "Balls on the paddle fire a shockwave up",
         };
 
         private static readonly Color SkillColor = new Color32(255, 212, 41, 255);
@@ -161,6 +174,7 @@ namespace PaddleGame
             ResumeButton.onClick.AddListener(() => game.SetPaused(false));
             FullscreenButton.onClick.AddListener(game.ToggleFullscreen);
             Hud.PauseButton.onClick.AddListener(() => game.SetPaused(true));
+            Hud.SkillButton.onClick.AddListener(game.UseReadySkill);
             FullscreenButton.gameObject.SetActive(HasKeyboard);
             // The arrows are for touch screens only (the Android app), not the Editor or PC.
             bool arrows = Application.isMobilePlatform;
@@ -267,7 +281,7 @@ namespace PaddleGame
             if (state == RunState.ChoosingBoon) ShowBoons();
             if (state == RunState.ChoosingPassive) ShowPassives();
             if (state == RunState.Removing) ShowRemove();
-            if (state == RunState.Playing && _game.Elapsed <= 0f) { _messageTime = 0f; _deckVersion = -1; ClearLog(); }
+            if (state == RunState.Playing && _game.Elapsed <= 0f) { _messageTime = 0f; _deckVersion = -1; _activeCombos.Clear(); ClearLog(); }
         }
 
         public void ShowGameOver(string reason)
@@ -476,7 +490,11 @@ namespace PaddleGame
                 FillPassives(view.Passives, config.MaxPassives);
             }
 
+            RefreshSkillMeter(config);
+            RefreshCombos(loadout);
+
             _text.Clear();
+            if (_game.BlastTime > 0f) _text.Append("BLAST ").Append(Mathf.CeilToInt(_game.BlastTime)).Append("s   ");
             if (_game.WideTime > 0f) _text.Append("WIDE ").Append(Mathf.CeilToInt(_game.WideTime)).Append("s   ");
             if (_game.FreezeTime > 0f) _text.Append("FREEZE ").Append(Mathf.CeilToInt(_game.FreezeTime)).Append("s   ");
             if (_game.FloorTime > 0f) _text.Append("FLOOR ").Append(Mathf.CeilToInt(_game.FloorTime)).Append('s');
@@ -492,6 +510,48 @@ namespace PaddleGame
                 Log("DAT", "Level " + level + " reached", Tone.Info);
             }
             DrawLog();
+        }
+
+        private readonly System.Collections.Generic.HashSet<int> _activeCombos = new System.Collections.Generic.HashSet<int>();
+
+        // The meter fills as bricks break; once full it shows the skill that will fire and waits for SPACE / the button.
+        private void RefreshSkillMeter(PaddleConfig config)
+        {
+            HudView view = Hud;
+            bool has = _game.Loadout.Skills.Count > 0;
+            bool ready = _game.SkillReady;
+            view.SkillBar.Set(ready ? 1f : _game.SkillCharge / (float)config.SkillMeterBricks);
+            view.SkillValue.text = !has ? "NO SKILL" : ready ? "READY" : _game.SkillCharge + " / " + config.SkillMeterBricks;
+            view.SkillValue.color = ready ? new Color32(0, 229, 255, 255) : new Color32(255, 212, 41, 255);
+            view.SkillHint.text = ready ? "NEXT  " + Loadout.SkillNames[(int)_game.NextSkill].ToUpperInvariant()
+                : has ? "BREAK BRICKS TO CHARGE" : "PICK A SKILL AT LEVEL UP";
+            view.SkillButton.interactable = ready && _game.State == RunState.Playing;
+            view.SkillButtonText.text = HasKeyboard ? "SKILL [SPACE]" : "SKILL";
+        }
+
+        // Combos switch on when both parts are in the decks; say so once in the log.
+        private void RefreshCombos(Loadout loadout)
+        {
+            _text.Clear();
+            for (int i = 0; i < Loadout.Combos.Length; i++)
+            {
+                bool on = loadout.ComboActive((ComboType)i);
+                if (on)
+                {
+                    if (_text.Length > 0) _text.Append("  ");
+                    _text.Append(Loadout.Combos[i].Name);
+                    if (_activeCombos.Add(i))
+                    {
+                        Log("SYS", "Combo online: " + Loadout.Combos[i].Name, Tone.Good);
+                        Message("Combo: " + Loadout.Combos[i].Name, Loadout.Combos[i].Text, Tone.Good);
+                    }
+                }
+                else
+                {
+                    _activeCombos.Remove(i);
+                }
+            }
+            Hud.ComboText.text = _text.Length > 0 ? "COMBO  " + _text : "";
         }
 
         // Fades in with a short slide from the right, holds, then fades out. Always a little see-through.

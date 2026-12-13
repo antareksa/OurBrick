@@ -36,7 +36,7 @@ namespace PaddleGame
         public static readonly Color[] BallColors =
         {
             Color.white, new Color(1f, 0.55f, 0.15f), new Color(0.35f, 0.85f, 1f),
-            new Color(1f, 0.25f, 0.2f), new Color(0.75f, 0.45f, 1f),
+            new Color(1f, 0.25f, 0.2f), new Color(0.75f, 0.45f, 1f), new Color(0.3f, 0.9f, 0.45f),
         };
 
         public RunState State { get; private set; } = RunState.Start;
@@ -48,6 +48,11 @@ namespace PaddleGame
         public float WideTime { get; private set; }
         public float FreezeTime { get; private set; }
         public float FloorTime { get; private set; }
+        public float BlastTime { get; private set; }
+        /// <summary>Skill meter: bricks broken towards the next skill; a full meter waits to be fired.</summary>
+        public int SkillCharge { get; private set; }
+        public bool SkillReady { get; private set; }
+        public SkillType NextSkill { get; private set; }
         public IReadOnlyList<Boon> Offers => _offers;
         public bool RemovingSkill { get; private set; }
         public IReadOnlyList<PassiveType> PassiveOffers => _passiveOffers;
@@ -216,6 +221,7 @@ namespace PaddleGame
                     break;
                 case RunState.Playing:
                     if (back) SetPaused(true);
+                    else if (keyboard.spaceKey.wasPressedThisFrame || keyboard.eKey.wasPressedThisFrame) UseReadySkill();
                     break;
                 case RunState.Paused:
                     if (back || confirm) SetPaused(false);
@@ -332,7 +338,9 @@ namespace PaddleGame
             Hp = Config.MaxHp;
             Elapsed = 0f;
             BricksDestroyed = BossesDestroyed = 0;
-            WideTime = FreezeTime = FloorTime = 0f;
+            WideTime = FreezeTime = FloorTime = BlastTime = 0f;
+            SkillCharge = 0;
+            SkillReady = false;
             _rowDistance = 0f;
             _nextBossTime = Config.BossInterval;
             _bossCount = 0;
@@ -480,6 +488,7 @@ namespace PaddleGame
             WideTime = Mathf.Max(0f, WideTime - dt);
             FreezeTime = Mathf.Max(0f, FreezeTime - dt);
             FloorTime = Mathf.Max(0f, FloorTime - dt);
+            BlastTime = Mathf.Max(0f, BlastTime - dt);
             SafetyFloor.enabled = FloorTime > 0f;
             if (wasWide && WideTime <= 0f) MovePaddle(_paddleX);
         }
@@ -636,6 +645,7 @@ namespace PaddleGame
             Shake(brick.IsBoss ? 0.4f : 0.04f);
             brick.gameObject.SetActive(false);
             BricksDestroyed++;
+            OnBrickBroken(brick);
             if (brick.IsBoss)
             {
                 BossesDestroyed++;
@@ -855,6 +865,8 @@ namespace PaddleGame
             if (ball.Sweet) _fx.Ring(contact, Gold, 0.2f, 1.3f, 0.3f);
             RefreshBallView(ball);
             TrySplit(ball);
+            TrySplitBall(ball);
+            PaddleBlast(ball);
         }
 
         // Split: a paddle bounce may add two short-lived copies fanned out beside the ball.
@@ -908,6 +920,7 @@ namespace PaddleGame
                 }
             }
             if (hit == null) return;
+            if (ball.IsCopy && ball.HitsLeft > 0 && ball.Life <= 0f) return;
 
             if (ball.PierceLeft > 0)
             {
@@ -919,6 +932,9 @@ namespace PaddleGame
                 Reflect(ball, hit);
             }
             ApplyBallHit(ball.Type, hit, ball);
+
+            // Split ball copies are used up after their hits.
+            if (ball.IsCopy && ball.HitsLeft > 0 && --ball.HitsLeft <= 0) ball.Life = 0f;
         }
 
         // Bounce off whichever face the ball has sunk into least, and push it back outside.
@@ -982,24 +998,25 @@ namespace PaddleGame
                 Color flash = color;
                 flash.a = 0.55f;
                 Fx.Box(Circle, at, Vector2.one * radius * 2f, 0f, flash, PieceRoot);
+                bool napalm = Loadout.ComboActive(ComboType.Napalm);
                 for (int i = 0; i < _bricks.Count; i++)
                 {
-                    if (_bricks[i] != brick && !_bricks[i].IsDead && _bricks[i].DistanceTo(at) <= radius) DamageBrick(_bricks[i], damage);
+                    if (_bricks[i] == brick || _bricks[i].IsDead || _bricks[i].DistanceTo(at) > radius) continue;
+                    DamageBrick(_bricks[i], damage);
+                    if (napalm) Ignite(_bricks[i], damage, Config.FireSeconds);
                 }
+                if (napalm) Ignite(brick, damage, Config.FireSeconds);
             }
             else if (type == BallType.Lightning)
             {
-                List<Brick> others = _bricks.FindAll(b => b != brick && !b.IsDead);
-                others.Sort((a, b) => a.DistanceTo(at).CompareTo(b.DistanceTo(at)));
                 int chains = Config.LightningChains + Config.LightningChainsPerLevel * (level - 1);
-                Vector2 from = at;
-                for (int i = 0; i < chains && i < others.Count; i++)
-                {
-                    Vector2 to = others[i].transform.position;
-                    Fx.Line(Square, from, to, color, PieceRoot);
-                    from = to;
-                    DamageBrick(others[i], damage);
-                }
+                ChainStrike(brick, at, chains, damage, color, Loadout.ComboActive(ComboType.Thunderclap));
+            }
+            else if (type == BallType.Pierce)
+            {
+                if (Loadout.ComboActive(ComboType.Conduction))
+                    ChainStrike(brick, at, Config.ConductionChains, damage, BallColors[(int)BallType.Lightning], false);
+                if (Loadout.ComboActive(ComboType.EmberTrail)) Ignite(brick, damage, Config.EmberSeconds);
             }
             else if (type == BallType.Fire && !brick.IsDead)
             {
@@ -1010,6 +1027,91 @@ namespace PaddleGame
             }
 
             if (ball != null) ball.Combo += BricksDestroyed - brokenBefore;
+        }
+
+        // Lightning: hits the nearest bricks one after another; Thunderclap makes each strike explode.
+        private void ChainStrike(Brick source, Vector2 at, int chains, int damage, Color color, bool explode)
+        {
+            List<Brick> others = _bricks.FindAll(b => b != source && !b.IsDead);
+            others.Sort((a, b) => a.DistanceTo(at).CompareTo(b.DistanceTo(at)));
+            Vector2 from = at;
+            for (int i = 0; i < chains && i < others.Count; i++)
+            {
+                Vector2 to = others[i].transform.position;
+                Fx.Line(Square, from, to, color, PieceRoot);
+                from = to;
+                DamageBrick(others[i], damage);
+                if (explode) Splash(to, Config.ComboBlastRadius, damage, others[i], color);
+            }
+        }
+
+        // A round blast that hurts every other brick in reach.
+        private void Splash(Vector2 at, float radius, int damage, Brick except, Color color)
+        {
+            color.a = 0.5f;
+            Fx.Box(Circle, at, Vector2.one * radius * 2f, 0f, color, PieceRoot);
+            for (int i = 0; i < _bricks.Count; i++)
+            {
+                Brick other = _bricks[i];
+                if (other != except && !other.IsDead && other.DistanceTo(at) <= radius) DamageBrick(other, damage);
+            }
+        }
+
+        private void Ignite(Brick brick, int damage, float seconds)
+        {
+            if (brick.IsDead) return;
+            if (brick.BurnTime <= 0f) brick.BurnTick = 1f;
+            brick.BurnTime = Mathf.Max(brick.BurnTime, seconds);
+            brick.BurnDamage = Mathf.Max(brick.BurnDamage, damage);
+            brick.Refresh();
+        }
+
+        // Split ball: every paddle touch throws copies that vanish after a few brick hits.
+        private void TrySplitBall(BallState source)
+        {
+            if (source.Type != BallType.Split || source.IsCopy) return;
+
+            int level = Loadout.BallLevel(BallType.Split);
+            int copies = Config.SplitBallCopies + (level - 1) / 2;
+            int hits = Config.SplitBallHits + Config.SplitBallHitsPerLevel * (level - 1);
+            for (int i = 0; i < copies; i++)
+            {
+                if (_balls.Count - RealBallCount >= Config.MaxSplitCopies) break;
+
+                float spread = copies == 1 ? 0f : Mathf.Lerp(-1f, 1f, i / (copies - 1f));
+                Vector2 direction = Quaternion.Euler(0f, 0f, spread * Config.SplitAngle * 1.6f) * source.Direction;
+                direction.y = Mathf.Max(direction.y, Config.MinVertical);
+                BallState copy = new BallState
+                {
+                    Type = BallType.Split,
+                    Position = source.Position,
+                    Direction = direction.normalized,
+                    Sweet = source.Sweet,
+                    IsCopy = true,
+                    Life = 999f,
+                    HitsLeft = hits,
+                };
+                copy.View = Instantiate(BallPrefab, copy.Position, Quaternion.identity, PieceRoot).transform;
+                RefreshBallView(copy);
+                _balls.Add(copy);
+            }
+            _fx.Ring(source.Position, BallColors[(int)BallType.Split], 0.2f, 1.1f, 0.25f);
+        }
+
+        // Paddle Blast: while it runs, every ball touching the paddle fires a shockwave up its column.
+        private void PaddleBlast(BallState ball)
+        {
+            if (BlastTime <= 0f) return;
+
+            int damage = Config.BlastDamage + Config.BlastDamagePerLevel * (Loadout.SkillLevel(SkillType.PaddleBlast) - 1);
+            float x = ball.Position.x;
+            float height = Config.TopY - Config.PaddleY;
+            Fx.Box(Square, new Vector2(x, Config.PaddleY + height * 0.5f), new Vector2(0.3f, height), 0f, new Color(0.35f, 0.9f, 1f, 0.6f), PieceRoot);
+            for (int i = 0; i < _bricks.Count; i++)
+            {
+                Brick brick = _bricks[i];
+                if (!brick.IsDead && Mathf.Abs(brick.transform.position.x - x) <= brick.Size.x * 0.5f + 0.1f) DamageBrick(brick, damage);
+            }
         }
 
         // ---- Drops ----
@@ -1027,7 +1129,8 @@ namespace PaddleGame
         private DropType RandomDropType()
         {
             // No skill drops until the skill deck holds something.
-            float skillWeight = Loadout.Skills.Count > 0 ? Config.SkillDropWeight : 0f;
+            // Skills come from the skill meter now, not from drops.
+            const float skillWeight = 0f;
             float roll = Random.value * (Config.BallDropWeight + skillWeight + Config.HealthDropWeight + Config.ChestDropWeight);
 
             if ((roll -= Config.BallDropWeight) < 0f) return DropType.Ball;
@@ -1075,16 +1178,7 @@ namespace PaddleGame
                     if (AddBall(ball) != null) Hud.Message("Ball added", Loadout.BallNames[(int)ball], Tone.Info);
                     break;
                 case DropType.Skill:
-                    if (Loadout.TryRandomSkill(out SkillType skill))
-                    {
-                        UseSkill(skill);
-                        int echo = Loadout.PassiveLevel(PassiveType.Echo);
-                        if (echo > 0 && Random.value < Config.EchoChance + Config.EchoChancePerLevel * (echo - 1))
-                        {
-                            UseSkill(skill);
-                            Hud.Message("Echo", Loadout.SkillNames[(int)skill] + " fired twice", Tone.Brand);
-                        }
-                    }
+                    if (Loadout.TryRandomSkill(out SkillType skill)) UseSkillWithEcho(skill);
                     break;
                 case DropType.Health:
                     Hp = Config.MaxHp;
@@ -1100,6 +1194,172 @@ namespace PaddleGame
 
         // ---- Skills ----
 
+        // Fires the skill the meter picked. Does nothing until the meter is full.
+        public void UseReadySkill()
+        {
+            if (State != RunState.Playing || !SkillReady) return;
+            // The deck may have lost that skill since the meter filled: pick another.
+            if (!Loadout.Has(NextSkill))
+            {
+                if (!Loadout.TryRandomSkill(out SkillType replacement))
+                {
+                    SkillReady = false;
+                    SkillCharge = 0;
+                    return;
+                }
+                NextSkill = replacement;
+            }
+
+            SkillType skill = NextSkill;
+            SkillReady = false;
+            SkillCharge = 0;
+            UseSkillWithEcho(skill);
+        }
+
+        private void UseSkillWithEcho(SkillType skill)
+        {
+            UseSkill(skill);
+            int echo = Loadout.PassiveLevel(PassiveType.Echo);
+            if (echo > 0 && Random.value < Config.EchoChance + Config.EchoChancePerLevel * (echo - 1))
+            {
+                UseSkill(skill);
+                Hud.Message("Echo", Loadout.SkillNames[(int)skill] + " fired twice", Tone.Brand);
+            }
+        }
+
+        // One broken brick charges the meter; a full one picks the next skill and waits.
+        private void ChargeSkill()
+        {
+            if (SkillReady || Loadout.Skills.Count == 0) return;
+            if (++SkillCharge < Config.SkillMeterBricks) return;
+
+            SkillReady = true;
+            Loadout.TryRandomSkill(out SkillType next);
+            NextSkill = next;
+            Hud.Message("Skill ready", Loadout.SkillNames[(int)next] + "  -  press SPACE", Tone.Brand);
+            Hud.Log("SYS", "Skill ready: " + Loadout.SkillNames[(int)next], Tone.Brand);
+        }
+
+        // Marks and mines pay off when their brick breaks.
+        private void OnBrickBroken(Brick brick)
+        {
+            ChargeSkill();
+            Vector2 at = brick.transform.position;
+
+            if (brick.Mined)
+            {
+                brick.Mined = false;
+                int level = Loadout.SkillLevel(SkillType.Minefield);
+                float radius = Config.MineRadius * (Loadout.ComboActive(ComboType.Demolition) ? Config.DemolitionRadiusMultiplier : 1f);
+                Splash(at, radius, Config.MineDamage + Config.MineDamagePerLevel * (level - 1), brick, new Color(1f, 0.65f, 0.1f));
+                Shake(0.1f);
+            }
+
+            if (brick.Marked)
+            {
+                brick.Marked = false;
+                int damage = Config.MarkDamage + Config.MarkDamagePerLevel * (Loadout.SkillLevel(SkillType.ChainMark) - 1);
+                List<Brick> marked = _bricks.FindAll(b => b != brick && b.Marked && !b.IsDead);
+                foreach (Brick other in marked)
+                {
+                    Fx.Line(Square, at, other.transform.position, new Color(0.75f, 0.45f, 1f, 0.9f), PieceRoot);
+                    DamageBrick(other, damage);
+                }
+            }
+        }
+
+        // Picks `count` different bricks without the given flag.
+        private List<Brick> PickBricks(int count, System.Predicate<Brick> allowed)
+        {
+            List<Brick> pool = _bricks.FindAll(b => !b.IsDead && allowed(b));
+            List<Brick> picked = new List<Brick>();
+            while (picked.Count < count && pool.Count > 0)
+            {
+                int index = Random.Range(0, pool.Count);
+                picked.Add(pool[index]);
+                pool.RemoveAt(index);
+            }
+            return picked;
+        }
+
+        private void LaunchMultiball(int extra)
+        {
+            int count = Config.MultiballCount + Config.MultiballCountPerLevel * extra;
+            int made = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (AddBall(Loadout.RandomBall()) == null) break;
+                made++;
+            }
+            Hud.Log("SYS", made + " extra balls launched", Tone.Info);
+        }
+
+        // Rewind: every brick is pushed back up, as far as the top wall allows.
+        private void RewindBricks(int extra)
+        {
+            float shift = (Config.RewindRows + Config.RewindRowsPerLevel * extra) * Config.RowHeight;
+            float room = float.MaxValue;
+            foreach (Brick brick in _bricks)
+            {
+                if (!brick.IsDead) room = Mathf.Min(room, Config.TopY - (brick.transform.position.y + brick.Size.y * 0.5f));
+            }
+            if (room == float.MaxValue) return;
+
+            shift = Mathf.Min(shift, Mathf.Max(0f, room));
+            if (shift < 0.01f)
+            {
+                Hud.Log("WRN", "Rewind: no room above the bricks", Tone.Warn);
+                return;
+            }
+
+            foreach (Brick brick in _bricks) brick.transform.position += Vector3.up * shift;
+            _rowDistance -= shift;
+            Fx.Box(Square, new Vector2(0f, (Config.TopY + Config.PaddleY) * 0.5f), new Vector2(Config.HalfWidth * 2f, Config.TopY - Config.PaddleY), 0f,
+                new Color(0.3f, 0.8f, 1f, 0.12f), PieceRoot);
+            Hud.Log("SYS", "Bricks rewound " + (shift / Config.RowHeight).ToString("0.0") + " rows", Tone.Info);
+        }
+
+        // Sweep: a beam across the row of bricks nearest the paddle (more rows with upgrades).
+        private void SweepRows(int extra)
+        {
+            float lowest = float.MaxValue;
+            foreach (Brick brick in _bricks) if (!brick.IsDead) lowest = Mathf.Min(lowest, brick.transform.position.y);
+            if (lowest == float.MaxValue) return;
+
+            int rows = 1 + extra / Mathf.Max(1, Config.SweepLevelsPerRow);
+            int damage = Config.SweepDamage + Config.SweepDamagePerLevel * extra;
+            for (int r = 0; r < rows; r++)
+            {
+                float y = lowest + r * Config.RowHeight;
+                Fx.Box(Square, new Vector2(0f, y), new Vector2(Config.HalfWidth * 2f, 0.35f), 0f, new Color(1f, 0.85f, 0.3f, 0.9f), PieceRoot);
+                for (int i = 0; i < _bricks.Count; i++)
+                {
+                    Brick brick = _bricks[i];
+                    if (!brick.IsDead && Mathf.Abs(brick.transform.position.y - y) < brick.Size.y * 0.5f) DamageBrick(brick, damage);
+                }
+            }
+        }
+
+        private void MarkBricks(int extra)
+        {
+            foreach (Brick brick in PickBricks(Config.MarkCount + Config.MarkCountPerLevel * extra, b => !b.Marked))
+            {
+                brick.Marked = true;
+                brick.Repaint();
+                _fx.Ring(brick.transform.position, new Color(0.75f, 0.45f, 1f), 0.3f, 1.2f, 0.3f);
+            }
+        }
+
+        private void PlantMines(int extra)
+        {
+            foreach (Brick brick in PickBricks(Config.MineCount + Config.MineCountPerLevel * extra, b => !b.Mined))
+            {
+                brick.Mined = true;
+                brick.Repaint();
+                _fx.Ring(brick.transform.position, new Color(1f, 0.65f, 0.1f), 0.3f, 1.2f, 0.3f);
+            }
+        }
+
         public void UseSkill(SkillType skill)
         {
             int extra = Loadout.SkillLevel(skill) - 1;
@@ -1109,6 +1369,12 @@ namespace PaddleGame
             {
                 case SkillType.Laser: FireLasers(extra); break;
                 case SkillType.Meteor: DropMeteors(extra); break;
+                case SkillType.Multiball: LaunchMultiball(extra); break;
+                case SkillType.Rewind: RewindBricks(extra); break;
+                case SkillType.Sweep: SweepRows(extra); break;
+                case SkillType.ChainMark: MarkBricks(extra); break;
+                case SkillType.Minefield: PlantMines(extra); break;
+                case SkillType.PaddleBlast: BlastTime += Config.BlastSeconds + Config.TimedSecondsPerLevel * extra; break;
                 // Timed skills add their duration to whatever is left.
                 case SkillType.Wide:
                     WideTime += Config.WideSeconds + Config.TimedSecondsPerLevel * extra;
@@ -1155,6 +1421,11 @@ namespace PaddleGame
                 Brick target = alive[Random.Range(0, alive.Count)];
                 Fx.Box(Circle, target.transform.position, Vector2.one * 0.9f, 0f, new Color(1f, 0.6f, 0.2f, 0.85f), PieceRoot);
                 DamageBrick(target, damage);
+                if (Loadout.ComboActive(ComboType.Firestorm))
+                {
+                    Vector2 at = target.transform.position;
+                    foreach (Brick near in _bricks.FindAll(b => !b.IsDead && b.DistanceTo(at) <= Config.ComboBlastRadius)) Ignite(near, damage, Config.FireSeconds);
+                }
             }
         }
     }

@@ -18,6 +18,8 @@ namespace PaddleGame
         /// <summary>A short-lived Split copy: costs no HP when it is lost.</summary>
         public bool IsCopy;
         public float Life;
+        /// <summary>Split ball copies: brick hits left before the copy disappears (0 = not counted).</summary>
+        public int HitsLeft;
         // Bricks being passed through, ignored until the ball is clear of them.
         public readonly List<Brick> Passing = new List<Brick>();
     }

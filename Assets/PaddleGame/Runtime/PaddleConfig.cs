@@ -110,6 +110,46 @@ namespace PaddleGame
         public float FloorSeconds = 6f;
         public float TimedSecondsPerLevel = 2f;
 
+        [Header("Split ball")]
+        [Tooltip("Copies a Split ball makes each time it touches the paddle (level 1; +1 every 2 levels).")]
+        public int SplitBallCopies = 2;
+        [Tooltip("A Split copy disappears after this many brick hits (level 1) ...")]
+        public int SplitBallHits = 3;
+        public int SplitBallHitsPerLevel = 1;
+
+        [Header("Skill meter")]
+        [Tooltip("Bricks to break to charge the skill meter. A full meter waits until you fire it.")]
+        public int SkillMeterBricks = 12;
+
+        [Header("New skills: effect at level 1 and growth per chest upgrade")]
+        public int MultiballCount = 3;
+        public int MultiballCountPerLevel = 1;
+        [Tooltip("Rows the bricks are pushed back up (stops at the top wall).")]
+        public float RewindRows = 1.5f;
+        public float RewindRowsPerLevel = 0.5f;
+        public int SweepDamage = 3;
+        public int SweepDamagePerLevel = 2;
+        [Tooltip("Sweep hits one more row every this many levels.")]
+        public int SweepLevelsPerRow = 2;
+        public int MarkCount = 5;
+        public int MarkCountPerLevel = 1;
+        public int MarkDamage = 2;
+        public int MarkDamagePerLevel = 1;
+        public int MineCount = 4;
+        public int MineCountPerLevel = 1;
+        public float MineRadius = 1.1f;
+        public int MineDamage = 3;
+        public int MineDamagePerLevel = 1;
+        public float BlastSeconds = 8f;
+        public int BlastDamage = 2;
+        public int BlastDamagePerLevel = 1;
+
+        [Header("Combos (a ball or skill pair in the decks)")]
+        public float ComboBlastRadius = 0.9f;
+        public int ConductionChains = 2;
+        public float EmberSeconds = 2f;
+        public float DemolitionRadiusMultiplier = 1.5f;
+
         [Header("Passives (earned from big bricks)")]
         public int MaxPassives = 4;
         public int MaxPassiveLevel = 5;
