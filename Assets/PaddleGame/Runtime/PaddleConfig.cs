@@ -117,6 +117,11 @@ namespace PaddleGame
         public int SplitBallHits = 3;
         public int SplitBallHitsPerLevel = 1;
 
+        [Header("Charge ball")]
+        [Tooltip("Each wall bounce since the last paddle touch adds 1 damage, up to this (level 1).")]
+        public int ChargeCap = 4;
+        public int ChargeCapPerLevel = 1;
+
         [Header("Skill meter")]
         [Tooltip("Bricks to break to charge the skill meter. A full meter waits until you fire it.")]
         public int SkillMeterBricks = 12;

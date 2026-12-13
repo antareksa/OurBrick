@@ -134,6 +134,8 @@ namespace PaddleGame
             "Plain hit", "Damages neighbouring bricks", "Chains to nearby bricks",
             "Burns the brick over time", "Passes through bricks",
             "Splits into copies when it touches the paddle",
+            "Hits harder with every wall bounce",
+            "Becomes a random deck ball on every paddle touch",
         };
         private static readonly string[] SkillHelp =
         {

@@ -8,6 +8,10 @@ namespace PaddleGame
     {
         public Transform View;
         public BallType Type;
+        /// <summary>What the ball acts as right now. Same as Type, except a Gambler, which rerolls it on every paddle touch.</summary>
+        public BallType Effect;
+        /// <summary>Wall bounces since the last paddle touch (for the Charge ball).</summary>
+        public int Bounces;
         public Vector2 Position;
         public Vector2 Direction;
         public int PierceLeft;

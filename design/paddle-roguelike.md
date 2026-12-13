@@ -36,6 +36,8 @@ survive as the bricks keep coming. The run is endless; it ends when HP reaches 0
 | Fire | Burns bricks over time | Burn damage, burn time |
 | Pierce | Passes through bricks | Damage, bricks pierced |
 | Split | Every time it touches the paddle it throws 2 copies (+1 every 2 levels). A copy vanishes after 3 brick hits and costs no HP if lost | Damage, copy hits (+1 each level) |
+| Charge | Each wall bounce since its last paddle touch adds 1 damage (up to 4); it swells and brightens as it charges, and resets on the paddle | Damage, charge cap (+1 each level) |
+| Gambler | Becomes a random ball type from the deck (never another Gambler) on launch and every time it touches the paddle, and acts as that ball until the next touch. Each Gambler level adds +1 damage | Damage |
 
 ## Skills and skill deck
 Skills work like balls: you have a skill deck, and more copies of a skill make it more likely to be picked.

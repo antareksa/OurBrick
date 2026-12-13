@@ -37,6 +37,7 @@ namespace PaddleGame
         {
             Color.white, new Color(1f, 0.55f, 0.15f), new Color(0.35f, 0.85f, 1f),
             new Color(1f, 0.25f, 0.2f), new Color(0.75f, 0.45f, 1f), new Color(0.3f, 0.9f, 0.45f),
+            new Color(1f, 0.4f, 0.8f), new Color(1f, 0.85f, 0.3f),
         };
 
         public RunState State { get; private set; } = RunState.Start;
@@ -713,12 +714,14 @@ namespace PaddleGame
             BallState ball = new BallState
             {
                 Type = type,
+                Effect = type,
                 Position = new Vector2(_paddleX, Config.PaddleY + Config.PaddleHeight * 0.5f + Config.BallRadius),
                 Direction = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)),
-                PierceLeft = PierceCount(type),
             };
+            if (type == BallType.Gambler) ball.Effect = RollGamblerEffect();
+            ball.PierceLeft = PierceCount(ball.Effect);
             SpriteRenderer view = Instantiate(BallPrefab, ball.Position, Quaternion.identity, PieceRoot);
-            view.color = BallColors[(int)type];
+            view.color = BallColors[(int)ball.Effect];
             ball.View = view.transform;
             RefreshBallView(ball);
             _balls.Add(ball);
@@ -739,11 +742,14 @@ namespace PaddleGame
         private void RefreshBallView(BallState ball)
         {
             SpriteRenderer view = ball.View.GetComponent<SpriteRenderer>();
-            Color color = BallColors[(int)ball.Type];
+            Color color = BallColors[(int)ball.Effect];
             if (ball.Sweet) color = Color.Lerp(color, new Color(1f, 0.8f, 0.1f), 0.8f);
             if (ball.IsCopy) color.a = 0.55f;
             view.color = color;
-            float size = Config.BallRadius * 2f * (ball.Sweet ? 1.35f : 1f);
+            // A charged ball swells and brightens with every wall bounce.
+            float charge = ball.Effect == BallType.Charge ? Mathf.Min(ball.Bounces, ChargeCap) / (float)Mathf.Max(1, ChargeCap) : 0f;
+            if (charge > 0f) view.color = Color.Lerp(color, Color.white, charge * 0.7f);
+            float size = Config.BallRadius * 2f * (ball.Sweet ? 1.35f : 1f) * (1f + 0.7f * charge);
             ball.View.localScale = Vector3.one * (size / view.sprite.bounds.size.x);
 
             // The glow behind the ball and the trail line follow its colour.
@@ -827,8 +833,15 @@ namespace PaddleGame
             }
         }
 
+        private int ChargeCap => Config.ChargeCap + Config.ChargeCapPerLevel * (Loadout.BallLevel(BallType.Charge) - 1);
+
         private void WallBounce(BallState ball)
         {
+            if (ball.Effect == BallType.Charge && ball.Bounces < ChargeCap)
+            {
+                ball.Bounces++;
+                RefreshBallView(ball);
+            }
             _fx.Burst(ball.Position, new Color(1f, 1f, 1f, 0.8f), 3, 3f, 0.06f, 0.22f);
             ChargeFromWall(ball);
         }
@@ -853,7 +866,9 @@ namespace PaddleGame
             float angle = Mathf.Clamp(offset / halfWidth, -1f, 1f) * Config.MaxBounceAngle * Mathf.Deg2Rad;
             ball.Direction = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle));
             ball.Position.y = top + r;
-            ball.PierceLeft = PierceCount(ball.Type);
+            if (ball.Type == BallType.Gambler) RerollGambler(ball);
+            ball.PierceLeft = PierceCount(ball.Effect);
+            ball.Bounces = 0;
 
             ball.Combo = 0;
             ball.Charge = 0;
@@ -861,7 +876,7 @@ namespace PaddleGame
             ball.Sweet = sweet > 0 && Mathf.Abs(offset / halfWidth) <= SweetZone(sweet);
             _paddleFlash = 1f;
             Vector2 contact = new Vector2(ball.Position.x, top);
-            _fx.Burst(contact, ball.Sweet ? Gold : BallColors[(int)ball.Type], ball.Sweet ? 10 : 5, 4.5f, 0.08f, 0.3f, 6f, 90f, 55f);
+            _fx.Burst(contact, ball.Sweet ? Gold : BallColors[(int)ball.Effect], ball.Sweet ? 10 : 5, 4.5f, 0.08f, 0.3f, 6f, 90f, 55f);
             if (ball.Sweet) _fx.Ring(contact, Gold, 0.2f, 1.3f, 0.3f);
             RefreshBallView(ball);
             TrySplit(ball);
@@ -884,6 +899,7 @@ namespace PaddleGame
                 BallState copy = new BallState
                 {
                     Type = source.Type,
+                    Effect = source.Effect,
                     Position = source.Position,
                     Direction = direction.normalized,
                     PierceLeft = source.PierceLeft,
@@ -969,8 +985,16 @@ namespace PaddleGame
         /// <summary>One ball hit. Pass the ball so its passive bonuses count.</summary>
         public void ApplyBallHit(BallType type, Brick brick, BallState ball = null)
         {
+            // A Gambler acts as whatever it last rolled; a Charge ball adds a point per wall bounce.
+            int bonus = 0;
+            if (ball != null && ball.Type == BallType.Gambler)
+            {
+                type = ball.Effect;
+                bonus += Loadout.BallLevel(BallType.Gambler) - 1;
+            }
+            if (ball != null && type == BallType.Charge) bonus += Mathf.Min(ball.Bounces, ChargeCap);
             int level = Loadout.BallLevel(type);
-            int damage = Config.BallDamagePerLevel * level;
+            int damage = Config.BallDamagePerLevel * level + bonus;
             // Wall Charge only boosts the brick that is struck; Combo Heat and Sweet Spot boost the whole hit.
             int charged = 0;
             if (ball != null)
@@ -1066,10 +1090,25 @@ namespace PaddleGame
             brick.Refresh();
         }
 
+        // Gambler: a random effect from the balls in the deck (never another Gambler).
+        private BallType RollGamblerEffect()
+        {
+            List<BallType> pool = new List<BallType>();
+            foreach (BallType type in Loadout.Balls) if (type != BallType.Gambler && !pool.Contains(type)) pool.Add(type);
+            return pool.Count > 0 ? pool[Random.Range(0, pool.Count)] : BallType.Normal;
+        }
+
+        private void RerollGambler(BallState ball)
+        {
+            ball.Effect = RollGamblerEffect();
+            _fx.Ring(ball.Position, BallColors[(int)ball.Effect], 0.2f, 0.9f, 0.25f);
+            RefreshBallView(ball);
+        }
+
         // Split ball: every paddle touch throws copies that vanish after a few brick hits.
         private void TrySplitBall(BallState source)
         {
-            if (source.Type != BallType.Split || source.IsCopy) return;
+            if (source.Effect != BallType.Split || source.IsCopy) return;
 
             int level = Loadout.BallLevel(BallType.Split);
             int copies = Config.SplitBallCopies + (level - 1) / 2;
@@ -1084,6 +1123,7 @@ namespace PaddleGame
                 BallState copy = new BallState
                 {
                     Type = BallType.Split,
+                    Effect = BallType.Split,
                     Position = source.Position,
                     Direction = direction.normalized,
                     Sweet = source.Sweet,

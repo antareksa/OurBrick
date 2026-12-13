@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace PaddleGame
 {
-    public enum BallType { Normal, Bomb, Lightning, Fire, Pierce, Split }
+    public enum BallType { Normal, Bomb, Lightning, Fire, Pierce, Split, Charge, Gambler }
     public enum SkillType { Laser, Meteor, Wide, Freeze, SafetyFloor, Multiball, Rewind, Sweep, ChainMark, Minefield, PaddleBlast }
     public enum ComboType { Napalm, Thunderclap, Conduction, EmberTrail, Firestorm, Demolition }
     public enum DropType { Ball, Skill, Health, Chest }
@@ -31,7 +31,7 @@ namespace PaddleGame
 
     public class Loadout
     {
-        public static readonly string[] BallNames = { "Normal", "Bomb", "Lightning", "Fire", "Pierce", "Split" };
+        public static readonly string[] BallNames = { "Normal", "Bomb", "Lightning", "Fire", "Pierce", "Split", "Charge", "Gambler" };
         public static readonly string[] SkillNames =
         {
             "Laser", "Meteor", "Wide Paddle", "Freeze", "Safety Floor",
