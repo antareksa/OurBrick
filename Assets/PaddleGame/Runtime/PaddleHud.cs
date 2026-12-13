@@ -53,6 +53,23 @@ namespace PaddleGame
         public TMP_Text Heading;
         public TMP_Text Count;
         public HudRow[] Rows;
+        /// <summary>Where a deck's cards are laid out (ball and skill decks).</summary>
+        public RectTransform Stack;
+    }
+
+    /// <summary>One small card in a deck stack. It slides to where its place in the deck is.</summary>
+    public class StackCard
+    {
+        public RectTransform Rect;
+        public Image Fill;
+        public Image Ring;
+        public Image Gem;
+        public TMP_Text Name;
+        public TMP_Text Tag;
+        public TMP_Text Level;
+        /// <summary>The name written down the right edge: what shows of a card that has others on top.</summary>
+        public TMP_Text Edge;
+        public Vector2 Target;
     }
 
     /// <summary>The always-on HUD: a status panel on the left and a loadout panel on the right.</summary>
@@ -73,6 +90,8 @@ namespace PaddleGame
         public HudSection Passives;
         public TMP_Text EffectsText;
         public Button PauseButton;
+        public Button ShuffleButton;
+        public TMP_Text ShuffleText;
         /// <summary>The skill meter: label, value, bar, "next skill" line and the fire button.</summary>
         public TMP_Text SkillLabel;
         public TMP_Text SkillValue;
@@ -99,6 +118,9 @@ namespace PaddleGame
     public class PaddleHud : MonoBehaviour
     {
         public HudView Hud;
+        /// <summary>Cut-corner sprites for the deck cards (set by the builder).</summary>
+        public Sprite CardFill;
+        public Sprite CardRing;
 
         // The toast: a small see-through notice with a coloured left edge.
         public RectTransform ToastRoot;
@@ -208,6 +230,7 @@ namespace PaddleGame
             FullscreenButton.onClick.AddListener(game.ToggleFullscreen);
             Hud.PauseButton.onClick.AddListener(() => game.SetPaused(true));
             Hud.SkillButton.onClick.AddListener(game.UseReadySkill);
+            Hud.ShuffleButton.onClick.AddListener(() => game.Shuffle());
             FullscreenButton.gameObject.SetActive(HasKeyboard);
             // The arrows are for touch screens only (the Android app), not the Editor or PC.
             bool arrows = Application.isMobilePlatform;
@@ -659,14 +682,18 @@ namespace PaddleGame
             if (_deckVersion != loadout.Version)
             {
                 _deckVersion = loadout.Version;
-                FillDeck(view.Balls, "BALLS", loadout.Balls.Count, loadout.BallLimit, false);
-                FillDeck(view.Skills, "SKILLS", loadout.Skills.Count, loadout.SkillLimit, true);
+                FillStack(view.Balls, "BALLS", loadout.Balls.Count, loadout.BallLimit, false);
+                FillStack(view.Skills, "SKILLS", loadout.Skills.Count, loadout.SkillLimit, true);
                 FillPassives(view.Passives, config.MaxPassives);
             }
 
             RefreshSkillMeter(config);
             RefreshCombos(loadout);
             RefreshShop();
+            AnimateStack(view.Balls);
+            AnimateStack(view.Skills);
+            view.ShuffleText.text = "SHUFFLE  " + config.ShuffleCost;
+            view.ShuffleButton.interactable = _game.State == RunState.Playing && !_game.InSpecial && _game.Coins >= config.ShuffleCost;
 
             _text.Clear();
             if (_game.BlastTime > 0f) _text.Append("BLAST ").Append(Mathf.CeilToInt(_game.BlastTime)).Append("s   ");
@@ -787,23 +814,161 @@ namespace PaddleGame
             ToastRoot.anchoredPosition = _toastBase + new Vector2((1f - appear) * 40f, 0f);
         }
 
-        // The heading with its count, then one row per card type the deck holds.
-        private void FillDeck(HudSection section, string title, int count, int limit, bool skills)
+        // ---- Deck stacks ----
+        // Each deck is a fan of small cards, left to right in spawn order. The first is the one that
+        // comes next: raised, in front. A used card slides to the back. The more cards, the tighter the fan.
+
+        private const float CardWidth = 110f, CardHeight = 154f, StackWidth = 464f, NextRaise = 14f;
+        private readonly Dictionary<int, StackCard> _ballCards = new Dictionary<int, StackCard>();
+        private readonly Dictionary<int, StackCard> _skillCards = new Dictionary<int, StackCard>();
+
+        private void FillStack(HudSection section, string title, int count, int limit, bool skills)
         {
             Loadout loadout = _game.Loadout;
             Heading(section, title, count, limit);
-            int row = 0;
-            int kinds = skills ? Loadout.SkillNames.Length : Loadout.BallNames.Length;
-            for (int type = 0; type < kinds && row < section.Rows.Length; type++)
-            {
-                int copies = Count(new Boon { IsSkill = skills, Type = type });
-                if (copies == 0) continue;
+            Dictionary<int, StackCard> cards = skills ? _skillCards : _ballCards;
+            IReadOnlyList<int> ids = skills ? loadout.SkillIds : loadout.BallIds;
 
-                int level = skills ? loadout.SkillLevel((SkillType)type) : loadout.BallLevel((BallType)type);
-                string detail = (copies > 1 ? "x" + copies : "") + (level > 1 ? (copies > 1 ? "   " : "") + "LV " + level : "");
-                SetRow(section.Rows[row++], skills ? Loadout.SkillNames[type] : Loadout.BallNames[type], detail);
+            // Cards that left the deck go; new ones appear at their place.
+            List<int> gone = new List<int>();
+            foreach (KeyValuePair<int, StackCard> pair in cards)
+            {
+                if (!Contains(ids, pair.Key)) gone.Add(pair.Key);
             }
-            HideRest(section, row);
+            foreach (int id in gone)
+            {
+                Destroy(cards[id].Rect.gameObject);
+                cards.Remove(id);
+            }
+
+            float step = count > 1 ? Mathf.Min(CardWidth + 8f, (StackWidth - CardWidth) / (count - 1)) : 0f;
+            for (int i = 0; i < ids.Count; i++)
+            {
+                int id = ids[i];
+                bool fresh = !cards.TryGetValue(id, out StackCard card);
+                if (fresh)
+                {
+                    card = NewStackCard(section.Stack);
+                    cards[id] = card;
+                }
+
+                Color color; string name; int level;
+                if (skills)
+                {
+                    SkillType type = loadout.Skills[i];
+                    color = SkillColor; name = Loadout.SkillNames[(int)type]; level = loadout.SkillLevel(type);
+                }
+                else
+                {
+                    BallType type = loadout.Balls[i];
+                    color = PaddleGameController.BallColors[(int)type]; name = Loadout.BallNames[(int)type]; level = loadout.BallLevel(type);
+                }
+
+                bool next = i == 0;
+                card.Name.text = name.ToUpperInvariant();
+                card.Edge.text = name.ToUpperInvariant();
+                // The front card shows in full; the others show a strip down their right edge.
+                card.Name.gameObject.SetActive(next);
+                card.Edge.gameObject.SetActive(!next);
+                card.Gem.rectTransform.anchoredPosition = next ? new Vector2(CardWidth * 0.5f, -CardHeight * 0.5f - 4f) : new Vector2(CardWidth - 15f, -22f);
+                card.Gem.rectTransform.sizeDelta = Vector2.one * (next ? 34f : 18f);
+                card.Tag.text = next ? "NEXT" : "";
+                card.Level.text = level > 1 ? "LV " + level : "";
+                card.Gem.color = color;
+                card.Ring.color = next ? Color.white : new Color(color.r, color.g, color.b, 0.8f);
+                card.Fill.color = Color.Lerp(new Color32(26, 26, 26, 255), color, next ? 0.22f : 0.12f);
+                card.Target = new Vector2(i * step, -NextRaise + (next ? NextRaise : 0f));
+                if (fresh) card.Rect.anchoredPosition = card.Target + new Vector2(0f, 30f);
+                // The next card is in front; the ones behind it sit under, left over right.
+                card.Rect.SetSiblingIndex(ids.Count - 1 - i);
+            }
+        }
+
+        private static bool Contains(IReadOnlyList<int> ids, int id)
+        {
+            for (int i = 0; i < ids.Count; i++) if (ids[i] == id) return true;
+            return false;
+        }
+
+        private StackCard NewStackCard(RectTransform parent)
+        {
+            StackCard card = new StackCard();
+            GameObject root = new GameObject("Card", typeof(RectTransform), typeof(Image));
+            root.transform.SetParent(parent, false);
+            card.Rect = (RectTransform)root.transform;
+            card.Rect.anchorMin = card.Rect.anchorMax = card.Rect.pivot = new Vector2(0f, 1f);
+            card.Rect.sizeDelta = new Vector2(CardWidth, CardHeight);
+            card.Fill = root.GetComponent<Image>();
+            card.Fill.sprite = CardFill;
+            card.Fill.type = Image.Type.Sliced;
+            card.Fill.raycastTarget = false;
+
+            card.Ring = Child(root.transform, "Ring", CardRing, true);
+            card.Ring.rectTransform.anchorMin = Vector2.zero;
+            card.Ring.rectTransform.anchorMax = Vector2.one;
+            card.Ring.rectTransform.offsetMin = card.Ring.rectTransform.offsetMax = Vector2.zero;
+
+            card.Gem = Child(root.transform, "Gem", null, false);
+            card.Gem.rectTransform.anchorMin = card.Gem.rectTransform.anchorMax = card.Gem.rectTransform.pivot = new Vector2(0f, 1f);
+            card.Gem.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            card.Gem.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+
+            card.Name = Label(root.transform, "Name", 16f, TextAlignmentOptions.TopLeft, new Vector2(0f, 1f), Vector2.one, new Vector2(8f, -28f), new Vector2(-4f, -8f));
+            card.Name.color = new Color32(240, 240, 240, 255);
+            // Written top to bottom along the right edge.
+            card.Edge = Label(root.transform, "Edge", 15f, TextAlignmentOptions.MidlineLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, Vector2.zero);
+            card.Edge.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            card.Edge.rectTransform.sizeDelta = new Vector2(CardHeight - 56f, 22f);
+            card.Edge.rectTransform.anchoredPosition = new Vector2(CardWidth - 15f, -(48f + (CardHeight - 56f) * 0.5f));
+            card.Edge.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -90f);
+            card.Edge.color = new Color32(240, 240, 240, 255);
+            card.Tag = Label(root.transform, "Tag", 14f, TextAlignmentOptions.BottomLeft, Vector2.zero, new Vector2(1f, 0f), new Vector2(8f, 8f), new Vector2(-4f, 28f));
+            card.Tag.color = new Color32(255, 212, 41, 255);
+            card.Level = Label(root.transform, "Level", 14f, TextAlignmentOptions.BottomRight, Vector2.zero, new Vector2(1f, 0f), new Vector2(4f, 8f), new Vector2(-8f, 28f));
+            card.Level.color = new Color32(255, 212, 41, 255);
+            return card;
+        }
+
+        private static Image Child(Transform parent, string name, Sprite sprite, bool sliced)
+        {
+            GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            Image image = go.GetComponent<Image>();
+            image.sprite = sprite;
+            if (sliced && sprite != null) image.type = Image.Type.Sliced;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        private TMP_Text Label(Transform parent, string name, float size, TextAlignmentOptions align, Vector2 min, Vector2 max, Vector2 offsetMin, Vector2 offsetMax)
+        {
+            GameObject go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+            go.transform.SetParent(parent, false);
+            RectTransform rect = (RectTransform)go.transform;
+            rect.anchorMin = min;
+            rect.anchorMax = max;
+            rect.offsetMin = offsetMin;
+            rect.offsetMax = offsetMax;
+            TextMeshProUGUI text = go.GetComponent<TextMeshProUGUI>();
+            text.font = StartHint.font;
+            text.fontSize = size;
+            text.alignment = align;
+            text.enableAutoSizing = true;
+            text.fontSizeMin = 9f;
+            text.fontSizeMax = size;
+            text.raycastTarget = false;
+            return text;
+        }
+
+        // Cards glide to their place; the one just used crosses to the back of the fan.
+        private void AnimateStack(HudSection section)
+        {
+            float blend = 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime);
+            Dictionary<int, StackCard> cards = section == Hud.Skills ? _skillCards : _ballCards;
+            foreach (StackCard card in cards.Values)
+            {
+                card.Rect.anchoredPosition = Vector2.Lerp(card.Rect.anchoredPosition, card.Target, blend);
+            }
         }
 
         private void FillPassives(HudSection section, int limit)

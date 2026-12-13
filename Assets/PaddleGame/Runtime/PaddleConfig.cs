@@ -121,6 +121,10 @@ namespace PaddleGame
         [Tooltip("Pick one of three passives (with a free reroll per card) before the run starts.")]
         public bool StartWithPassivePick = true;
 
+        [Header("Deck order")]
+        [Tooltip("Coins to shuffle the ball and skill decks into a new order.")]
+        public int ShuffleCost = 10;
+
         [Header("Special stage")]
         [Tooltip("After every big brick, a timed bonus round on a picture.")]
         public bool SpecialStageEnabled = true;

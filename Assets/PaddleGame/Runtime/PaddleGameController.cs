@@ -54,7 +54,8 @@ namespace PaddleGame
         /// <summary>Skill meter: bricks broken towards the next skill; a full meter waits to be fired.</summary>
         public int SkillCharge { get; private set; }
         public bool SkillReady { get; private set; }
-        public SkillType NextSkill { get; private set; }
+        /// <summary>The skill at the front of the skill deck: what fires when the meter is full.</summary>
+        public SkillType NextSkill { get { Loadout.PeekSkill(out SkillType skill); return skill; } }
         public IReadOnlyList<Boon> Offers => _offers;
         /// <summary>True during the special stage: the run is paused and a picture of bricks is on the field.</summary>
         public bool InSpecial { get; private set; }
@@ -1012,9 +1013,27 @@ namespace PaddleGame
             _serveTimer -= dt;
             if (_serveTimer <= 0f)
             {
-                AddBall(BallType.Normal);
+                SpawnFromDeck();
                 _serveTimer = Config.ServeDelay;
             }
+        }
+
+        /// <summary>Launches the ball at the front of the deck, which then goes to the back. Normal balls only in the special stage.</summary>
+        public BallState SpawnFromDeck()
+        {
+            if (InSpecial) return AddBall(BallType.Normal);
+            BallState ball = AddBall(Loadout.PeekBall());
+            if (ball != null) Loadout.RotateBall();
+            return ball;
+        }
+
+        /// <summary>Shuffles the ball and skill decks for coins.</summary>
+        public bool Shuffle()
+        {
+            if (State != RunState.Playing || InSpecial || !Spend(Config.ShuffleCost)) return false;
+            Loadout.Shuffle();
+            Hud.Log("DAT", "Decks shuffled", Tone.Info);
+            return true;
         }
 
         /// <summary>Launches a ball from the paddle, unless the screen is already full.</summary>
@@ -1631,11 +1650,15 @@ namespace PaddleGame
             switch (type)
             {
                 case DropType.Ball:
-                    BallType ball = InSpecial ? BallType.Normal : Loadout.RandomBall();
-                    if (AddBall(ball) != null) Hud.Message("Ball added", Loadout.BallNames[(int)ball], Tone.Info);
+                    BallState added = SpawnFromDeck();
+                    if (added != null) Hud.Message("Ball added", Loadout.BallNames[(int)added.Type], Tone.Info);
                     break;
                 case DropType.Skill:
-                    if (Loadout.TryRandomSkill(out SkillType skill)) UseSkillWithEcho(skill);
+                    if (Loadout.PeekSkill(out SkillType skill))
+                    {
+                        Loadout.RotateSkill();
+                        UseSkillWithEcho(skill);
+                    }
                     break;
                 case DropType.Health:
                     Hp = MaxHp;
@@ -1658,19 +1681,14 @@ namespace PaddleGame
         public void UseReadySkill()
         {
             if (State != RunState.Playing || InSpecial || !SkillReady) return;
-            // The deck may have lost that skill since the meter filled: pick another.
-            if (!Loadout.Has(NextSkill))
+            if (!Loadout.PeekSkill(out SkillType skill))
             {
-                if (!Loadout.TryRandomSkill(out SkillType replacement))
-                {
-                    SkillReady = false;
-                    SkillCharge = 0;
-                    return;
-                }
-                NextSkill = replacement;
+                SkillReady = false;
+                SkillCharge = 0;
+                return;
             }
 
-            SkillType skill = NextSkill;
+            Loadout.RotateSkill();
             SkillReady = false;
             SkillCharge = 0;
             UseSkillWithEcho(skill);
@@ -1694,8 +1712,7 @@ namespace PaddleGame
             if (++SkillCharge < Config.SkillMeterBricks) return;
 
             SkillReady = true;
-            Loadout.TryRandomSkill(out SkillType next);
-            NextSkill = next;
+            SkillType next = NextSkill;
             Hud.Message("Skill ready", Loadout.SkillNames[(int)next] + "  -  press SPACE", Tone.Brand);
             Hud.Log("SYS", "Skill ready: " + Loadout.SkillNames[(int)next], Tone.Brand);
         }
@@ -1760,7 +1777,7 @@ namespace PaddleGame
             int made = 0;
             for (int i = 0; i < count; i++)
             {
-                if (AddBall(Loadout.RandomBall()) == null) break;
+                if (SpawnFromDeck() == null) break;
                 made++;
             }
             Hud.Log("SYS", made + " extra balls launched", Tone.Info);

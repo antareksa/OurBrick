@@ -296,6 +296,8 @@ namespace PaddleGame.EditorTools
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             PaddleHud hud = canvas.gameObject.AddComponent<PaddleHud>();
+            hud.CardFill = ReEndKit.CutFill;
+            hud.CardRing = ReEndKit.CutRing;
             Transform root = canvas.transform;
 
             // A vignette over the background (the world), under the panels.
@@ -678,6 +680,14 @@ namespace PaddleGame.EditorTools
             return section;
         }
 
+        // The strip under a deck heading where its cards are laid out.
+        private static RectTransform BuildStackArea(RectTransform parent, string name, float yTop)
+        {
+            RectTransform area = UIFactory.CreateRect(name, parent);
+            Top(area, 0f, 1f, 0f, 0f, yTop, yTop - 190f);
+            return area;
+        }
+
         private static HudView BuildHudView(Transform canvasRoot)
         {
             HudView view = new HudView();
@@ -725,6 +735,10 @@ namespace PaddleGame.EditorTools
             view.SkillBar = ReEndKit.MakeBar(c, "SkillBar", ReEndKit.Cyan, false);
             Top((RectTransform)view.SkillBar.transform, 0f, 1f, 0f, 0f, -302f, -310f);
             view.SkillHint = ReEndKit.Label(c, "SkillHint", "", 20f, ReEndKit.Muted, TextAlignmentOptions.MidlineLeft, true, 1f);
+            view.SkillHint.enableAutoSizing = true;
+            view.SkillHint.fontSizeMin = 11f;
+            view.SkillHint.fontSizeMax = 20f;
+            view.SkillHint.enableWordWrapping = false;
             Top(view.SkillHint.rectTransform, 0f, 0.5f, 0f, 0f, -314f, -336f);
 
             view.EffectsText = ReEndKit.Label(c, "Effects", "", 20f, ReEndKit.Cyan, TextAlignmentOptions.TopRight, true, 1f);
@@ -758,9 +772,13 @@ namespace PaddleGame.EditorTools
             PanelParts loadout = ReEndKit.MakePanel(root, "LoadoutPanel", "LOADOUT", new Vector2(520f, 900f), "DECK");
             UIFactory.Anchor(loadout.Root, Vector2.one, Vector2.one, new Vector2(-40f, -90f), new Vector2(520f, 900f));
             RectTransform l = loadout.Content;
-            view.Balls = BuildSection(l, "Balls", 0f, 7);
-            view.Skills = BuildSection(l, "Skills", -296f, 7);
-            view.Passives = BuildSection(l, "Passives", -592f, 4);
+            view.Balls = BuildSection(l, "Balls", 0f, 0);
+            view.Skills = BuildSection(l, "Skills", -252f, 0);
+            view.Passives = BuildSection(l, "Passives", -504f, 4);
+            view.Balls.Stack = BuildStackArea(l, "BallStack", -52f);
+            view.Skills.Stack = BuildStackArea(l, "SkillStack", -304f);
+            view.ShuffleButton = ReEndKit.MakeButton(l, "Shuffle", "SHUFFLE", new Vector2(464f, 60f), ButtonStyle.Secondary, out view.ShuffleText, 26f);
+            UIFactory.Anchor((RectTransform)view.ShuffleButton.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(464f, 60f));
 
             // Left and right arrows in the gaps beside the field, for thumbs.
             view.Left = Arrow(root, "ArrowLeft", "<", new Vector2(0f, 1f), new Vector2(575f, -950f));

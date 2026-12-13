@@ -207,3 +207,10 @@ Drop a PNG into `Assets/PaddleGame/Resources/PaddleSpecial/`. It is picked up on
 
 ### Gallery
 The main menu has a GALLERY button: a grid of every picture, dark until unlocked, and a click shows one full size.
+
+## Decks as card stacks
+The ball deck and the skill deck are **queues**, shown in the loadout panel as stacks of small cards.
+- The card at the front-left (raised, marked NEXT) is what comes next. Every ball that spawns (a served ball, a ball drop, Multiball) is taken from the front, and then goes to the back. A fired skill works the same way, and the skill meter fires the front skill.
+- With 5 cards they sit side by side with a little overlap; with more they stack tighter, and each card behind shows its name down its right edge. A card that moves to the back slides across.
+- **SHUFFLE** (10 coins, Playing only) puts both decks in a new random order. Use it to bring a wanted ball to the front.
+- The special stage ignores the decks (Normal balls only).

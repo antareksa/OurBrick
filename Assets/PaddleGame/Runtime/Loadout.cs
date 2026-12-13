@@ -64,11 +64,17 @@ namespace PaddleGame
         private readonly int[] _passiveLevels = new int[6];
         private readonly List<BallType> _balls = new List<BallType>();
         private readonly List<SkillType> _skills = new List<SkillType>();
+        // Each card has an id so the HUD can follow it as the decks turn over.
+        private readonly List<int> _ballIds = new List<int>();
+        private readonly List<int> _skillIds = new List<int>();
+        private int _nextId;
         private readonly int[] _ballLevels = new int[BallNames.Length];
         private readonly int[] _skillLevels = new int[SkillNames.Length];
 
         public IReadOnlyList<BallType> Balls => _balls;
         public IReadOnlyList<SkillType> Skills => _skills;
+        public IReadOnlyList<int> BallIds => _ballIds;
+        public IReadOnlyList<int> SkillIds => _skillIds;
         public int BallLimit { get; private set; }
         public int SkillLimit { get; private set; }
         private int _ballSlotsBought;
@@ -95,6 +101,8 @@ namespace PaddleGame
         {
             _balls.Clear();
             _skills.Clear();
+            _ballIds.Clear();
+            _skillIds.Clear();
             if (character == null)
             {
                 for (int i = 0; i < _config.StartingNormalBalls; i++) _balls.Add(BallType.Normal);
@@ -104,6 +112,8 @@ namespace PaddleGame
                 _balls.AddRange(character.Balls);
                 _skills.AddRange(character.Skills);
             }
+            foreach (BallType unused in _balls) _ballIds.Add(_nextId++);
+            foreach (SkillType unused in _skills) _skillIds.Add(_nextId++);
             for (int i = 0; i < _ballLevels.Length; i++) _ballLevels[i] = 1;
             for (int i = 0; i < _skillLevels.Length; i++) _skillLevels[i] = 1;
             BallLimit = SkillLimit = _config.DeckLimit;
@@ -200,15 +210,49 @@ namespace PaddleGame
             }
         }
 
-        /// <summary>Random ball from the deck; Normal if the deck holds none.</summary>
-        public BallType RandomBall() => _balls.Count > 0 ? _balls[Random.Range(0, _balls.Count)] : BallType.Normal;
+        // The decks are queues: the front card is what comes next, and a used card goes to the back.
 
-        public bool TryRandomSkill(out SkillType skill)
+        /// <summary>The ball that spawns next; Normal if the deck holds none.</summary>
+        public BallType PeekBall() => _balls.Count > 0 ? _balls[0] : BallType.Normal;
+
+        public void RotateBall()
         {
-            skill = default;
-            if (_skills.Count == 0) return false;
-            skill = _skills[Random.Range(0, _skills.Count)];
-            return true;
+            if (_balls.Count < 2) return;
+            _balls.Add(_balls[0]); _balls.RemoveAt(0);
+            _ballIds.Add(_ballIds[0]); _ballIds.RemoveAt(0);
+            Version++;
+        }
+
+        public bool PeekSkill(out SkillType skill)
+        {
+            skill = _skills.Count > 0 ? _skills[0] : default;
+            return _skills.Count > 0;
+        }
+
+        public void RotateSkill()
+        {
+            if (_skills.Count < 2) return;
+            _skills.Add(_skills[0]); _skills.RemoveAt(0);
+            _skillIds.Add(_skillIds[0]); _skillIds.RemoveAt(0);
+            Version++;
+        }
+
+        /// <summary>Puts both decks in a new random order.</summary>
+        public void Shuffle()
+        {
+            ShuffleDeck(_balls, _ballIds);
+            ShuffleDeck(_skills, _skillIds);
+            Version++;
+        }
+
+        private static void ShuffleDeck<T>(List<T> cards, List<int> ids)
+        {
+            for (int i = cards.Count - 1; i > 0; i--)
+            {
+                int j = Random.Range(0, i + 1);
+                (cards[i], cards[j]) = (cards[j], cards[i]);
+                (ids[i], ids[j]) = (ids[j], ids[i]);
+            }
         }
 
         /// <summary>Distinct random cards from all balls and skills; owned ones may repeat across level-ups.</summary>
@@ -259,16 +303,16 @@ namespace PaddleGame
         public bool Take(Boon boon)
         {
             PendingBoons = Mathf.Max(0, PendingBoons - 1);
-            if (boon.IsSkill) _skills.Add((SkillType)boon.Type);
-            else _balls.Add((BallType)boon.Type);
+            if (boon.IsSkill) { _skills.Add((SkillType)boon.Type); _skillIds.Add(_nextId++); }
+            else { _balls.Add((BallType)boon.Type); _ballIds.Add(_nextId++); }
             Version++;
             return (boon.IsSkill ? _skills.Count : _balls.Count) > Limit(boon.IsSkill);
         }
 
         public void Remove(bool skillDeck, int index)
         {
-            if (skillDeck) _skills.RemoveAt(index);
-            else _balls.RemoveAt(index);
+            if (skillDeck) { _skills.RemoveAt(index); _skillIds.RemoveAt(index); }
+            else { _balls.RemoveAt(index); _ballIds.RemoveAt(index); }
             Version++;
         }
 
