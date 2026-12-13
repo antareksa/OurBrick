@@ -117,6 +117,10 @@ namespace PaddleGame
         public int SplitBallHits = 3;
         public int SplitBallHitsPerLevel = 1;
 
+        [Header("Run start")]
+        [Tooltip("Pick one of three passives (with a free reroll per card) before the run starts.")]
+        public bool StartWithPassivePick = true;
+
         [Header("Coins")]
         [Tooltip("Chance a broken brick also drops a coin.")]
         [Range(0f, 1f)] public float CoinDropChance = 0.12f;

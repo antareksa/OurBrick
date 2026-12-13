@@ -88,11 +88,22 @@ namespace PaddleGame
             Reset();
         }
 
-        public void Reset()
+        public void Reset() => Reset(null);
+
+        /// <summary>Starts a new run's decks; a character brings its own starter balls and skills.</summary>
+        public void Reset(CharacterDef character)
         {
             _balls.Clear();
             _skills.Clear();
-            for (int i = 0; i < _config.StartingNormalBalls; i++) _balls.Add(BallType.Normal);
+            if (character == null)
+            {
+                for (int i = 0; i < _config.StartingNormalBalls; i++) _balls.Add(BallType.Normal);
+            }
+            else
+            {
+                _balls.AddRange(character.Balls);
+                _skills.AddRange(character.Skills);
+            }
             for (int i = 0; i < _ballLevels.Length; i++) _ballLevels[i] = 1;
             for (int i = 0; i < _skillLevels.Length; i++) _skillLevels[i] = 1;
             BallLimit = SkillLimit = _config.DeckLimit;

@@ -110,6 +110,8 @@ namespace PaddleGame
         public GameObject StartPanel;
         public Button StartButton;
         public TMP_Text StartHint;
+        public HudCard[] CharacterCards;
+        public TMP_Text CharacterInfo;
 
         public GameObject BoonPanel;
         public HudCard[] BoonCards;
@@ -133,6 +135,8 @@ namespace PaddleGame
         public GameObject PausePanel;
         public Button ResumeButton;
         public Button PauseRestartButton;
+        public Button PauseMenuButton;
+        public Button OverMenuButton;
         public Button FullscreenButton;
 
         public GameObject ChestPanel;
@@ -210,6 +214,13 @@ namespace PaddleGame
                 PassiveCards[i].Button.onClick.AddListener(() => game.PickPassive(index));
                 PassiveCards[i].Reroll.onClick.AddListener(() => game.RerollPassive(index));
             }
+            for (int i = 0; i < CharacterCards.Length; i++)
+            {
+                int index = i;
+                CharacterCards[i].Button.onClick.AddListener(() => game.SelectCharacter(index));
+            }
+            PauseMenuButton.onClick.AddListener(game.ToMenu);
+            OverMenuButton.onClick.AddListener(game.ToMenu);
             BuyBallSlot.onClick.AddListener(() => game.BuySlot(false));
             BuySkillSlot.onClick.AddListener(() => game.BuySlot(true));
             RemoveBuy.onClick.AddListener(() => game.BuySlot(game.RemovingSkill));
@@ -303,7 +314,34 @@ namespace PaddleGame
             if (state == RunState.ChoosingBoon) ShowBoons(animate);
             if (state == RunState.ChoosingPassive) ShowPassives(animate);
             if (state == RunState.Removing) ShowRemove();
-            if (state == RunState.Playing && _game.Elapsed <= 0f) { _messageTime = 0f; _deckVersion = -1; _activeCombos.Clear(); ClearLog(); }
+            if (state == RunState.Start) ShowStart();
+        }
+
+        /// <summary>A new run begins: forget the old log, toast and combo notices.</summary>
+        public void ResetRun()
+        {
+            _messageTime = 0f;
+            _deckVersion = -1;
+            _activeCombos.Clear();
+            ClearLog();
+        }
+
+        // The main menu: one card per character, the selected one lit.
+        private void ShowStart()
+        {
+            for (int i = 0; i < CharacterCards.Length; i++)
+            {
+                HudCard card = CharacterCards[i];
+                CharacterDef def = Characters.All[i];
+                bool selected = i == _game.CharacterIndex;
+                card.Title.text = def.Name.ToUpperInvariant();
+                card.Title.color = selected ? Color.white : new Color32(170, 170, 170, 255);
+                card.Sub.text = Characters.DeckText(def) + "\n\n" + def.TraitText;
+                card.Tag.text = selected ? "SELECTED" : "CHARACTER";
+                Tint(card, selected ? def.Color : Color.Lerp(def.Color, new Color32(60, 60, 60, 255), 0.65f));
+            }
+            CharacterDef current = _game.Character;
+            CharacterInfo.text = "<color=#" + ColorUtility.ToHtmlStringRGB(current.Color) + ">" + current.Name.ToUpperInvariant() + "</color>   " + current.Tagline;
         }
 
         public void ShowGameOver(string reason)
@@ -335,7 +373,7 @@ namespace PaddleGame
             bool keys = HasKeyboard;
             Transform hints = Hud.Root.transform.Find("Keys");
             if (hints != null) hints.gameObject.SetActive(keys);
-            foreach (HudCard[] cards in new[] { BoonCards, PassiveCards, RemoveCards })
+            foreach (HudCard[] cards in new[] { BoonCards, PassiveCards, RemoveCards, CharacterCards })
             {
                 for (int i = 0; i < cards.Length; i++)
                 {
@@ -488,9 +526,9 @@ namespace PaddleGame
             Loadout loadout = _game.Loadout;
             HudView view = Hud;
 
-            float hpRatio = _game.Hp / config.MaxHp;
+            float hpRatio = _game.Hp / _game.MaxHp;
             view.HpBar.Set(hpRatio);
-            view.HpValue.text = Mathf.CeilToInt(_game.Hp) + " / " + Mathf.RoundToInt(config.MaxHp);
+            view.HpValue.text = Mathf.CeilToInt(_game.Hp) + " / " + Mathf.RoundToInt(_game.MaxHp);
             int needed = config.XpNeeded(loadout.Level);
             view.XpBar.Set(loadout.Xp / (float)needed);
             view.XpLabel.text = "LV " + loadout.Level;

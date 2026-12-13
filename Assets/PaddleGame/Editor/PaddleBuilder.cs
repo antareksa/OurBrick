@@ -308,16 +308,17 @@ namespace PaddleGame.EditorTools
 
             BuildToast(root, hud);
 
-            // Start
-            PanelParts start = Overlay(root, "Start", "PADDLE BREAKER", new Vector2(900f, 740f), "READY");
-            TMP_Text title = ReEndKit.Label(start.Content, "Title", "PADDLE\nBREAKER", 112f, ReEndKit.Yellow, TextAlignmentOptions.Center, false, 4f, true);
-            UIFactory.SetAnchors(title.rectTransform, new Vector2(0f, 0.4f), Vector2.one, Vector2.zero, Vector2.zero);
-            hud.StartHint = ReEndKit.Label(start.Content, "Hint", "", 26f, ReEndKit.Muted, TextAlignmentOptions.Center, true);
-            UIFactory.SetAnchors(hud.StartHint.rectTransform, new Vector2(0f, 0.2f), new Vector2(1f, 0.4f), Vector2.zero, Vector2.zero);
-            RectTransform startRule = ReEndKit.DiamondDivider(start.Content, "Rule");
-            UIFactory.Anchor(startRule, new Vector2(0.5f, 0.4f), new Vector2(0.5f, 0.4f), new Vector2(0f, 0f), new Vector2(520f, 20f));
-            hud.StartButton = ReEndKit.MakeButton(start.Content, "StartButton", "START", new Vector2(560f, 120f), ButtonStyle.Primary, out _, 46f);
-            UIFactory.Anchor((RectTransform)hud.StartButton.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(560f, 120f));
+            // Start: the main menu. Pick a character, then START.
+            PanelParts start = Overlay(root, "Start", "PADDLE BREAKER", new Vector2(1640f, 900f), "READY");
+            TMP_Text title = ReEndKit.Label(start.Content, "Title", "PADDLE BREAKER", 84f, ReEndKit.Yellow, TextAlignmentOptions.Center, false, 6f, true);
+            Top(title.rectTransform, 0f, 1f, 0f, 0f, 0f, -100f);
+            hud.StartHint = ReEndKit.Label(start.Content, "Hint", "", 24f, ReEndKit.Muted, TextAlignmentOptions.Center, true);
+            Top(hud.StartHint.rectTransform, 0f, 1f, 0f, 0f, -104f, -176f);
+            hud.CharacterCards = BuildCards(start.Content, 6, new Vector2(250f, 380f), 190f, 262f, true);
+            hud.CharacterInfo = ReEndKit.Label(start.Content, "CharacterInfo", "", 30f, ReEndKit.Text, TextAlignmentOptions.Center, true);
+            Top(hud.CharacterInfo.rectTransform, 0f, 1f, 0f, 0f, -582f, -630f);
+            hud.StartButton = ReEndKit.MakeButton(start.Content, "StartButton", "START", new Vector2(520f, 100f), ButtonStyle.Primary, out _, 44f);
+            UIFactory.Anchor((RectTransform)hud.StartButton.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 0f), new Vector2(520f, 100f));
             hud.StartPanel = start.Root.parent.gameObject;
 
             // Boon (level up)
@@ -348,7 +349,7 @@ namespace PaddleGame.EditorTools
             hud.RemovePanel = remove.Root.parent.gameObject;
 
             // Pause
-            PanelParts pause = Overlay(root, "Pause", "PAUSED", new Vector2(760f, 600f), "STANDBY");
+            PanelParts pause = Overlay(root, "Pause", "PAUSED", new Vector2(760f, 720f), "STANDBY");
             pause.Light.color = ReEndKit.Cyan;
             hud.ResumeButton = ReEndKit.MakeButton(pause.Content, "Resume", "RESUME", new Vector2(560f, 110f), ButtonStyle.Primary, out _, 42f);
             UIFactory.Anchor((RectTransform)hud.ResumeButton.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(560f, 110f));
@@ -356,6 +357,8 @@ namespace PaddleGame.EditorTools
             UIFactory.Anchor((RectTransform)hud.PauseRestartButton.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -170f), new Vector2(560f, 100f));
             hud.FullscreenButton = ReEndKit.MakeButton(pause.Content, "Fullscreen", "FULLSCREEN", new Vector2(560f, 100f), ButtonStyle.Secondary, out _, 36f);
             UIFactory.Anchor((RectTransform)hud.FullscreenButton.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -300f), new Vector2(560f, 100f));
+            hud.PauseMenuButton = ReEndKit.MakeButton(pause.Content, "Menu", "MAIN MENU", new Vector2(560f, 100f), ButtonStyle.Secondary, out _, 36f);
+            UIFactory.Anchor((RectTransform)hud.PauseMenuButton.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -430f), new Vector2(560f, 100f));
             hud.PausePanel = pause.Root.parent.gameObject;
 
             // Game over
@@ -363,8 +366,10 @@ namespace PaddleGame.EditorTools
             over.Light.color = ReEndKit.Red;
             hud.OverText = ReEndKit.Label(over.Content, "Result", "", 40f, ReEndKit.Text, TextAlignmentOptions.TopLeft, true, 2f);
             UIFactory.SetAnchors(hud.OverText.rectTransform, new Vector2(0f, 0.2f), Vector2.one, new Vector2(20f, 0f), Vector2.zero);
-            hud.RestartButton = ReEndKit.MakeButton(over.Content, "Restart", "RESTART", new Vector2(560f, 120f), ButtonStyle.Primary, out _, 46f);
-            UIFactory.Anchor((RectTransform)hud.RestartButton.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(560f, 120f));
+            hud.RestartButton = ReEndKit.MakeButton(over.Content, "Restart", "RESTART", new Vector2(480f, 120f), ButtonStyle.Primary, out _, 46f);
+            UIFactory.Anchor((RectTransform)hud.RestartButton.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0f, 10f), new Vector2(480f, 120f));
+            hud.OverMenuButton = ReEndKit.MakeButton(over.Content, "Menu", "MENU", new Vector2(320f, 120f), ButtonStyle.Secondary, out _, 40f);
+            UIFactory.Anchor((RectTransform)hud.OverMenuButton.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 10f), new Vector2(320f, 120f));
             hud.OverPanel = over.Root.parent.gameObject;
 
             BuildChestWindow(root, hud);

@@ -175,3 +175,17 @@ A boon with a downside, taken for a stronger upside. Notes only for now:
 - Bricks drop coins (12% chance, 1 to 5 each); a big brick drops 4 coins worth 5 to 10. Collect them with the paddle like any drop. The count shows beside the clock.
 - **Reroll:** every card on a level-up or passive screen has its own REROLL button. It replaces only that card. The price starts at 5 and rises by 5 with each reroll on the same screen, and resets on the next screen.
 - **Deck slots:** the level-up screen and the Deck Full screen have +1 BALL SLOT / +1 SKILL SLOT buttons. The first slot costs 40, each later one 30 more, up to 7 cards per deck. Buying a slot on the Deck Full screen means nothing has to be removed.
+
+## Main menu, characters and the starting passive
+The run starts at a main menu. Pick a character (all open for now; unlocking comes later), then START. The choice is remembered. Game over and the pause screen both have a way back to the menu.
+
+| Character | Starter deck | Trait |
+|---|---|---|
+| Classic | 3 Normal | None |
+| Pyro | Normal, Bomb, Fire | Napalm combo from the start |
+| Medic | Normal, Normal, Vampire | +20 max HP, 20% fewer drops |
+| Gambler | Gambler, Gambler, Normal | Coins worth 50% more |
+| Swarm | Satellite, Split, Normal + Multiball skill | Starts with a skill |
+| Plague | Virus, Fire, Normal | Burning bricks are also infected |
+
+After START, before the first brick, the player picks 1 of 3 passives. Each of the three cards can be rerolled once, free (no coins needed yet). Later passive picks (big bricks) cost coins to reroll.

@@ -59,6 +59,12 @@ namespace PaddleGame
         public bool RemovingSkill { get; private set; }
         /// <summary>Coins picked up this run; spent on rerolls and deck slots at the choice screens.</summary>
         public int Coins { get; private set; }
+        public CharacterDef Character { get; private set; } = Characters.All[0];
+        public int CharacterIndex { get; private set; }
+        /// <summary>Max HP of this run (a character may add to it).</summary>
+        public float MaxHp => Config.MaxHp + (Character.Trait == CharacterTrait.Vitality ? 20f : 0f);
+        private float DropMultiplier => Character.Trait == CharacterTrait.Vitality ? 0.8f : 1f;
+        private float CoinMultiplier => Character.Trait == CharacterTrait.Fortune ? 1.5f : 1f;
         /// <summary>Rerolls bought on the choice screen that is open; each one costs more.</summary>
         public int RerollsThisScreen { get; private set; }
         public int RerollCost => Config.RerollBaseCost + Config.RerollCostStep * RerollsThisScreen;
@@ -115,7 +121,9 @@ namespace PaddleGame
         private void Awake()
         {
             Loadout = new Loadout(Config);
-            Hp = Config.MaxHp;
+            CharacterIndex = PaddleSave.Character;
+            Character = Characters.All[CharacterIndex];
+            Hp = MaxHp;
             Application.targetFrameRate = 60;
             ApplyPaddle();
             SafetyFloor.enabled = false;
@@ -226,6 +234,9 @@ namespace PaddleGame
             {
                 case RunState.Start:
                     if (confirm) Begin();
+                    for (int i = 0; i < Characters.All.Length; i++) if (keyboard[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) SelectCharacter(i);
+                    if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame) SelectCharacter((CharacterIndex + 1) % Characters.All.Length);
+                    if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame) SelectCharacter((CharacterIndex + Characters.All.Length - 1) % Characters.All.Length);
                     break;
                 case RunState.GameOver:
                     if (confirm || keyboard.rKey.wasPressedThisFrame) Begin();
@@ -335,7 +346,25 @@ namespace PaddleGame
 
         // ---- Run flow ----
 
-        public void Begin()
+        /// <summary>Picks the starter deck for the next run (main menu).</summary>
+        public void SelectCharacter(int index)
+        {
+            if (State != RunState.Start) return;
+            CharacterIndex = Mathf.Clamp(index, 0, Characters.All.Length - 1);
+            Character = Characters.All[CharacterIndex];
+            PaddleSave.Character = CharacterIndex;
+            Hud.ShowState(false);
+        }
+
+        public void ToMenu()
+        {
+            if (State != RunState.GameOver && State != RunState.Paused) return;
+            ClearField();
+            State = RunState.Start;
+            Hud.ShowState();
+        }
+
+        private void ClearField()
         {
             foreach (Brick brick in _bricks) Destroy(brick.gameObject);
             foreach (BallState ball in _balls) Destroy(ball.View.gameObject);
@@ -343,12 +372,20 @@ namespace PaddleGame
             _bricks.Clear();
             _balls.Clear();
             _drops.Clear();
+        }
 
-            Loadout.Reset();
+        /// <summary>Starts a run with the chosen character, opening with the starting passive pick.</summary>
+        public void Begin() => BeginRun(Config.StartWithPassivePick);
+
+        public void BeginRun(bool passivePick)
+        {
+            ClearField();
+            Character = Characters.All[CharacterIndex];
+            Loadout.Reset(Character);
             Coins = 0;
             RerollsThisScreen = 0;
             _pendingChests = 0;
-            Hp = Config.MaxHp;
+            Hp = MaxHp;
             Elapsed = 0f;
             BricksDestroyed = BossesDestroyed = 0;
             WideTime = FreezeTime = FloorTime = BlastTime = 0f;
@@ -368,8 +405,16 @@ namespace PaddleGame
             }
 
             State = RunState.Playing;
+            StartingPick = passivePick;
+            System.Array.Clear(_startRerolled, 0, _startRerolled.Length);
+            if (passivePick)
+            {
+                Loadout.AddPendingPassive();
+                Resume();
+            }
+            Hud.ResetRun();
             Hud.ShowState();
-            Hud.Log("SYS", "Run started", Tone.Brand);
+            Hud.Log("SYS", "Run started - " + Character.Name, Tone.Brand);
         }
 
         public void PickBoon(int index)
@@ -467,6 +512,7 @@ namespace PaddleGame
         {
             if (State != RunState.ChoosingPassive || index < 0 || index >= _passiveOffers.Count) return;
 
+            StartingPick = false;
             Hud.Log("DAT", "Passive: " + Loadout.PassiveNames[(int)_passiveOffers[index]], Tone.Brand);
             Loadout.TakePassive(_passiveOffers[index]);
             ShowSweetZone();
@@ -512,7 +558,7 @@ namespace PaddleGame
 
                 // Every passive slot is maxed: a full heal instead.
                 Loadout.SkipPassive();
-                Hp = Config.MaxHp;
+                Hp = MaxHp;
                 Hud.Message("Passives maxed", "HP restored", Tone.Good);
             }
 
@@ -742,7 +788,7 @@ namespace PaddleGame
                 Hud.Message("Phase " + Phase, "", Tone.Brand);
                 for (int i = 0; i < Config.BossCoinCount; i++)
                 {
-                    SpawnDrop(DropType.Coin, at + new Vector2(Random.Range(-0.8f, 0.8f), Random.Range(-0.3f, 0.5f)), Random.Range(Config.BossCoinMin, Config.BossCoinMax + 1));
+                    SpawnDrop(DropType.Coin, at + new Vector2(Random.Range(-0.8f, 0.8f), Random.Range(-0.3f, 0.5f)), Mathf.RoundToInt(Random.Range(Config.BossCoinMin, Config.BossCoinMax + 1) * CoinMultiplier));
                 }
             }
             Loadout.AddXp(Config.XpPerBrick);
@@ -1153,7 +1199,7 @@ namespace PaddleGame
                 if (broken > 0)
                 {
                     float heal = (Config.VampireHeal + Config.VampireHealPerLevel * (level - 1)) * broken;
-                    Hp = Mathf.Min(Config.MaxHp, Hp + heal);
+                    Hp = Mathf.Min(MaxHp, Hp + heal);
                     _fx.Ring(new Vector2(_paddleX, Config.PaddleY), color, 0.3f, 1.2f, 0.3f);
                 }
             }
@@ -1201,6 +1247,7 @@ namespace PaddleGame
         private void Ignite(Brick brick, int damage, float seconds)
         {
             if (brick.IsDead) return;
+            if (Character.Trait == CharacterTrait.Plague) Infect(brick, 1, 2);
             if (brick.BurnTime <= 0f) brick.BurnTick = 1f;
             brick.BurnTime = Mathf.Max(brick.BurnTime, seconds);
             brick.BurnDamage = Mathf.Max(brick.BurnDamage, damage);
@@ -1347,9 +1394,9 @@ namespace PaddleGame
             _bricksSinceBallDrop++;
             if (Random.value < Config.CoinDropChance)
             {
-                SpawnDrop(DropType.Coin, position + new Vector2(Random.Range(-0.2f, 0.2f), 0f), Random.Range(Config.CoinMin, Config.CoinMax + 1));
+                SpawnDrop(DropType.Coin, position + new Vector2(Random.Range(-0.2f, 0.2f), 0f), Mathf.RoundToInt(Random.Range(Config.CoinMin, Config.CoinMax + 1) * CoinMultiplier));
             }
-            if (Random.value >= Config.DropChance) return;
+            if (Random.value >= Config.DropChance * DropMultiplier) return;
 
             DropType type = _bricksSinceBallDrop > Config.BallPityBricks ? DropType.Ball : RandomDropType();
             if (type == DropType.Ball) _bricksSinceBallDrop = 0;
@@ -1411,7 +1458,7 @@ namespace PaddleGame
                     if (Loadout.TryRandomSkill(out SkillType skill)) UseSkillWithEcho(skill);
                     break;
                 case DropType.Health:
-                    Hp = Config.MaxHp;
+                    Hp = MaxHp;
                     Hud.Message("Systems restored", "HP full", Tone.Good);
                     break;
                 case DropType.Coin:
