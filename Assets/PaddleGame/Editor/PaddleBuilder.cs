@@ -320,6 +320,37 @@ namespace PaddleGame.EditorTools
             hud.StartButton = ReEndKit.MakeButton(start.Content, "StartButton", "START", new Vector2(520f, 100f), ButtonStyle.Primary, out _, 44f);
             UIFactory.Anchor((RectTransform)hud.StartButton.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 0f), new Vector2(520f, 100f));
             hud.StartPanel = start.Root.parent.gameObject;
+            hud.GalleryButton = ReEndKit.MakeButton(start.Content, "GalleryButton", "GALLERY", new Vector2(400f, 100f), ButtonStyle.Secondary, out hud.GalleryButtonText, 32f);
+            UIFactory.Anchor((RectTransform)hud.GalleryButton.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-480f, 0f), new Vector2(400f, 100f));
+
+            // Gallery: the special-stage pictures.
+            PanelParts gallery = Overlay(root, "Gallery", "GALLERY", new Vector2(1640f, 900f), "SPECIAL STAGES");
+            hud.GalleryCount = Subtitle(gallery.Content, "");
+            RectTransform grid = UIFactory.CreateRect("Grid", gallery.Content);
+            UIFactory.SetAnchors(grid, Vector2.zero, Vector2.one, new Vector2(0f, 120f), new Vector2(0f, -70f));
+            GridLayoutGroup layout = grid.gameObject.AddComponent<GridLayoutGroup>();
+            layout.cellSize = new Vector2(190f, 330f);
+            layout.spacing = new Vector2(20f, 20f);
+            layout.childAlignment = TextAnchor.UpperLeft;
+            hud.GalleryGrid = grid;
+            hud.GalleryBack = ReEndKit.MakeButton(gallery.Content, "Back", "BACK", new Vector2(400f, 90f), ButtonStyle.Primary, out _, 36f);
+            UIFactory.Anchor((RectTransform)hud.GalleryBack.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 0f), new Vector2(400f, 90f));
+            hud.GalleryPanel = gallery.Root.parent.gameObject;
+
+            // Full-size view of one picture; a click anywhere closes it.
+            Image shade = ReEndKit.Box(hud.GalleryPanel.transform, "Preview", new Color(0f, 0f, 0f, 0.96f));
+            UIFactory.Stretch(shade.rectTransform);
+            hud.GalleryPreviewClose = shade.gameObject.AddComponent<Button>();
+            hud.GalleryPreviewClose.targetGraphic = shade;
+            hud.GalleryPreviewClose.transition = Selectable.Transition.None;
+            Image picture = ReEndKit.Box(shade.transform, "Picture", Color.white);
+            picture.preserveAspect = true;
+            picture.raycastTarget = false;
+            UIFactory.Anchor(picture.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(620f, 960f));
+            hud.GalleryPreviewImage = picture;
+            hud.GalleryPreviewTitle = ReEndKit.Label(shade.transform, "PreviewTitle", "", 36f, ReEndKit.Yellow, TextAlignmentOptions.Center, false, 6f, true);
+            UIFactory.Anchor(hud.GalleryPreviewTitle.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(800f, 50f));
+            hud.GalleryPreview = shade.gameObject;
 
             // Boon (level up)
             PanelParts boon = Overlay(root, "Boon", "LEVEL UP", new Vector2(1640f, 800f), "PICK ONE");
@@ -382,7 +413,7 @@ namespace PaddleGame.EditorTools
             UIFactory.Stretch(scan.rectTransform);
             scan.rectTransform.SetAsLastSibling();
 
-            foreach (GameObject panel in new[] { hud.StartPanel, hud.BoonPanel, hud.PassivePanel, hud.RemovePanel, hud.PausePanel, hud.OverPanel, hud.ChestPanel })
+            foreach (GameObject panel in new[] { hud.StartPanel, hud.GalleryPanel, hud.GalleryPreview, hud.BoonPanel, hud.PassivePanel, hud.RemovePanel, hud.PausePanel, hud.OverPanel, hud.ChestPanel })
             {
                 panel.SetActive(false);
             }

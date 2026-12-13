@@ -121,6 +121,20 @@ namespace PaddleGame
         [Tooltip("Pick one of three passives (with a free reroll per card) before the run starts.")]
         public bool StartWithPassivePick = true;
 
+        [Header("Special stage")]
+        [Tooltip("After every big brick, a timed bonus round on a picture.")]
+        public bool SpecialStageEnabled = true;
+        [Tooltip("Rows of the picture grid (columns come from Columns). The picture covers this many rows from the top wall.")]
+        public int SpecialRows = 11;
+        public float SpecialBaseSeconds = 20f;
+        public float SpecialSecondsPerBrick = 0.6f;
+        public int SpecialStartBalls = 2;
+        [Tooltip("Seconds taken off the clock when a ball is lost (no HP is lost in the special stage).")]
+        public float SpecialMissPenalty = 1f;
+        [Range(0f, 1f)] public float SpecialBallDropChance = 0.25f;
+        [Tooltip("How long the finished picture stays up before the run goes on.")]
+        public float SpecialWinHold = 2f;
+
         [Header("Coins")]
         [Tooltip("Chance a broken brick also drops a coin.")]
         [Range(0f, 1f)] public float CoinDropChance = 0.12f;

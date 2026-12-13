@@ -189,3 +189,21 @@ The run starts at a main menu. Pick a character (all open for now; unlocking com
 | Plague | Virus, Fire, Normal | Burning bricks are also infected |
 
 After START, before the first brick, the player picks 1 of 3 passives. Each of the three cards can be rerolled once, free (no coins needed yet). Later passive picks (big bricks) cost coins to reroll.
+
+## Special stage
+After every big brick (the end of a phase, once its passive is picked) the run pauses and a **special stage** starts.
+- A picture fills the playing field. Bricks stand wherever the picture is not transparent. Every brick has 1 HP.
+- The player has a time limit (20 s + 0.6 s per brick). Only Normal balls are used (2 at the start); no skills, no XP, no coins. Each broken brick has a 25% chance to drop an extra Normal ball.
+- Losing a ball costs 1 second, not HP.
+- **Clear it:** the picture is unlocked in the gallery, and the next big brick is deleted (that phase is won without a fight and still gives its passive). Unlocked pictures are kept between runs.
+- **Fail:** nothing happens. The run goes on as it was.
+- Pictures not yet unlocked come first; after that the stage is random.
+
+### Making a picture
+Drop a PNG into `Assets/PaddleGame/Resources/PaddleSpecial/`. It is picked up on its own (the importer makes it readable). The file name is the picture's id and title: `special_04_dragon.png` shows as DRAGON.
+- Size: **1400 x 2200 px** (7 columns x 11 rows of 200 px; any size with the same 7:11 ratio works).
+- Transparent pixels get no brick. A cell gets a brick when the picture is more than about 8% opaque in it, so the bricks cover the shape. A picture with no transparency fills the whole field (77 bricks).
+- Three placeholder pictures (heart, star, gem) are there now; `Paddle Game > Make placeholder special images` redraws them.
+
+### Gallery
+The main menu has a GALLERY button: a grid of every picture, dark until unlocked, and a click shows one full size.

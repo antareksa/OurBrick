@@ -56,6 +56,10 @@ namespace PaddleGame
         public bool SkillReady { get; private set; }
         public SkillType NextSkill { get; private set; }
         public IReadOnlyList<Boon> Offers => _offers;
+        /// <summary>True during the special stage: the run is paused and a picture of bricks is on the field.</summary>
+        public bool InSpecial { get; private set; }
+        public float SpecialTime { get; private set; }
+        public StageDef SpecialStage => _stage;
         public bool RemovingSkill { get; private set; }
         /// <summary>Coins picked up this run; spent on rerolls and deck slots at the choice screens.</summary>
         public int Coins { get; private set; }
@@ -78,6 +82,15 @@ namespace PaddleGame
         private List<Boon> _offers = new List<Boon>();
         private List<PassiveType> _passiveOffers = new List<PassiveType>();
         private readonly bool[] _startRerolled = new bool[8];
+        private bool _specialPending;
+        private int _bossSkips;
+        private float _specialEnd;
+        private bool _specialWon;
+        private StageDef _stage;
+        private SpriteRenderer _specialImage;
+        private readonly List<Brick> _stashBricks = new List<Brick>();
+        private readonly List<BallState> _stashBalls = new List<BallState>();
+        private readonly List<DropState> _stashDrops = new List<DropState>();
         /// <summary>True while the first passive of a run is being picked (free single reroll per card).</summary>
         public bool StartingPick { get; private set; }
         private SpriteRenderer _sweetMark;
@@ -233,6 +246,11 @@ namespace PaddleGame
             switch (State)
             {
                 case RunState.Start:
+                    if (Hud.GalleryOpen)
+                    {
+                        if (back) Hud.CloseGallery();
+                        break;
+                    }
                     if (confirm) Begin();
                     for (int i = 0; i < Characters.All.Length; i++) if (keyboard[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) SelectCharacter(i);
                     if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame) SelectCharacter((CharacterIndex + 1) % Characters.All.Length);
@@ -372,6 +390,17 @@ namespace PaddleGame
             _bricks.Clear();
             _balls.Clear();
             _drops.Clear();
+            foreach (Brick brick in _stashBricks) Destroy(brick.gameObject);
+            foreach (BallState ball in _stashBalls) Destroy(ball.View.gameObject);
+            foreach (DropState drop in _stashDrops) Destroy(drop.View.gameObject);
+            _stashBricks.Clear();
+            _stashBalls.Clear();
+            _stashDrops.Clear();
+            InSpecial = false;
+            _specialPending = false;
+            _specialEnd = 0f;
+            _bossSkips = 0;
+            if (_specialImage != null) _specialImage.gameObject.SetActive(false);
         }
 
         /// <summary>Starts a run with the chosen character, opening with the starting passive pick.</summary>
@@ -586,6 +615,11 @@ namespace PaddleGame
         public void Step(float dt)
         {
             if (State != RunState.Playing) return;
+            if (InSpecial)
+            {
+                StepSpecial(dt);
+                return;
+            }
 
             Elapsed += dt;
             StepTimers(dt);
@@ -605,6 +639,7 @@ namespace PaddleGame
             }
 
             if (TryOpenChoice()) Hud.ShowState();
+            else if (_specialPending) StartSpecial();
         }
 
         private void StepTimers(float dt)
@@ -616,6 +651,129 @@ namespace PaddleGame
             BlastTime = Mathf.Max(0f, BlastTime - dt);
             SafetyFloor.enabled = FloorTime > 0f;
             if (wasWide && WideTime <= 0f) MovePaddle(_paddleX);
+        }
+
+        // ---- Special stage ----
+
+        // Pauses the run, sets its bricks, balls and drops aside, and puts a picture of bricks on the field.
+        private void StartSpecial()
+        {
+            _specialPending = false;
+            StageDef stage = SpecialStages.Next();
+            if (stage == null) return;
+
+            int columns = Config.Columns, rows = Config.SpecialRows;
+            bool[,] mask = stage.BuildMask(columns, rows);
+            int count = 0;
+            foreach (bool filled in mask) if (filled) count++;
+            if (count == 0) return;
+
+            _stashBricks.AddRange(_bricks);
+            _stashBalls.AddRange(_balls);
+            _stashDrops.AddRange(_drops);
+            foreach (Brick brick in _bricks) brick.gameObject.SetActive(false);
+            foreach (BallState ball in _balls) ball.View.gameObject.SetActive(false);
+            foreach (DropState drop in _drops) drop.View.gameObject.SetActive(false);
+            _bricks.Clear();
+            _balls.Clear();
+            _drops.Clear();
+
+            _stage = stage;
+            InSpecial = true;
+            _specialEnd = 0f;
+            _specialWon = false;
+            SpecialTime = Config.SpecialBaseSeconds + Config.SpecialSecondsPerBrick * count;
+            SafetyFloor.enabled = false;
+
+            ShowSpecialImage(stage, rows);
+            Vector2 size = new Vector2(ColumnWidth, Config.RowHeight);
+            for (int row = 0; row < rows; row++)
+            {
+                for (int column = 0; column < columns; column++)
+                {
+                    if (!mask[column, row]) continue;
+                    Vector2 position = new Vector2(-Config.HalfWidth + (column + 0.5f) * size.x, Config.TopY - (row + 0.5f) * size.y);
+                    CreateBrick(position, size, 1, false);
+                }
+            }
+
+            for (int i = 0; i < Config.SpecialStartBalls; i++) AddBall(BallType.Normal);
+            _serveTimer = Config.ServeDelay;
+            Hud.Message("Special stage", "Clear every brick in " + Mathf.CeilToInt(SpecialTime) + "s", Tone.Brand);
+        }
+
+        private void ShowSpecialImage(StageDef stage, int rows)
+        {
+            if (_specialImage == null)
+            {
+                _specialImage = new GameObject("SpecialImage").AddComponent<SpriteRenderer>();
+                _specialImage.sortingOrder = 0;
+            }
+            float width = Config.HalfWidth * 2f;
+            float height = rows * Config.RowHeight;
+            Sprite sprite = stage.FieldSprite(width);
+            _specialImage.sprite = sprite;
+            _specialImage.transform.position = new Vector3(0f, Config.TopY - height * 0.5f, 0f);
+            _specialImage.transform.localScale = new Vector3(1f, height / sprite.bounds.size.y, 1f);
+            _specialImage.gameObject.SetActive(true);
+        }
+
+        private void StepSpecial(float dt)
+        {
+            if (_specialEnd > 0f)
+            {
+                _specialEnd -= dt;
+                if (_specialEnd <= 0f) EndSpecial();
+                return;
+            }
+
+            SpecialTime = Mathf.Max(0f, SpecialTime - dt);
+            StepServe(dt);
+            StepBalls(dt);
+            StepDrops(dt);
+            RemoveDeadBricks();
+
+            if (_bricks.Count == 0)
+            {
+                _specialWon = true;
+                _specialEnd = Config.SpecialWinHold;
+                bool isNew = PaddleSave.Unlock(_stage.Id);
+                _bossSkips++;
+                Hud.Message("Stage cleared", isNew ? "New image: " + _stage.Title : "The next big brick is deleted", Tone.Good);
+                Hud.Log("SEC", "Reward: the next big brick is deleted", Tone.Good);
+                _fx.Ring(new Vector2(0f, Config.TopY - Config.SpecialRows * Config.RowHeight * 0.5f), Gold, 1f, 9f, 0.8f);
+            }
+            else if (SpecialTime <= 0f)
+            {
+                _specialEnd = 0.8f;
+                Hud.Message("Time up", "Back to the run", Tone.Warn);
+            }
+        }
+
+        // Puts the run back as it was.
+        private void EndSpecial()
+        {
+            foreach (Brick brick in _bricks) Destroy(brick.gameObject);
+            foreach (BallState ball in _balls) Destroy(ball.View.gameObject);
+            foreach (DropState drop in _drops) Destroy(drop.View.gameObject);
+            _bricks.Clear();
+            _balls.Clear();
+            _drops.Clear();
+
+            _bricks.AddRange(_stashBricks);
+            _balls.AddRange(_stashBalls);
+            _drops.AddRange(_stashDrops);
+            foreach (Brick brick in _bricks) brick.gameObject.SetActive(true);
+            foreach (BallState ball in _balls) ball.View.gameObject.SetActive(true);
+            foreach (DropState drop in _drops) drop.View.gameObject.SetActive(true);
+            _stashBricks.Clear();
+            _stashBalls.Clear();
+            _stashDrops.Clear();
+
+            InSpecial = false;
+            _specialImage.gameObject.SetActive(false);
+            _serveTimer = Config.ServeDelay;
+            if (!_specialWon) Hud.Log("SYS", "Special stage failed", Tone.Warn);
         }
 
         // ---- Bricks ----
@@ -678,6 +836,16 @@ namespace PaddleGame
         private void StepBoss()
         {
             if (Elapsed < _nextBossTime) return;
+            if (_bossSkips > 0)
+            {
+                // A deleted big brick: the phase is won without a fight, and the passive is still earned.
+                _bossSkips--;
+                BossesDestroyed++;
+                _nextBossTime = Elapsed + Config.BossInterval;
+                Loadout.AddPendingPassive();
+                Hud.Message("Big brick deleted", "Phase " + Phase, Tone.Good);
+                return;
+            }
             SpawnBoss();
         }
 
@@ -778,6 +946,12 @@ namespace PaddleGame
             _fx.Ring(at, brick.Tint, 0.4f, brick.IsBoss ? 5f : 1.8f, 0.35f);
             Shake(brick.IsBoss ? 0.4f : 0.04f);
             brick.gameObject.SetActive(false);
+            if (InSpecial)
+            {
+                // The special stage gives nothing but a chance at another ball.
+                if (Random.value < Config.SpecialBallDropChance) SpawnDrop(DropType.Ball, at);
+                return;
+            }
             BricksDestroyed++;
             OnBrickBroken(brick);
             if (brick.IsBoss)
@@ -785,6 +959,7 @@ namespace PaddleGame
                 BossesDestroyed++;
                 _nextBossTime = Elapsed + Config.BossInterval;
                 Loadout.AddPendingPassive();
+                _specialPending = Config.SpecialStageEnabled && SpecialStages.All.Count > 0;
                 Hud.Message("Phase " + Phase, "", Tone.Brand);
                 for (int i = 0; i < Config.BossCoinCount; i++)
                 {
@@ -940,7 +1115,12 @@ namespace PaddleGame
                 if (!missed) UpdateSatellites(ball, dt);
                 if (missed)
                 {
-                    if (!ball.IsCopy)
+                    if (!ball.IsCopy && InSpecial)
+                    {
+                        SpecialTime = Mathf.Max(0f, SpecialTime - Config.SpecialMissPenalty);
+                        Hud.Log("WRN", "Ball lost -" + Config.SpecialMissPenalty.ToString("0.#") + "s", Tone.Warn);
+                    }
+                    else if (!ball.IsCopy)
                     {
                         Hp = Mathf.Max(0f, Hp - Config.MissDamage);
                         Hud.Log("WRN", "Ball lost -" + Config.MissDamage.ToString("0") + " HP", Tone.Warn);
@@ -1451,7 +1631,7 @@ namespace PaddleGame
             switch (type)
             {
                 case DropType.Ball:
-                    BallType ball = Loadout.RandomBall();
+                    BallType ball = InSpecial ? BallType.Normal : Loadout.RandomBall();
                     if (AddBall(ball) != null) Hud.Message("Ball added", Loadout.BallNames[(int)ball], Tone.Info);
                     break;
                 case DropType.Skill:
@@ -1477,7 +1657,7 @@ namespace PaddleGame
         // Fires the skill the meter picked. Does nothing until the meter is full.
         public void UseReadySkill()
         {
-            if (State != RunState.Playing || !SkillReady) return;
+            if (State != RunState.Playing || InSpecial || !SkillReady) return;
             // The deck may have lost that skill since the meter filled: pick another.
             if (!Loadout.Has(NextSkill))
             {

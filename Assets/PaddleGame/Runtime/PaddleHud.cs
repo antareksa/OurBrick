@@ -112,6 +112,18 @@ namespace PaddleGame
         public TMP_Text StartHint;
         public HudCard[] CharacterCards;
         public TMP_Text CharacterInfo;
+        public Button GalleryButton;
+        public TMP_Text GalleryButtonText;
+
+        // The gallery: every special-stage picture, dark until it has been cleared once.
+        public GameObject GalleryPanel;
+        public RectTransform GalleryGrid;
+        public TMP_Text GalleryCount;
+        public Button GalleryBack;
+        public GameObject GalleryPreview;
+        public Image GalleryPreviewImage;
+        public TMP_Text GalleryPreviewTitle;
+        public Button GalleryPreviewClose;
 
         public GameObject BoonPanel;
         public HudCard[] BoonCards;
@@ -219,6 +231,9 @@ namespace PaddleGame
                 int index = i;
                 CharacterCards[i].Button.onClick.AddListener(() => game.SelectCharacter(index));
             }
+            GalleryButton.onClick.AddListener(OpenGallery);
+            GalleryBack.onClick.AddListener(CloseGallery);
+            GalleryPreviewClose.onClick.AddListener(() => GalleryPreview.SetActive(false));
             PauseMenuButton.onClick.AddListener(game.ToMenu);
             OverMenuButton.onClick.AddListener(game.ToMenu);
             BuyBallSlot.onClick.AddListener(() => game.BuySlot(false));
@@ -300,7 +315,9 @@ namespace PaddleGame
         public void ShowState(bool animate = true)
         {
             RunState state = _game.State;
-            StartPanel.SetActive(state == RunState.Start);
+            if (state != RunState.Start) _galleryOpen = false;
+            StartPanel.SetActive(state == RunState.Start && !_galleryOpen);
+            GalleryPanel.SetActive(state == RunState.Start && _galleryOpen);
             BoonPanel.SetActive(state == RunState.ChoosingBoon);
             PassivePanel.SetActive(state == RunState.ChoosingPassive);
             RemovePanel.SetActive(state == RunState.Removing);
@@ -326,6 +343,83 @@ namespace PaddleGame
             ClearLog();
         }
 
+        private bool _galleryOpen;
+
+        public bool GalleryOpen => _galleryOpen;
+
+        public void OpenGallery()
+        {
+            _galleryOpen = true;
+            GalleryPreview.SetActive(false);
+            FillGallery();
+            ShowState(false);
+        }
+
+        public void CloseGallery()
+        {
+            _galleryOpen = false;
+            ShowState(false);
+        }
+
+        // One thumbnail per picture. Locked ones show only a dark outline of the picture.
+        private void FillGallery()
+        {
+            for (int i = GalleryGrid.childCount - 1; i >= 0; i--) Destroy(GalleryGrid.GetChild(i).gameObject);
+
+            IReadOnlyList<StageDef> stages = SpecialStages.All;
+            int unlocked = 0;
+            foreach (StageDef stage in stages)
+            {
+                bool open = PaddleSave.IsUnlocked(stage.Id);
+                if (open) unlocked++;
+
+                GameObject cell = new GameObject(stage.Id, typeof(RectTransform), typeof(Image), typeof(Button));
+                cell.transform.SetParent(GalleryGrid, false);
+                Image frame = cell.GetComponent<Image>();
+                frame.color = new Color32(30, 30, 30, 255);
+
+                GameObject thumbObject = new GameObject("Thumb", typeof(RectTransform), typeof(Image));
+                thumbObject.transform.SetParent(cell.transform, false);
+                RectTransform thumbRect = (RectTransform)thumbObject.transform;
+                thumbRect.anchorMin = Vector2.zero;
+                thumbRect.anchorMax = Vector2.one;
+                thumbRect.offsetMin = new Vector2(8f, 44f);
+                thumbRect.offsetMax = new Vector2(-8f, -8f);
+                Image thumb = thumbObject.GetComponent<Image>();
+                thumb.sprite = stage.Thumb;
+                thumb.preserveAspect = true;
+                thumb.color = open ? Color.white : new Color32(22, 22, 22, 255);
+                thumb.raycastTarget = false;
+
+                GameObject labelObject = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+                labelObject.transform.SetParent(cell.transform, false);
+                RectTransform labelRect = (RectTransform)labelObject.transform;
+                labelRect.anchorMin = Vector2.zero;
+                labelRect.anchorMax = new Vector2(1f, 0f);
+                labelRect.offsetMin = new Vector2(4f, 4f);
+                labelRect.offsetMax = new Vector2(-4f, 40f);
+                TextMeshProUGUI label = labelObject.GetComponent<TextMeshProUGUI>();
+                label.font = StartHint.font;
+                label.fontSize = 20f;
+                label.alignment = TextAlignmentOptions.Center;
+                label.text = open ? stage.Title : "LOCKED";
+                label.color = open ? (Color)new Color32(255, 212, 41, 255) : new Color32(120, 120, 120, 255);
+                label.raycastTarget = false;
+
+                StageDef shown = stage;
+                cell.GetComponent<Button>().onClick.AddListener(() =>
+                {
+                    if (!PaddleSave.IsUnlocked(shown.Id)) return;
+                    GalleryPreviewImage.sprite = shown.Thumb;
+                    GalleryPreviewTitle.text = shown.Title;
+                    GalleryPreview.SetActive(true);
+                });
+            }
+            GalleryCount.text = stages.Count == 0
+                ? "No pictures yet. Put PNG files in Resources/PaddleSpecial."
+                : unlocked + " / " + stages.Count + " UNLOCKED   -   clear a special stage to unlock its picture";
+        }
+
         // The main menu: one card per character, the selected one lit.
         private void ShowStart()
         {
@@ -340,6 +434,7 @@ namespace PaddleGame
                 card.Tag.text = selected ? "SELECTED" : "CHARACTER";
                 Tint(card, selected ? def.Color : Color.Lerp(def.Color, new Color32(60, 60, 60, 255), 0.65f));
             }
+            GalleryButtonText.text = "GALLERY  " + CountUnlocked() + "/" + SpecialStages.All.Count;
             CharacterDef current = _game.Character;
             CharacterInfo.text = "<color=#" + ColorUtility.ToHtmlStringRGB(current.Color) + ">" + current.Name.ToUpperInvariant() + "</color>   " + current.Tagline;
         }
@@ -477,6 +572,13 @@ namespace PaddleGame
             if (card.Stripe != null) card.Stripe.color = color;
         }
 
+        private static int CountUnlocked()
+        {
+            int n = 0;
+            foreach (StageDef stage in SpecialStages.All) if (PaddleSave.IsUnlocked(stage.Id)) n++;
+            return n;
+        }
+
         private static string Percent(float share) => Mathf.RoundToInt(share * 100f) + "%";
 
         private int Count(Boon boon)
@@ -533,9 +635,19 @@ namespace PaddleGame
             view.XpBar.Set(loadout.Xp / (float)needed);
             view.XpLabel.text = "LV " + loadout.Level;
             view.XpValue.text = loadout.Xp + " / " + needed;
-            view.PhaseText.text = "PHASE " + _game.Phase;
+            if (!_game.InSpecial) view.PhaseText.text = "PHASE " + _game.Phase;
             view.CoinText.text = "COIN " + _game.Coins;
-            view.TimeText.text = Clock(_game.Elapsed);
+            if (_game.InSpecial)
+            {
+                view.PhaseText.text = "SPECIAL";
+                view.TimeText.text = Clock(Mathf.CeilToInt(_game.SpecialTime));
+                view.TimeText.color = _game.SpecialTime <= 10f ? new Color32(255, 71, 87, 255) : new Color32(240, 240, 240, 255);
+            }
+            else
+            {
+                view.TimeText.text = Clock(_game.Elapsed);
+                view.TimeText.color = new Color32(240, 240, 240, 255);
+            }
 
             if (view.StatusLight != null)
             {
