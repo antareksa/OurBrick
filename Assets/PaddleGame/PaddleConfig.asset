@@ -21,7 +21,7 @@ MonoBehaviour:
   PaddleHeight: 0.25
   MaxBounceAngle: 65
   MaxHp: 100
-  MissDamage: 5
+  MissDamage: 1
   BrickReachDamage: 5
   BallSpeed: 7
   BallRadius: 0.15
@@ -39,7 +39,7 @@ MonoBehaviour:
   DropFallSpeed: 2.5
   BallDropWeight: 18
   SkillDropWeight: 14
-  HealthDropWeight: 0.4
+  HealthDropWeight: 3
   ChestDropWeight: 0.8
   BallPityBricks: 20
   ChestUpgradeWeights:

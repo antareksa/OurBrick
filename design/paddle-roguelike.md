@@ -214,3 +214,8 @@ The ball deck and the skill deck are **queues**, shown in the loadout panel as s
 - With 5 cards they sit side by side with a little overlap; with more they stack tighter, and each card behind shows its name down its right edge. A card that moves to the back slides across.
 - **SHUFFLE** (10 coins, Playing only) puts both decks in a new random order. Use it to bring a wanted ball to the front.
 - The special stage ignores the decks (Normal balls only).
+
+## Balance changes
+- A lost ball costs **1 HP** (was 5). A brick reaching the paddle still costs 5.
+- The HP drop heals **5 HP** and is much more common (about 13% of drops, was a rare full heal).
+- **Catch-up:** if the lowest brick is high up, or the field is empty, the bricks come down up to 8x faster, easing back to normal speed as the lowest brick nears the middle of the field. A strong early game never waits for rows.

@@ -26,7 +26,7 @@ namespace PaddleGame
 
         [Header("HP")]
         public float MaxHp = 100f;
-        public float MissDamage = 5f;
+        public float MissDamage = 1f;
         public float BrickReachDamage = 5f;
 
         [Header("Balls")]
@@ -53,7 +53,7 @@ namespace PaddleGame
         public float DropFallSpeed = 2.5f;
         public float BallDropWeight = 18f;
         public float SkillDropWeight = 14f;
-        public float HealthDropWeight = 0.4f;
+        public float HealthDropWeight = 3f;
         public float ChestDropWeight = 0.8f;
         [Tooltip("After this many destroyed bricks with no Ball drop, the next drop is a Ball.")]
         public int BallPityBricks = 20;
@@ -116,6 +116,16 @@ namespace PaddleGame
         [Tooltip("A Split copy disappears after this many brick hits (level 1) ...")]
         public int SplitBallHits = 3;
         public int SplitBallHitsPerLevel = 1;
+
+        [Header("Heal drop")]
+        [Tooltip("HP a health drop restores.")]
+        public float HealAmount = 5f;
+
+        [Header("Catch-up (empty field)")]
+        [Tooltip("When the lowest brick is above this height, the bricks come down faster so the player never waits.")]
+        public float CatchUpY = 1f;
+        [Tooltip("Descent speed multiplier at its fastest (an empty field, or the lowest brick more than 2 units above the line).")]
+        public float CatchUpSpeed = 8f;
 
         [Header("Run start")]
         [Tooltip("Pick one of three passives (with a free reroll per card) before the run starts.")]

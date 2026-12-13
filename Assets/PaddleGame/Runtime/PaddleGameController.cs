@@ -781,7 +781,7 @@ namespace PaddleGame
 
         private void StepDescent(float dt)
         {
-            float speed = Config.DescendSpeed * (1f + Config.SpeedGrowthPerMinute * Elapsed / 60f);
+            float speed = Config.DescendSpeed * (1f + Config.SpeedGrowthPerMinute * Elapsed / 60f) * CatchUpFactor();
             float moved = speed * dt;
             foreach (Brick brick in _bricks) brick.transform.position += Vector3.down * moved;
 
@@ -791,6 +791,19 @@ namespace PaddleGame
                 _rowDistance -= Config.RowHeight;
                 SpawnRow(Config.TopY - Config.RowHeight * 0.5f - _rowDistance);
             }
+        }
+
+        // A strong early game can clear the field and then wait for the next row. When the lowest
+        // brick is high (or there is none) the bricks come down faster, easing off as they near the line.
+        private float CatchUpFactor()
+        {
+            float lowest = float.MaxValue;
+            foreach (Brick brick in _bricks)
+            {
+                if (!brick.IsDead) lowest = Mathf.Min(lowest, brick.transform.position.y - brick.Size.y * 0.5f);
+            }
+            float above = Mathf.Clamp01((lowest - Config.CatchUpY) / 2f);
+            return Mathf.Lerp(1f, Config.CatchUpSpeed, above);
         }
 
         private float ColumnWidth => Config.HalfWidth * 2f / Config.Columns;
@@ -1661,8 +1674,8 @@ namespace PaddleGame
                     }
                     break;
                 case DropType.Health:
-                    Hp = MaxHp;
-                    Hud.Message("Systems restored", "HP full", Tone.Good);
+                    Hp = Mathf.Min(MaxHp, Hp + Config.HealAmount);
+                    Hud.Message("Repair", "+" + Config.HealAmount.ToString("0") + " HP", Tone.Good);
                     break;
                 case DropType.Coin:
                     Coins += Mathf.Max(1, value);
