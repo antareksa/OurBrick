@@ -165,6 +165,8 @@ namespace PaddleGame
         public Button RemoveBuy;
         public TMP_Text RemoveBuyText;
         public HudCard[] RemoveCards;
+        /// <summary>The sideways scroll area the remove cards sit in.</summary>
+        public ScrollRect RemoveScroll;
 
         public GameObject PausePanel;
         public Button ResumeButton;
@@ -644,6 +646,14 @@ namespace PaddleGame
                 card.Tag.text = i == count - 1 ? "NEWEST" : "IN DECK";
                 Tint(card, RemoveColor);
             }
+            // The strip is as wide as the cards need; when that is more than the screen shows, it scrolls.
+            const float step = 212f;
+            RectTransform viewport = RemoveScroll.viewport;
+            float needed = Mathf.Min(RemoveCards.Length, count) * step + 40f;
+            bool overflow = needed > viewport.rect.width;
+            RemoveScroll.content.sizeDelta = new Vector2(Mathf.Max(needed, viewport.rect.width), 0f);
+            RemoveScroll.horizontalNormalizedPosition = 0f;
+            if (overflow) RemoveTitle.text += "\n<size=60%><color=#FFD429>Drag or scroll sideways for more cards.</color></size>";
             CenterRow(RemoveCards, Mathf.Min(RemoveCards.Length, count));
         }
 
