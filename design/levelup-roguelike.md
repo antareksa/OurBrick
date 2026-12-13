@@ -43,9 +43,18 @@ Aim → Shoot balls → Ball hits brick → Brick counter decreased → Brick de
 
 - Defeating a boss gives the player 2 rewards:
   - A **Power chest** appears where the boss died. Hit it with a ball to claim it. It upgrades one of the powers the player already has, picked at random, and the card is at least **Uncommon**. (If the player owns nothing that can be upgraded, it grants a General power instead.) A floating text shows what was upgraded. *(Implementation note: like balloons, an unclaimed chest drifts down with the bricks and disappears past the bottom row.)*
-  - **A lot of XP**: enough to guarantee at least one level-up, counting the XP Gain bonus.
+  - **A lot of XP**: XP(L) x 1.5, where XP(L) is the XP needed for the player's next level, so it always gives at least one level-up.
+- Boss HP = the wave's brick HP x 7.
 
 - Game over after player’s health reaches 0.
+
+### Progression (updated 2026-12-12)
+
+- Player level starts from 0. XP received per brick = 1.
+- XP needed to go from level L-1 to L: `XP(L) = round(3 + L^1.3)` (L = 1..: 4, 5, 7, 9, 11, 13, 16, 18, 20, 23...).
+- Brick HP on wave n (HUD wave number): `HP(n) = round(1 + 0.25 x (n - 1)^1.75)` (waves 1,2,3,5,10,15,20,30: 1, 1, 2, 4, 13, 26, 44, 92).
+- Boss HP = brick HP x 7. XP for defeating a boss = `XP(L) x 1.5`.
+- Phantom balls now always pierce bricks; Phantom - Aftershock is 3/4/5/6.
 
 ### New Mechanics
 
@@ -117,8 +126,8 @@ Inspiration: Vampire Survivor, Megabonk
 Default → 0, Max → 100. 
 At max level, the chance for each rarity tier is: 20/35/28/17 | 5/7.5/10/12.5 | Available by default | 
 | Vampirism | Vampirism | Destroying a brick heals you for <X> (multiple Vampirism increase <X>). | 3/4/5/6 | Available by default | 
-| Phantom Balls | Phantom - Reflection | On shot, spawn <X> Phantom Balls in a mirroring direction. Phantom Balls can’t trigger any on hit ability (multiple Phantom - Reflections increase <X>). | 2/3/4/5 | Available by default | 
-| Phantom Balls | Phantom - Aftershock | Destroying a brick spawns <X> Phantom Balls in a random direction (multiple Phantom - Aftershocks increase <X>). | 1/2/3/4 | Available by default | 
+| Phantom Balls | Phantom - Reflection | On shot, spawn <X> Phantom Balls in a mirroring direction. Phantom Balls always pierce bricks and can’t trigger any on hit ability (multiple Phantom - Reflections increase <X>). | 2/3/4/5 | Available by default | 
+| Phantom Balls | Phantom - Aftershock | Destroying a brick spawns <X> Phantom Balls in a random direction (multiple Phantom - Aftershocks increase <X>). | 3/4/5/6 | Available by default | 
 | Lightning | Chain Lightning | Hit bricks <X> times to unleash lightning that strikes <Y> random bricks for <Z> damage. | Normal only
 X → 12
 Y → 3

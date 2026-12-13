@@ -16,8 +16,6 @@ MonoBehaviour:
   StartingBalls: 1
   BallDamage: 1
   XpPerBrick: 1
-  XpFirstLevel: 8
-  XpAddedPerLevel: 4
   OfferCount: 3
   MaxPowerLevel: 10
   RarityAtZeroLuck:
@@ -46,7 +44,8 @@ MonoBehaviour:
   MaxPhantomsAlive: 150
   PhantomMinAngle: 15
   BossWaveInterval: 15
-  BossHpMultiplier: 4
+  BossHpMultiplier: 7
+  BossXpMultiplier: 1.5
   BossDangerLeadWaves: 2
   BossScale: 1.1
   BossColor: {r: 0.45, g: 0.1, b: 0.55, a: 1}
@@ -129,10 +128,10 @@ MonoBehaviour:
     Name: Phantom - Aftershock
     Description: Destroying a brick spawns {0} phantom balls
     Values:
-    - 1
-    - 2
     - 3
     - 4
+    - 5
+    - 6
   - Id: 7
     Family: 4
     Name: Chain Lightning

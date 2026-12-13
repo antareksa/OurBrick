@@ -24,7 +24,7 @@ namespace BrickbreakerBase
         public readonly PowerConfig Config;
 
         public float Xp { get; private set; }
-        public int Level { get; private set; } = 1;
+        public int Level { get; private set; }
         public int PendingDrafts { get; private set; }
         public bool IsDraftOpen { get; private set; }
 
@@ -70,7 +70,7 @@ namespace BrickbreakerBase
         public void Reset()
         {
             Xp = 0f;
-            Level = 1;
+            Level = 0;
             PendingDrafts = 0;
             bool wasOpen = IsDraftOpen;
             IsDraftOpen = false;
@@ -103,14 +103,10 @@ namespace BrickbreakerBase
         }
 
         /// <summary>
-        /// Boss reward: enough XP to level up at least once (counting the XP Gain bonus), whatever
-        /// the current progress is.
+        /// Boss reward: XP(next level) x BossXpMultiplier, which is always enough for at least one
+        /// level-up whatever the current progress is.
         /// </summary>
-        public void AddXpGuaranteeLevel()
-        {
-            float needed = Config.GetXpToNextLevel(Level) - Xp;
-            AddXp(Mathf.Max(0f, needed) / (1f + XpGainPercent / 100f) + 0.01f);
-        }
+        public void AddBossXp() => AddXp(Config.GetXpToNextLevel(Level) * Config.BossXpMultiplier);
 
         /// <summary>
         /// Boss chest: upgrades one power the player already has, picked at random, at a rarity of at

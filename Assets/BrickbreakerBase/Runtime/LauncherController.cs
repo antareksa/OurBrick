@@ -323,7 +323,8 @@ namespace BrickbreakerBase
             if (phantom == null) return;
 
             phantom.Shoot(position, direction);
-            phantom.SetRole(true, 0, 0, GameManager.Instance.Config.PhantomBallColor);
+            // Phantom balls always pierce bricks (they still cannot trigger any on-hit power).
+            phantom.SetRole(true, int.MaxValue, 0, GameManager.Instance.Config.PhantomBallColor);
             _activeBallCount++;
         }
 

@@ -57,10 +57,14 @@ namespace BrickbreakerBase
         public int StartingBalls = 1;
         public int BallDamage = 1;
 
-        [Header("XP (PLACEHOLDER)")]
+        [Header("Progression (design: Phantom Balls & Progression Balancing)")]
         public float XpPerBrick = 1f;
-        public int XpFirstLevel = 8;
-        public int XpAddedPerLevel = 4;
+        /// <summary>XP(L) = round(XpBase + L ^ XpExponent): the XP needed to go from level L-1 to L.</summary>
+        public float XpBase = 3f;
+        public float XpExponent = 1.3f;
+        /// <summary>Brick HP(n) = round(1 + HpGrowth * (n - 1) ^ HpExponent), n = HUD wave number.</summary>
+        public float BrickHpGrowth = 0.25f;
+        public float BrickHpExponent = 1.75f;
 
         [Header("Draft")]
         public int OfferCount = 3;
@@ -118,7 +122,9 @@ namespace BrickbreakerBase
         /// <summary>Design: a boss after 15 waves. PLACEHOLDER: it repeats every 15.</summary>
         public int BossWaveInterval = 15;
         /// <summary>PLACEHOLDER: boss HP = the wave's normal brick HP x this.</summary>
-        public float BossHpMultiplier = 4f;
+        public float BossHpMultiplier = 7f;
+        /// <summary>XP for killing a boss = XP needed for the next level x this (so always at least one level).</summary>
+        public float BossXpMultiplier = 1.5f;
         public int BossDangerLeadWaves = 2;
         public float BossScale = 1.1f;
         public Color BossColor = new Color(0.45f, 0.1f, 0.55f, 1f);
@@ -159,8 +165,13 @@ namespace BrickbreakerBase
 
         public PowerDefinition Get(PowerId id) => Powers.Find(p => p.Id == id);
 
-        /// <summary>XP needed to go from the given 1-based level to the next.</summary>
-        public float GetXpToNextLevel(int level) => Mathf.Max(1, XpFirstLevel + XpAddedPerLevel * (level - 1));
+        /// <summary>XP needed to go from the given level (the player starts at 0) to the next: XP(level + 1).</summary>
+        public float GetXpToNextLevel(int level) =>
+            Mathf.Max(1, Mathf.FloorToInt(XpBase + Mathf.Pow(level + 1, XpExponent) + 0.5f));
+
+        /// <summary>Brick HP for a 0-indexed wave (the HUD shows wave + 1, so n - 1 = wave).</summary>
+        public int GetBrickHp(int wave) =>
+            Mathf.Max(1, Mathf.FloorToInt(1f + BrickHpGrowth * Mathf.Pow(Mathf.Max(0, wave), BrickHpExponent) + 0.5f));
 
         private static List<PowerDefinition> CreateDefaultPowers()
         {
@@ -175,7 +186,7 @@ namespace BrickbreakerBase
                 new PowerDefinition(PowerId.Luck, G, "Luck", "Luck +{0} (rarer upgrades)", 5, 7.5f, 10, 12.5f),
                 new PowerDefinition(PowerId.Vampirism, V, "Vampirism", "Destroying a brick heals {0}", 3, 4, 5, 6),
                 new PowerDefinition(PowerId.Reflection, PowerFamily.PhantomReflection, "Phantom - Reflection", "On shot, {0} phantom balls fly in the mirrored direction", 2, 3, 4, 5),
-                new PowerDefinition(PowerId.Aftershock, PowerFamily.PhantomAftershock, "Phantom - Aftershock", "Destroying a brick spawns {0} phantom balls", 1, 2, 3, 4),
+                new PowerDefinition(PowerId.Aftershock, PowerFamily.PhantomAftershock, "Phantom - Aftershock", "Destroying a brick spawns {0} phantom balls", 3, 4, 5, 6),
                 new PowerDefinition(PowerId.ChainLightning, L, "Chain Lightning", "Every 12 hits, lightning strikes 3 random bricks for 5", 1, 0, 0, 0),
                 new PowerDefinition(PowerId.Surge, L, "Chain Lightning - Surge", "{0} fewer hits needed", 1, 2, 3, 0),
                 new PowerDefinition(PowerId.Propagation, L, "Chain Lightning - Propagation", "+{0} lightning strikes", 1, 2, 3, 0),

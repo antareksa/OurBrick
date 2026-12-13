@@ -275,9 +275,9 @@ namespace BrickbreakerBase
         {
             int wave = GameManager.Instance.GetWave();
             int spawnCount = BrickConfig.GetBricksSpawned(wave);
-            int baseHp = BrickConfig.GetBaseHP(wave);
+            int baseHp = GameManager.Instance.Config.GetBrickHp(wave);
             int tankCount = BrickConfig.GetTankCount(wave);
-            int tankHp = BrickConfig.GetTankHP(wave);
+            int tankHp = baseHp * 2;
 
             // HUD wave = wave + 1. The boss takes the place of one normal brick and is placed
             // first so it always gets a free cell.
@@ -373,7 +373,7 @@ namespace BrickbreakerBase
             // Boss Rules: a boss also gives enough XP for a level and drops a Power chest.
             if (brick.IsBoss)
             {
-                gm.Powers.AddXpGuaranteeLevel();
+                gm.Powers.AddBossXp();
                 DropBossChest(brick.GridPosition);
             }
         }
