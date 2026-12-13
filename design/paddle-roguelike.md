@@ -38,6 +38,10 @@ survive as the bricks keep coming. The run is endless; it ends when HP reaches 0
 | Split | Every time it touches the paddle it throws 2 copies (+1 every 2 levels). A copy vanishes after 3 brick hits and costs no HP if lost | Damage, copy hits (+1 each level) |
 | Charge | Each wall bounce since its last paddle touch adds 1 damage (up to 4); it swells and brightens as it charges, and resets on the paddle | Damage, charge cap (+1 each level) |
 | Gambler | Becomes a random ball type from the deck (never another Gambler) on launch and every time it touches the paddle, and acts as that ball until the next touch. Each Gambler level adds +1 damage | Damage |
+| Vampire | Heals 1 HP for every brick it breaks (+0.5 per level) | Heal per brick |
+| Satellite | 2 tiny balls orbit it and damage any brick they touch (one more every 2 levels). A brick can be hit by the same satellite every 0.5s | Damage, satellites |
+| Rubber | Gains 12% speed with every brick hit (up to 1.6x, +0.2 per level) and +5 damage per 1.0 of extra speed. Resets on the paddle | Speed cap |
+| Virus | Infects the brick it hits: 1 damage per second. When an infected brick breaks, 2 nearby bricks (within 1.5) get infected too. +1 damage and +1 spread every 2 levels | Damage, spread |
 
 ## Skills and skill deck
 Skills work like balls: you have a skill deck, and more copies of a skill make it more likely to be picked.

@@ -12,6 +12,12 @@ namespace PaddleGame
         public BallType Effect;
         /// <summary>Wall bounces since the last paddle touch (for the Charge ball).</summary>
         public int Bounces;
+        /// <summary>Rubber ball: speed multiplier, grows with each brick hit and resets on the paddle.</summary>
+        public float Speed = 1f;
+        // Satellite ball: the little orbiting balls (children of the ball's view) and when each brick may be hit again.
+        public readonly List<Transform> Satellites = new List<Transform>();
+        public float SatelliteAngle;
+        public readonly Dictionary<Brick, float> SatelliteCooldown = new Dictionary<Brick, float>();
         public Vector2 Position;
         public Vector2 Direction;
         public int PierceLeft;

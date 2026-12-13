@@ -122,6 +122,31 @@ namespace PaddleGame
         public int ChargeCap = 4;
         public int ChargeCapPerLevel = 1;
 
+        [Header("Vampire ball")]
+        public float VampireHeal = 1f;
+        public float VampireHealPerLevel = 0.5f;
+
+        [Header("Satellite ball")]
+        [Tooltip("Orbiting balls (level 1; +1 every 2 levels).")]
+        public int SatelliteCount = 2;
+        public float SatelliteRadius = 0.5f;
+        public float SatelliteSpeed = 7f;
+        public float SatelliteHitDelay = 0.5f;
+
+        [Header("Rubber ball")]
+        public float RubberGain = 0.12f;
+        public float RubberMaxSpeed = 1.6f;
+        public float RubberMaxSpeedPerLevel = 0.2f;
+        [Tooltip("Extra damage per 1.0 of extra speed.")]
+        public float RubberDamagePerSpeed = 5f;
+
+        [Header("Virus ball")]
+        [Tooltip("Damage per second to an infected brick (level 1; +1 every 2 levels).")]
+        public int VirusDamage = 1;
+        [Tooltip("Neighbours infected when an infected brick breaks (level 1; +1 every 2 levels).")]
+        public int VirusSpread = 2;
+        public float VirusSpreadRadius = 1.5f;
+
         [Header("Skill meter")]
         [Tooltip("Bricks to break to charge the skill meter. A full meter waits until you fire it.")]
         public int SkillMeterBricks = 12;

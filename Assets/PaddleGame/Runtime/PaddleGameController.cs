@@ -38,6 +38,7 @@ namespace PaddleGame
             Color.white, new Color(1f, 0.55f, 0.15f), new Color(0.35f, 0.85f, 1f),
             new Color(1f, 0.25f, 0.2f), new Color(0.75f, 0.45f, 1f), new Color(0.3f, 0.9f, 0.45f),
             new Color(1f, 0.4f, 0.8f), new Color(1f, 0.85f, 0.3f),
+            new Color(0.75f, 0.05f, 0.3f), new Color(0.3f, 1f, 0.85f), new Color(1f, 0.7f, 0.75f), new Color(0.7f, 1f, 0.15f),
         };
 
         public RunState State { get; private set; } = RunState.Start;
@@ -588,6 +589,15 @@ namespace PaddleGame
             for (int i = 0; i < _bricks.Count; i++)
             {
                 Brick brick = _bricks[i];
+                if (!brick.IsDead && brick.Infected)
+                {
+                    brick.InfectTick -= dt;
+                    if (brick.InfectTick <= 0f)
+                    {
+                        brick.InfectTick += 1f;
+                        DamageBrick(brick, brick.InfectDamage);
+                    }
+                }
                 if (brick.IsDead || brick.BurnTime <= 0f) continue;
 
                 brick.BurnTime -= dt;
@@ -749,6 +759,10 @@ namespace PaddleGame
             // A charged ball swells and brightens with every wall bounce.
             float charge = ball.Effect == BallType.Charge ? Mathf.Min(ball.Bounces, ChargeCap) / (float)Mathf.Max(1, ChargeCap) : 0f;
             if (charge > 0f) view.color = Color.Lerp(color, Color.white, charge * 0.7f);
+            if (ball.Effect == BallType.Rubber && ball.Speed > 1f)
+            {
+                view.color = Color.Lerp(color, new Color(1f, 0.25f, 0.25f), Mathf.Clamp01((ball.Speed - 1f) / 0.8f));
+            }
             float size = Config.BallRadius * 2f * (ball.Sweet ? 1.35f : 1f) * (1f + 0.7f * charge);
             ball.View.localScale = Vector3.one * (size / view.sprite.bounds.size.x);
 
@@ -771,12 +785,11 @@ namespace PaddleGame
         private void StepBalls(float dt)
         {
             // Small sub-steps so a ball never tunnels through a brick or the paddle.
-            float travel = Config.BallSpeed * dt;
-            int steps = Mathf.Max(1, Mathf.CeilToInt(travel / 0.08f));
-
             for (int i = _balls.Count - 1; i >= 0; i--)
             {
                 BallState ball = _balls[i];
+                float travel = Config.BallSpeed * ball.Speed * dt;
+                int steps = Mathf.Max(1, Mathf.CeilToInt(travel / 0.08f));
                 bool missed = false;
                 if (ball.IsCopy)
                 {
@@ -797,6 +810,7 @@ namespace PaddleGame
                     missed = ball.Position.y < Config.MissY;
                 }
 
+                if (!missed) UpdateSatellites(ball, dt);
                 if (missed)
                 {
                     if (!ball.IsCopy)
@@ -869,6 +883,7 @@ namespace PaddleGame
             if (ball.Type == BallType.Gambler) RerollGambler(ball);
             ball.PierceLeft = PierceCount(ball.Effect);
             ball.Bounces = 0;
+            if (ball.Speed != 1f) { ball.Speed = 1f; }
 
             ball.Combo = 0;
             ball.Charge = 0;
@@ -993,6 +1008,7 @@ namespace PaddleGame
                 bonus += Loadout.BallLevel(BallType.Gambler) - 1;
             }
             if (ball != null && type == BallType.Charge) bonus += Mathf.Min(ball.Bounces, ChargeCap);
+            if (ball != null && type == BallType.Rubber) bonus += Mathf.RoundToInt((ball.Speed - 1f) * Config.RubberDamagePerSpeed);
             int level = Loadout.BallLevel(type);
             int damage = Config.BallDamagePerLevel * level + bonus;
             // Wall Charge only boosts the brick that is struck; Combo Heat and Sweet Spot boost the whole hit.
@@ -1050,6 +1066,26 @@ namespace PaddleGame
                 brick.Refresh();
             }
 
+            if (type == BallType.Vampire)
+            {
+                int broken = BricksDestroyed - brokenBefore;
+                if (broken > 0)
+                {
+                    float heal = (Config.VampireHeal + Config.VampireHealPerLevel * (level - 1)) * broken;
+                    Hp = Mathf.Min(Config.MaxHp, Hp + heal);
+                    _fx.Ring(new Vector2(_paddleX, Config.PaddleY), color, 0.3f, 1.2f, 0.3f);
+                }
+            }
+            else if (type == BallType.Rubber && ball != null)
+            {
+                ball.Speed = Mathf.Min(Config.RubberMaxSpeed + Config.RubberMaxSpeedPerLevel * (level - 1), ball.Speed + Config.RubberGain);
+                RefreshBallView(ball);
+            }
+            else if (type == BallType.Virus && !brick.IsDead)
+            {
+                Infect(brick, Config.VirusDamage + (level - 1) / 2, Config.VirusSpread + (level - 1) / 2);
+            }
+
             if (ball != null) ball.Combo += BricksDestroyed - brokenBefore;
         }
 
@@ -1088,6 +1124,75 @@ namespace PaddleGame
             brick.BurnTime = Mathf.Max(brick.BurnTime, seconds);
             brick.BurnDamage = Mathf.Max(brick.BurnDamage, damage);
             brick.Refresh();
+        }
+
+        // Virus: the brick hurts every second and passes the infection on to its neighbours when it breaks.
+        private void Infect(Brick brick, int damage, int spread)
+        {
+            if (brick.IsDead) return;
+            if (!brick.Infected) brick.InfectTick = 1f;
+            brick.Infected = true;
+            brick.InfectDamage = Mathf.Max(brick.InfectDamage, damage);
+            brick.InfectSpread = Mathf.Max(brick.InfectSpread, spread);
+            brick.Repaint();
+        }
+
+        // Satellite: two (or more) tiny balls circle the ball and hit any brick they touch.
+        private void UpdateSatellites(BallState ball, float dt)
+        {
+            bool active = ball.Effect == BallType.Satellite && !ball.IsCopy;
+            if (!active)
+            {
+                foreach (Transform satellite in ball.Satellites) if (satellite != null) satellite.gameObject.SetActive(false);
+                return;
+            }
+
+            int level = Loadout.BallLevel(BallType.Satellite);
+            int count = Config.SatelliteCount + (level - 1) / 2;
+            while (ball.Satellites.Count < count)
+            {
+                GameObject go = new GameObject("Satellite");
+                go.transform.SetParent(ball.View, false);
+                SpriteRenderer sprite = go.AddComponent<SpriteRenderer>();
+                sprite.sprite = Circle;
+                sprite.color = BallColors[(int)BallType.Satellite];
+                sprite.sortingOrder = 6;
+                ball.Satellites.Add(go.transform);
+            }
+
+            ball.SatelliteAngle += Config.SatelliteSpeed * dt;
+            float scale = Mathf.Max(0.01f, ball.View.localScale.x);
+            float diameter = Config.BallRadius * 1.2f;
+            int damage = Config.BallDamagePerLevel * level;
+
+            List<Brick> cooled = new List<Brick>(ball.SatelliteCooldown.Keys);
+            foreach (Brick brick in cooled)
+            {
+                float left = ball.SatelliteCooldown[brick] - dt;
+                if (left <= 0f || brick == null) ball.SatelliteCooldown.Remove(brick);
+                else ball.SatelliteCooldown[brick] = left;
+            }
+
+            for (int i = 0; i < ball.Satellites.Count; i++)
+            {
+                Transform satellite = ball.Satellites[i];
+                satellite.gameObject.SetActive(i < count);
+                if (i >= count) continue;
+
+                float angle = ball.SatelliteAngle + i * Mathf.PI * 2f / count;
+                Vector2 offset = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * Config.SatelliteRadius;
+                satellite.localPosition = offset / scale;
+                satellite.localScale = Vector3.one * (diameter / scale / Mathf.Max(0.01f, satellite.GetComponent<SpriteRenderer>().sprite.bounds.size.x));
+
+                Vector2 world = ball.Position + offset;
+                for (int b = 0; b < _bricks.Count; b++)
+                {
+                    Brick brick = _bricks[b];
+                    if (brick.IsDead || ball.SatelliteCooldown.ContainsKey(brick) || brick.DistanceTo(world) > diameter * 0.5f) continue;
+                    ball.SatelliteCooldown[brick] = Config.SatelliteHitDelay;
+                    DamageBrick(brick, damage);
+                }
+            }
         }
 
         // Gambler: a random effect from the balls in the deck (never another Gambler).
@@ -1285,6 +1390,18 @@ namespace PaddleGame
         {
             ChargeSkill();
             Vector2 at = brick.transform.position;
+
+            if (brick.Infected)
+            {
+                brick.Infected = false;
+                List<Brick> near = _bricks.FindAll(b => b != brick && !b.IsDead && !b.Infected && b.DistanceTo(at) <= Config.VirusSpreadRadius);
+                near.Sort((a, b) => a.DistanceTo(at).CompareTo(b.DistanceTo(at)));
+                for (int i = 0; i < brick.InfectSpread && i < near.Count; i++)
+                {
+                    Fx.Line(Square, at, near[i].transform.position, BallColors[(int)BallType.Virus], PieceRoot);
+                    Infect(near[i], brick.InfectDamage, brick.InfectSpread);
+                }
+            }
 
             if (brick.Mined)
             {

@@ -315,6 +315,10 @@ MonoBehaviour:
   HpText: {fileID: 6695812304871645899}
   Marked: 0
   Mined: 0
+  Infected: 0
+  InfectTick: 0
+  InfectDamage: 0
+  InfectSpread: 0
   BurnDamage: 0
   BurnTime: 0
   BurnTick: 0

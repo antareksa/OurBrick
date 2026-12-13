@@ -136,6 +136,8 @@ namespace PaddleGame
             "Splits into copies when it touches the paddle",
             "Hits harder with every wall bounce",
             "Becomes a random deck ball on every paddle touch",
+            "Heals you for every brick it breaks", "Tiny balls orbit it and hit bricks",
+            "Faster and harder with every hit", "Infects bricks; they hurt and spread when broken",
         };
         private static readonly string[] SkillHelp =
         {
