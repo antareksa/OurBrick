@@ -131,6 +131,9 @@ namespace PaddleGame
 
         public GameObject StartPanel;
         public Button StartButton;
+        public Button PlayButton;
+        public Button DeckBack;
+        public GameObject DeckPanel;
         public TMP_Text StartHint;
         public HudCard[] CharacterCards;
         public TMP_Text CharacterInfo;
@@ -230,6 +233,8 @@ namespace PaddleGame
         {
             _game = game;
             StartButton.onClick.AddListener(game.Begin);
+            PlayButton.onClick.AddListener(OpenDecks);
+            DeckBack.onClick.AddListener(CloseDecks);
             RestartButton.onClick.AddListener(game.Begin);
             PauseRestartButton.onClick.AddListener(game.Begin);
             ResumeButton.onClick.AddListener(() => game.SetPaused(false));
@@ -346,8 +351,10 @@ namespace PaddleGame
         public void ShowState(bool animate = true)
         {
             RunState state = _game.State;
-            if (state != RunState.Start) { _galleryOpen = false; _treeOpen = false; }
-            StartPanel.SetActive(state == RunState.Start && !_galleryOpen && !_treeOpen);
+            if (state != RunState.Start) { _galleryOpen = false; _treeOpen = false; _deckOpen = false; }
+            bool menu = state == RunState.Start;
+            StartPanel.SetActive(menu && !_galleryOpen && !_treeOpen && !_deckOpen);
+            DeckPanel.SetActive(menu && _deckOpen && !_treeOpen && !_galleryOpen);
             GalleryPanel.SetActive(state == RunState.Start && _galleryOpen);
             TreePanel.SetActive(state == RunState.Start && _treeOpen);
             BoonPanel.SetActive(state == RunState.ChoosingBoon);
@@ -370,12 +377,30 @@ namespace PaddleGame
         public void ResetRun()
         {
             _messageTime = 0f;
+            _deckOpen = _treeOpen = _galleryOpen = false;
             _deckVersion = -1;
             _activeCombos.Clear();
             ClearLog();
         }
 
         private bool _treeOpen;
+        private bool _deckOpen;
+
+        /// <summary>The deck screen (after PLAY) is showing.</summary>
+        public bool DeckOpen => _deckOpen;
+
+        public void OpenDecks()
+        {
+            if (_game.State != RunState.Start) return;
+            _deckOpen = true;
+            ShowState(false);
+        }
+
+        public void CloseDecks()
+        {
+            _deckOpen = false;
+            ShowState(false);
+        }
 
         public bool TreeOpen => _treeOpen;
 

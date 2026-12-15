@@ -278,6 +278,17 @@ namespace PaddleGame
                         if (back) Hud.CloseTree();
                         break;
                     }
+                    if (!Hud.DeckOpen)
+                    {
+                        // Main menu: Enter or Space is PLAY.
+                        if (confirm) Hud.OpenDecks();
+                        break;
+                    }
+                    if (back)
+                    {
+                        Hud.CloseDecks();
+                        break;
+                    }
                     if (confirm) Begin();
                     for (int i = 0; i < Characters.All.Length; i++) if (keyboard[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) SelectCharacter(i);
                     if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame) SelectCharacter(NextDeck(1));

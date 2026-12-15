@@ -256,3 +256,9 @@ A permanent tree between runs (SKILL TREE button on the main menu), laid out lik
 - **Unlocks:** the decks Pyro, Medic, Gambler, Swarm and Plague start locked (Classic is free). Balls Split, Charge, Gambler, Vampire, Satellite, Rubber and Virus, and passives Split, Wall Charge, Echo and Chain Reaction, stay out of level-up cards until their node is taken. A deck's starter balls still work.
 - Every upgrade applies to every deck.
 - Screen: drag to pan, mouse wheel or two fingers to zoom, tap a node, BUY. Gold = owned, white = can take, grey = out of reach. NAMES toggles the labels.
+
+## Menus
+
+- **Main menu:** PLAY, SKILL TREE, GALLERY. Enter or Space is PLAY.
+- **Deck screen (after PLAY):** the six deck cards (locked ones open the skill tree on their node, and BACK there returns here), START, BACK. Esc goes back one screen.
+- Menu screens (main, deck, skill tree, gallery) have an opaque background (dark, faint contour lines, vignette) that hides the game and its HUD behind them.
