@@ -1,0 +1,9 @@
+{
+  "_comment": "Effects exported from pixelfx into Resources/PixelFx. name = file name and the id used in code. seconds trims the tail, fps lowers the frame rate (smaller sheet), opts is passed to the effect (e.g. a palette). Run: node Tools~/export.mjs <path to a pixelfx checkout>",
+  "effects": [
+    { "name": "sunburst",      "id": "holy/sunburst",        "fps": 20 },
+    { "name": "boom",          "id": "arcane/mana-burst",    "seconds": 1.5, "fps": 20, "opts": { "palette": ["#2a1604", "#7a4a0a", "#d49a1a", "#ffd429", "#ffe98a", "#fffbe0"] } },
+    { "name": "collect-burst", "id": "pickups/collect-burst", "fps": 20 },
+    { "name": "confetti",      "id": "ui/confetti",          "seconds": 3.0, "fps": 20 }
+  ]
+}

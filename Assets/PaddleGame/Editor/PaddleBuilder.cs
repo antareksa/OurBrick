@@ -571,6 +571,13 @@ namespace PaddleGame.EditorTools
             RectTransform fx = UIFactory.CreateRect("Fx", content);
             UIFactory.Stretch(fx);
             window.Fx = fx;
+            window.PixelFront = fx.gameObject.AddComponent<PixelFx.PixelFxUi>();
+
+            // Pixel effects behind everything else (the rays behind the chest).
+            RectTransform pixelBack = UIFactory.CreateRect("PixelBack", content);
+            UIFactory.Stretch(pixelBack);
+            pixelBack.SetAsFirstSibling();
+            window.PixelBack = pixelBack.gameObject.AddComponent<PixelFx.PixelFxUi>();
 
             // Upgrade slots.
             window.Slots = new ChestSlot[3];

@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using PixelFx;
 using UnityEngine.UI;
 
 namespace PaddleGame
@@ -29,6 +30,9 @@ namespace PaddleGame
         public RectTransform ChestRoot;
         public RectTransform Lid;
         public RectTransform Fx;
+        /// <summary>Pixel effects behind the chest (rays) and in front of it (bursts, confetti).</summary>
+        public PixelFxUi PixelBack;
+        public PixelFxUi PixelFront;
         public Image Light;
         public Image Glow;
         public Image Flash;
@@ -76,6 +80,10 @@ namespace PaddleGame
         private Vector2 _chestHome;
         private Vector2 _frameHome;
         private readonly Color[] _beamColors = new Color[8];
+        private PixelFxUiEffect _rays;
+
+        // How big one pixel of a pixel effect is, in window units (a whole number keeps the pixels even).
+        private const float PixelScale = 5f;
 
         private void Awake()
         {
@@ -95,6 +103,11 @@ namespace PaddleGame
             _phase = Phase.Idle;
             _speed = 1f;
             _idleTime = 0f;
+
+            // Gold rays turn slowly behind the chest while it waits.
+            PixelBack.StopAll();
+            PixelFront.StopAll();
+            _rays = PixelBack.Play("sunburst", ChestPos() + new Vector2(0f, 70f), PixelScale, new Color(1f, 0.9f, 0.55f, 0.5f));
 
             Title.text = "TREASURE FOUND";
             Title.color = Gold;
@@ -136,6 +149,7 @@ namespace PaddleGame
         private void Update()
         {
             float dt = Time.unscaledDeltaTime;
+            PixelBack.Speed = PixelFront.Speed = _speed;
             UpdateParticles(dt);
             if (_phase != Phase.Idle) return;
 
@@ -181,6 +195,13 @@ namespace PaddleGame
                 ChestRoot.localScale = Vector3.one * (1f + 0.12f * k);
                 SetAlpha(Glow, 0.3f + 0.6f * k);
                 SetAlpha(Light, 0.5f * k);
+                if (_rays != null && _rays.IsPlaying)
+                {
+                    // The rays swell and brighten as the chest gets ready to burst.
+                    _rays.Tint = new Color(1f, 0.9f, 0.55f, 0.5f + 0.4f * k);
+                    _rays.Rect.localScale = Vector3.one * (1f + 0.35f * k);
+                    _rays.Speed = 1f + 3f * k;
+                }
                 if (UnityEngine.Random.value < 0.25f + k * 0.5f)
                 {
                     Burst(ChestPos() + new Vector2(UnityEngine.Random.Range(-150f, 150f), 20f), 2, 120f, 320f, 90f, 60f, 200f, Sparkle, 6f, 14f, 0.8f, false);
@@ -197,6 +218,8 @@ namespace PaddleGame
             StartCoroutine(LidRoutine());
             StartCoroutine(BeamRoutine());
             StartCoroutine(JoltRoutine());
+            PixelFront.Play("boom", ChestPos() + new Vector2(0f, 70f), PixelScale * 1.4f, Color.white);
+            if (_rays != null && _rays.IsPlaying) _rays.Speed = 1f;
             Burst(ChestPos() + new Vector2(0f, 60f), 70, 350f, 1100f, 90f, 75f, 1500f, Coins, 12f, 24f, 1.6f, true);
             Burst(ChestPos() + new Vector2(0f, 60f), 40, 200f, 800f, 90f, 90f, 900f, Sparkle, 6f, 16f, 1.2f, false);
             yield return Wait(0.55f);
@@ -217,6 +240,9 @@ namespace PaddleGame
                 }
                 Title.text = "UPGRADE COMPLETE";
             }
+
+            // Confetti from both sides of the window.
+            PixelFront.Play("confetti", new Vector2(0f, -400f), PixelScale * 1.1f, Color.white);
 
             // The title lands with a pop and the button slides in.
             Title.color = Gold;
@@ -291,6 +317,7 @@ namespace PaddleGame
             slot.Icon.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
             StartCoroutine(FlashRoutine(0.35f, 0.25f));
             Vector2 at = SlotFxPos(position);
+            PixelFront.Play("collect-burst", at, PixelScale * 0.8f, Color.Lerp(Color.white, finalColor, 0.45f));
             Burst(at, 26, 200f, 700f, 90f, 90f, 900f, Sparkle, 6f, 14f, 1.1f, false);
             Burst(at, 14, 200f, 600f, 90f, 80f, 1200f, Coins, 12f, 22f, 1.3f, true);
             yield return Pop(slot.Root, 1.35f, 0.3f);

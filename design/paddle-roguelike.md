@@ -227,3 +227,12 @@ The ball deck and the skill deck are **queues**, shown in the loadout panel as s
 - A joined brick spawns with its lowest row in the new row and grows upwards into the space above the top wall, so no row ever has to wait for the next one.
 - Lasers, the sweep and the other line skills hit a joined brick when the line crosses any of its cells.
 - Code: `BrickShape` (cells, outline, meshes, collision), `Brick`, and `SpawnRow` in the controller.
+
+## Treasure chest effects (PixelFx)
+The chest window plays pixel effects from [pixelfx](https://github.com/patch-gg/pixelfx) on top of its own sparks and coins. The player is in `Assets/PixelFx` (standalone, README there).
+- **Waiting:** gold rays (`sunburst`) turn behind the chest.
+- **Shaking:** the rays swell, brighten and speed up.
+- **Opening:** a gold burst (`boom`) fills the window; the rays calm down.
+- **Each upgrade:** a pop (`collect-burst`, tinted with the upgrade's colour) as it lands in its slot.
+- **Finished:** confetti from both bottom corners before the title and DONE appear.
+- Pressing OPEN or DONE to skip also speeds the effects up.
