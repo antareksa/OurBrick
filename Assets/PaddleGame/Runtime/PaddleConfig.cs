@@ -127,6 +127,12 @@ namespace PaddleGame
         [Tooltip("Descent speed multiplier at its fastest (an empty field, or the lowest brick more than 2 units above the line).")]
         public float CatchUpSpeed = 8f;
 
+        [Header("Pixel effects")]
+        [Tooltip("Pixel art effects (from the PixelFx folder) on hits, breaks, bombs, lightning, burning, pickups and level-ups. Off = only the original sparks and rings.")]
+        public bool PixelFxEnabled = true;
+        [Tooltip("Size of all pixel effects.")]
+        public float PixelFxScale = 1f;
+
         [Header("Run start")]
         [Tooltip("Pick one of three passives (with a free reroll per card) before the run starts.")]
         public bool StartWithPassivePick = true;
