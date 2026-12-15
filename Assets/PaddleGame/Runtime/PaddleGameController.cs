@@ -103,6 +103,12 @@ namespace PaddleGame
         private int _bossCount;
         private int _bricksSinceBallDrop;
         private int _pendingChests;
+        private Brick _boss;
+        private BossAbility _bossAbility;
+        private float _bossTimer;
+        private int _bossMax;
+        /// <summary>Seconds left of the slow-motion beat when a big brick appears.</summary>
+        public float IntroTime { get; private set; }
         private float _xpPart;
         private bool _phoenixUsed;
         private Sparks _fx;
@@ -184,8 +190,15 @@ namespace PaddleGame
             ReadKeys();
             if (State == RunState.Playing)
             {
-                ReadPaddleInput(Mathf.Min(Time.deltaTime, 0.05f));
-                Step(Mathf.Min(Time.deltaTime, 0.05f));
+                float real = Mathf.Min(Time.deltaTime, 0.05f);
+                ReadPaddleInput(real);
+                float dt = real;
+                if (IntroTime > 0f)
+                {
+                    IntroTime = Mathf.Max(0f, IntroTime - real);
+                    dt *= Config.BossIntroSlow;
+                }
+                Step(dt);
             }
             else
             {
@@ -454,6 +467,8 @@ namespace PaddleGame
             _balls.Clear();
             _drops.Clear();
             System.Array.Clear(_rowsAhead, 0, _rowsAhead.Length);
+            _boss = null;
+            IntroTime = 0f;
             foreach (Brick brick in _stashBricks) Destroy(brick.gameObject);
             foreach (BallState ball in _stashBalls) Destroy(ball.View.gameObject);
             foreach (DropState drop in _stashDrops) Destroy(drop.View.gameObject);
@@ -709,6 +724,7 @@ namespace PaddleGame
             StepTimers(dt);
             if (FreezeTime <= 0f) StepDescent(dt);
             StepBoss();
+            StepBossActs(dt);
             StepBurn(dt);
             if (!StepBricksReachingPaddle()) return;
             StepServe(dt);
@@ -988,6 +1004,81 @@ namespace PaddleGame
             return brick;
         }
 
+        // What the big brick does while it is alive.
+        private void StepBossActs(float dt)
+        {
+            if (_boss == null) return;
+            if (_boss.IsDead) { _boss = null; return; }
+
+            _bossTimer -= dt;
+            if (_bossTimer > 0f) return;
+
+            Vector2 at = _boss.transform.position;
+            switch (_bossAbility)
+            {
+                case BossAbility.Summon:
+                    _bossTimer = Config.SummonEvery;
+                    SummonBricks();
+                    break;
+                case BossAbility.Shield:
+                    _boss.Shielded = !_boss.Shielded;
+                    _boss.Refresh();
+                    _bossTimer = _boss.Shielded ? Config.ShieldFor : Config.ShieldEvery;
+                    _fx.Ring(at, new Color32(190, 225, 255, 255), 0.5f, _boss.Shielded ? 4f : 2f, 0.4f);
+                    break;
+                default:
+                    _bossTimer = Config.RegenEvery;
+                    if (_boss.Hp < _bossMax)
+                    {
+                        _boss.Heal(Mathf.Max(1, Mathf.RoundToInt(_bossMax * Config.RegenShare)), _bossMax);
+                        _fx.Ring(at, new Color32(46, 213, 115, 255), 0.4f, 3.5f, 0.4f);
+                    }
+                    break;
+            }
+        }
+
+        // Summon: single bricks in free spots of the row right under the big brick.
+        private void SummonBricks()
+        {
+            Vector2 cell = new Vector2(ColumnWidth, Config.RowHeight);
+            float y = _boss.transform.position.y - _boss.Size.y * 0.5f - cell.y * 0.5f;
+            if (y < Config.PaddleY + 2f) return;
+
+            List<int> columns = new List<int>();
+            for (int c = 0; c < Config.Columns; c++) columns.Add(c);
+            int baseHp = Config.StartingBrickHp + Mathf.FloorToInt(Elapsed / Config.SecondsPerBrickHp);
+            int made = 0;
+            while (columns.Count > 0 && made < Config.SummonCount)
+            {
+                int pick = Random.Range(0, columns.Count);
+                int column = columns[pick];
+                columns.RemoveAt(pick);
+                Vector2 position = new Vector2(-Config.HalfWidth + (column + 0.5f) * cell.x, y);
+                if (OverlapsAnyBrick(position, cell)) continue;
+
+                CreateBrick(position, cell, baseHp + Random.Range(0, Config.BrickHpSpread + 1), false);
+                _fx.Ring(position, new Color32(255, 71, 87, 255), 0.15f, 1.1f, 0.3f);
+                made++;
+            }
+            if (made > 0)
+            {
+                Shake(0.12f);
+                Hud.Log("WRN", "Big brick summons " + made + " bricks", Tone.Warn);
+            }
+        }
+
+        private bool OverlapsAnyBrick(Vector2 position, Vector2 size)
+        {
+            foreach (Brick brick in _bricks)
+            {
+                if (brick.IsDead) continue;
+                Vector2 other = brick.transform.position;
+                if (Mathf.Abs(other.x - position.x) < (brick.Size.x + size.x) * 0.5f - 0.01f &&
+                    Mathf.Abs(other.y - position.y) < (brick.Size.y + size.y) * 0.5f - 0.01f) return true;
+            }
+            return false;
+        }
+
         private void StepBoss()
         {
             if (Elapsed < _nextBossTime) return;
@@ -1008,7 +1099,10 @@ namespace PaddleGame
         public void SpawnBoss()
         {
             Vector2 size = new Vector2(ColumnWidth * Config.BossColumns, Config.RowHeight * Config.BossRows);
-            Vector2 position = new Vector2(0f, Config.TopY - size.y * 0.5f);
+            // Any spot across the field that fits, not just the middle.
+            int firstColumn = Random.Range(0, Mathf.Max(1, Config.Columns - Config.BossColumns + 1));
+            Vector2 position = new Vector2(-Config.HalfWidth + (firstColumn + Config.BossColumns * 0.5f) * ColumnWidth, Config.TopY - size.y * 0.5f);
+            int index = _bossCount;
             int hp = Config.BossHp + Config.BossHpAddedEach * _bossCount++;
 
             // The big brick takes the place of whatever it lands on.
@@ -1027,10 +1121,16 @@ namespace PaddleGame
 
             BrickShape bossShape = BrickShape.Get(BrickShape.Block(Config.BossColumns, Config.BossRows),
                 new Vector2(ColumnWidth, Config.RowHeight), Config.BossChamfer);
-            CreateBrick(position, bossShape, hp, true);
+            _boss = CreateBrick(position, bossShape, hp, true);
+            _bossMax = hp;
+            _bossAbility = Bosses.AbilityFor(index);
+            _bossTimer = _bossAbility == BossAbility.Summon ? Config.SummonEvery : _bossAbility == BossAbility.Shield ? Config.ShieldEvery : Config.RegenEvery;
             // The next one is timed from this one's death.
             _nextBossTime = float.MaxValue;
-            Hud.Message("Big brick", "Break it for a passive", Tone.Alert);
+            IntroTime = Config.BossIntroSeconds;
+            Shake(0.5f);
+            Hud.ShowBossIntro(Bosses.Name(index), Bosses.Text(_bossAbility));
+            Hud.Log("ERR", "Big brick: " + Bosses.Name(index) + " - " + Bosses.Text(_bossAbility), Tone.Alert);
         }
 
         private void StepBurn(float dt)
@@ -1088,6 +1188,13 @@ namespace PaddleGame
         public void DamageBrick(Brick brick, int amount)
         {
             if (brick.IsDead || amount <= 0) return;
+            if (brick.Shielded)
+            {
+                // The shield soaks it: a ring and a flash, no damage.
+                _fx.Ring(brick.transform.position + (Vector3)(Random.insideUnitCircle * (brick.Size * 0.25f)), new Color32(190, 225, 255, 255), 0.2f, 1.2f, 0.2f);
+                brick.Hit();
+                return;
+            }
 
             brick.Damage(amount);
             Vector2 at = brick.transform.position;

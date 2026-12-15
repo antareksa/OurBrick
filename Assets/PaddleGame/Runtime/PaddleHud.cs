@@ -124,6 +124,10 @@ namespace PaddleGame
 
         // The toast: a small see-through notice with a coloured left edge.
         public RectTransform ToastRoot;
+        public RectTransform BossBanner;
+        public CanvasGroup BossBannerGroup;
+        public TMP_Text BossBannerName;
+        public TMP_Text BossBannerText;
         public CanvasGroup ToastGroup;
         public Image ToastBar;
         public TMP_Text ToastTitle;
@@ -215,6 +219,36 @@ namespace PaddleGame
         private PaddleGameController _game;
         private int _deckVersion = -1;
         private float _messageTime;
+        private float _bannerAge = -1f;
+
+        /// <summary>The big brick's entrance: a strip across the screen with its name and what it does.</summary>
+        public void ShowBossIntro(string bossName, string text)
+        {
+            BossBannerName.text = bossName;
+            BossBannerText.text = text;
+            _bannerAge = 0f;
+        }
+
+        private const float BannerSeconds = 2.4f;
+
+        private void UpdateBanner()
+        {
+            if (_bannerAge < 0f)
+            {
+                BossBannerGroup.alpha = 0f;
+                return;
+            }
+            if (_game.State == RunState.Playing) _bannerAge += Time.deltaTime;
+            if (_bannerAge >= BannerSeconds)
+            {
+                _bannerAge = -1f;
+                BossBannerGroup.alpha = 0f;
+                return;
+            }
+            float slide = 1f - Mathf.Clamp01(_bannerAge / 0.3f);
+            BossBanner.anchoredPosition = new Vector2(slide * slide * 500f, BossBanner.anchoredPosition.y);
+            BossBannerGroup.alpha = Mathf.Clamp01(_bannerAge / 0.15f) * Mathf.Clamp01((BannerSeconds - _bannerAge) / 0.4f);
+        }
         private float _toastAge;
         private const int LogLines = 9;
         private readonly List<string> _log = new List<string>();
@@ -374,6 +408,7 @@ namespace PaddleGame
         public void ResetRun()
         {
             _messageTime = 0f;
+            _bannerAge = -1f;
             _deckOpen = _treeOpen = _galleryOpen = false;
             _deckVersion = -1;
             _activeCombos.Clear();
@@ -713,6 +748,7 @@ namespace PaddleGame
         public void Refresh()
         {
             ApplyLayout(false);
+            UpdateBanner();
             PaddleConfig config = _game.Config;
             Loadout loadout = _game.Loadout;
             HudView view = Hud;

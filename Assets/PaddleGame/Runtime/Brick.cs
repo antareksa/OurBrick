@@ -27,6 +27,8 @@ namespace PaddleGame
 
         /// <summary>Chain Mark: when a marked brick breaks, the other marked bricks are hurt.</summary>
         public bool Marked;
+        /// <summary>A big brick's shield is up: it takes no damage.</summary>
+        public bool Shielded;
         /// <summary>Minefield: explodes when it breaks.</summary>
         public bool Mined;
         /// <summary>Virus: takes damage every second and infects its neighbours when it breaks.</summary>
@@ -74,6 +76,12 @@ namespace PaddleGame
             Refresh();
         }
 
+        public void Heal(int amount, int max)
+        {
+            Hp = Mathf.Min(max, Hp + amount);
+            Refresh();
+        }
+
         public void Damage(int amount)
         {
             Hp -= amount;
@@ -94,6 +102,7 @@ namespace PaddleGame
             HpText.text = Mathf.Max(0, Hp).ToString();
             Color color = IsBoss ? BossColor : HpColors[Mathf.Max(0, Hp - 1) % HpColors.Length];
             Tint = BurnTime > 0f ? Color.Lerp(color, BurnColor, 0.7f) : color;
+            if (Shielded) Tint = Color.Lerp(Tint, new Color32(190, 225, 255, 255), 0.8f);
             Apply();
         }
 

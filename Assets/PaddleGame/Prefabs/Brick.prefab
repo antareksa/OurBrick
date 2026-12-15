@@ -401,6 +401,7 @@ MonoBehaviour:
   Fx: {fileID: 3643301758021524417}
   HpText: {fileID: 6695812304871645899}
   Marked: 0
+  Shielded: 0
   Mined: 0
   Infected: 0
   InfectTick: 0

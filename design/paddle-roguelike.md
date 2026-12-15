@@ -262,3 +262,11 @@ A permanent tree between runs (SKILL TREE button on the main menu), laid out lik
 - **Main menu:** PLAY, SKILL TREE, GALLERY. Enter or Space is PLAY.
 - **Deck screen (after PLAY):** the six deck cards (locked ones open the skill tree on their node, and BACK there returns here), START, BACK. Esc goes back one screen.
 - Menu screens (main, deck, skill tree, gallery) have an opaque background (dark, faint contour lines, vignette) that hides the game and its HUD behind them.
+
+## Big brick (boss) acts
+
+- Appears in a random spot across the field (3 columns wide, so one of 5 positions), not only the middle.
+- **Intro:** the sim runs at 15% speed for 1.8 s while a WARNING banner with its name and what it does slides in, with a screen shake.
+- **One ability each** (`Bosses.cs`, numbers in `PaddleConfig`): Summon (4 bricks in the row under it every 7 s), Shield (takes no damage for 3 s every 10 s; pale blue while up), Regen (heals 10% of its HP every 4 s). The first three bosses use them in that order, later ones pick at random.
+- Names in order: Warden, Monolith, Hive, Sentinel, Breaker, Titan.
+- Not doing: weak points, a fight timer, hovering. More boss types are still open.

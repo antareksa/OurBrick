@@ -103,6 +103,19 @@ namespace PaddleGame
         public int BossColumns = 3;
         public int BossRows = 3;
         public int BossHp = 30;
+        [Header("Big brick acts and intro")]
+        [Tooltip("The sim runs at a fraction of its speed for this long when a big brick appears.")]
+        public float BossIntroSeconds = 1.8f;
+        public float BossIntroSlow = 0.15f;
+        [Tooltip("Summon: every this many seconds it puts bricks in the row under it.")]
+        public float SummonEvery = 7f;
+        public int SummonCount = 4;
+        [Tooltip("Shield: takes no damage for ShieldFor seconds, every ShieldEvery seconds.")]
+        public float ShieldEvery = 10f;
+        public float ShieldFor = 3f;
+        [Tooltip("Regen: every this many seconds it heals this share of its HP.")]
+        public float RegenEvery = 4f;
+        public float RegenShare = 0.1f;
         public int BossHpAddedEach = 30;
 
         [Header("Balls: effect at level 1 and growth per chest upgrade")]

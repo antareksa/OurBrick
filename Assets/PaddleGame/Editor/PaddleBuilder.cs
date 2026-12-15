@@ -354,6 +354,7 @@ namespace PaddleGame.EditorTools
             hud.Hud = BuildHudView(root);
 
             BuildToast(root, hud);
+            BuildBossBanner(root, hud);
 
             // Main menu: three buttons. PLAY goes on to the deck screen.
             PanelParts start = Overlay(root, "Start", "PADDLE BREAKER", new Vector2(1640f, 900f), "READY", true);
@@ -541,6 +542,36 @@ namespace PaddleGame.EditorTools
 
             hud.Tree = screen;
             hud.TreePanel = tree.Root.parent.gameObject;
+        }
+
+        // The big brick's entrance: a dark strip with red edges across the field, a name and a line about what it does.
+        private static void BuildBossBanner(Transform root, PaddleHud hud)
+        {
+            Color red = new Color32(255, 71, 87, 255);
+            Image box = ReEndKit.Box(root, "BossBanner", new Color(0.04f, 0.015f, 0.02f, 0.9f));
+            box.raycastTarget = false;
+            UIFactory.Anchor(box.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 150f), new Vector2(1500f, 200f));
+            hud.BossBanner = box.rectTransform;
+            hud.BossBannerGroup = box.gameObject.AddComponent<CanvasGroup>();
+            hud.BossBannerGroup.alpha = 0f;
+            hud.BossBannerGroup.blocksRaycasts = false;
+
+            foreach (bool top in new[] { true, false })
+            {
+                Image edge = ReEndKit.Box(box.transform, top ? "EdgeTop" : "EdgeBottom", red);
+                edge.raycastTarget = false;
+                UIFactory.SetAnchors(edge.rectTransform, new Vector2(0f, top ? 1f : 0f), new Vector2(1f, top ? 1f : 0f), new Vector2(0f, top ? -6f : 0f), new Vector2(0f, top ? 0f : 6f));
+            }
+
+            TMP_Text tag = ReEndKit.Label(box.transform, "Tag", "WARNING  //  BIG BRICK", 28f, red, TextAlignmentOptions.Center, false, 8f, true);
+            tag.raycastTarget = false;
+            UIFactory.SetAnchors(tag.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -52f), new Vector2(0f, -12f));
+            hud.BossBannerName = ReEndKit.Label(box.transform, "Name", "", 92f, Color.white, TextAlignmentOptions.Center, false, 10f, true);
+            hud.BossBannerName.raycastTarget = false;
+            UIFactory.SetAnchors(hud.BossBannerName.rectTransform, new Vector2(0f, 0.25f), new Vector2(1f, 0.82f), Vector2.zero, Vector2.zero);
+            hud.BossBannerText = ReEndKit.Label(box.transform, "Text", "", 28f, ReEndKit.Muted, TextAlignmentOptions.Center, true);
+            hud.BossBannerText.raycastTarget = false;
+            UIFactory.SetAnchors(hud.BossBannerText.rectTransform, Vector2.zero, new Vector2(1f, 0.27f), new Vector2(0f, 8f), Vector2.zero);
         }
 
         private static void BuildToast(Transform root, PaddleHud hud)
@@ -881,7 +912,7 @@ namespace PaddleGame.EditorTools
             view.SkillHint.enableAutoSizing = true;
             view.SkillHint.fontSizeMin = 11f;
             view.SkillHint.fontSizeMax = 20f;
-            view.SkillHint.enableWordWrapping = false;
+            view.SkillHint.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
             Top(view.SkillHint.rectTransform, 0f, 0.5f, 0f, 0f, -314f, -336f);
 
             view.EffectsText = ReEndKit.Label(c, "Effects", "", 20f, ReEndKit.Cyan, TextAlignmentOptions.TopRight, true, 1f);
@@ -906,7 +937,7 @@ namespace PaddleGame.EditorTools
             UIFactory.SetAnchors(log.Content, Vector2.zero, Vector2.one, new Vector2(20f, 14f), new Vector2(-20f, -52f - 12f));
             log.Content.gameObject.AddComponent<RectMask2D>();
             view.LogText = ReEndKit.Label(log.Content, "Lines", "", 18f, ReEndKit.Text, TextAlignmentOptions.BottomLeft, true);
-            view.LogText.enableWordWrapping = false;
+            view.LogText.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
             view.LogText.raycastTarget = false;
             view.LogText.lineSpacing = 6f;
             UIFactory.Stretch(view.LogText.rectTransform);
