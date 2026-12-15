@@ -107,6 +107,8 @@ namespace PaddleGame
         }
 
         private static MaterialPropertyBlock _block;
+        /// <summary>How see-through the fire / virus layer is (1 = the pattern as drawn, 0 = invisible).</summary>
+        private const float StatusFxOpacity = 0.5f;
         private static Texture2D _fireTexture, _virusTexture;
         private Vector2 _fxPhase;
         private int _fxKind;   // 0 none, 1 fire, 2 virus
@@ -131,7 +133,7 @@ namespace PaddleGame
                 _block.SetTexture("_MainTex", kind == 1 ? FireTexture() : VirusTexture());
                 _block.SetVector("_Scroll", kind == 1 ? new Vector4(0f, 0.7f, _fxPhase.x, _fxPhase.y) : new Vector4(0.18f, 0.28f, _fxPhase.x, _fxPhase.y));
             }
-            _block.SetColor("_Color", new Color(1f, 1f, 1f, 1f));
+            _block.SetColor("_Color", new Color(1f, 1f, 1f, StatusFxOpacity));
             Fx.SetPropertyBlock(_block);
             Fx.enabled = true;
         }
