@@ -78,6 +78,20 @@ namespace PaddleGame
         public int BrickHpSpread = 1;
         public float SecondsPerBrickHp = 15f;
 
+        [Header("Brick shapes")]
+        [Tooltip("How much each outer corner of a brick is cut, in world units (a brick is about 1 wide). 0 = square corners.")]
+        public float BrickChamfer = 0.22f;
+        [Tooltip("The same for the big brick.")]
+        public float BossChamfer = 0.4f;
+        [Tooltip("Some bricks are 2 or 3 cells joined into one long, L or square piece with a single hp.")]
+        public bool JoinedBricks = true;
+        [Tooltip("Chance a brick is a joined piece, at the start of a run...")]
+        [Range(0f, 1f)] public float EarlyJoinedChance = 0.1f;
+        [Tooltip("...rising to this after FillRampSeconds.")]
+        [Range(0f, 1f)] public float JoinedChance = 0.35f;
+        [Tooltip("A joined piece has the normal hp times (1 + this per extra cell).")]
+        public float JoinedHpPerExtraCell = 0.6f;
+
         [Header("Big brick")]
         public float BossInterval = 120f;
         public int BossColumns = 3;

@@ -405,6 +405,7 @@ namespace PaddleGame
             _bricks.Clear();
             _balls.Clear();
             _drops.Clear();
+            System.Array.Clear(_rowsAhead, 0, _rowsAhead.Length);
             foreach (Brick brick in _stashBricks) Destroy(brick.gameObject);
             foreach (BallState ball in _stashBalls) Destroy(ball.View.gameObject);
             foreach (DropState drop in _stashDrops) Destroy(drop.View.gameObject);
@@ -443,9 +444,10 @@ namespace PaddleGame
             SafetyFloor.enabled = false;
             MovePaddle(0f);
 
-            for (int row = 0; row < Config.StartingRows; row++)
+            // Bottom row first: a joined brick grows upwards from the row it starts in.
+            for (int row = Config.StartingRows - 1; row >= 0; row--)
             {
-                SpawnRow(Config.TopY - Config.RowHeight * (row + 0.5f));
+                SpawnRow(Config.TopY - Config.RowHeight * (row + 0.5f), row);
             }
 
             State = RunState.Playing;
@@ -822,23 +824,75 @@ namespace PaddleGame
 
         private float ColumnWidth => Config.HalfWidth * 2f / Config.Columns;
 
-        private void SpawnRow(float y)
+        // Cells in the rows above the next row to spawn that a joined brick already took (one bit per column).
+        private readonly ulong[] _rowsAhead = new ulong[BrickShape.MaxRows];
+
+        // `maxUp`: how many rows above this one a joined brick may reach (the first rows of a run stop at the top wall).
+        private void SpawnRow(float y, int maxUp = int.MaxValue)
         {
             int baseHp = Config.StartingBrickHp + Mathf.FloorToInt(Elapsed / Config.SecondsPerBrickHp);
-            Vector2 size = new Vector2(ColumnWidth, Config.RowHeight);
+            Vector2 cell = new Vector2(ColumnWidth, Config.RowHeight);
 
             // Fewer bricks early on, so the top does not clog before the deck has grown.
-            float fill = Mathf.Lerp(Config.EarlyCellFillChance, Config.CellFillChance,
-                Config.FillRampSeconds > 0f ? Elapsed / Config.FillRampSeconds : 1f);
+            float ramp = Config.FillRampSeconds > 0f ? Mathf.Clamp01(Elapsed / Config.FillRampSeconds) : 1f;
+            float fill = Mathf.Lerp(Config.EarlyCellFillChance, Config.CellFillChance, ramp);
+            float joined = Config.JoinedBricks ? Mathf.Lerp(Config.EarlyJoinedChance, Config.JoinedChance, ramp) : 0f;
 
             for (int column = 0; column < Config.Columns; column++)
             {
+                if ((_rowsAhead[0] & (1UL << column)) != 0) continue;
                 if (Random.value > fill) continue;
 
-                Vector2 position = new Vector2(-Config.HalfWidth + (column + 0.5f) * size.x, y);
-                if (OverlapsBoss(position, size)) continue;
-                CreateBrick(position, size, baseHp + Random.Range(0, Config.BrickHpSpread + 1), false);
+                Vector2Int[] cells = BrickShape.SingleCell;
+                if (Random.value < joined)
+                {
+                    Vector2Int[] pick = PickJoinedCells(column, y, cell, maxUp);
+                    if (pick != null) cells = pick;
+                }
+
+                BrickShape shape = BrickShape.Get(cells, cell, Config.BrickChamfer);
+                foreach (Vector2Int c in cells) _rowsAhead[c.y] |= 1UL << (column + c.x);
+
+                // The piece's box is centred on its middle; its lowest row is this one.
+                Vector2 position = new Vector2(-Config.HalfWidth + (column + shape.Columns * 0.5f) * cell.x, y + (shape.Rows - 1) * 0.5f * cell.y);
+                int hp = baseHp + Random.Range(0, Config.BrickHpSpread + 1);
+                hp = Mathf.Max(1, Mathf.RoundToInt(hp * (1f + Config.JoinedHpPerExtraCell * (cells.Length - 1))));
+                CreateBrick(position, shape, hp, false);
             }
+
+            // The next row to spawn is the one above this: what was one row ahead is now level.
+            for (int k = 0; k < _rowsAhead.Length - 1; k++) _rowsAhead[k] = _rowsAhead[k + 1];
+            _rowsAhead[_rowsAhead.Length - 1] = 0UL;
+        }
+
+        // A random joined piece that fits with its lower-left cell's column at `column`, or null.
+        private Vector2Int[] PickJoinedCells(int column, float y, Vector2 cell, int maxUp)
+        {
+            float total = 0f;
+            foreach (float weight in BrickShape.Weights) total += weight;
+
+            for (int attempt = 0; attempt < 4; attempt++)
+            {
+                float roll = Random.value * total;
+                int index = 0;
+                while (index < BrickShape.Weights.Length - 1 && (roll -= BrickShape.Weights[index]) > 0f) index++;
+
+                Vector2Int[] cells = BrickShape.ParsePattern(BrickShape.Patterns[index]);
+                bool fits = true;
+                foreach (Vector2Int c in cells)
+                {
+                    int col = column + c.x;
+                    Vector2 centre = new Vector2(-Config.HalfWidth + (col + 0.5f) * cell.x, y + c.y * cell.y);
+                    if (col >= Config.Columns || c.y > maxUp || c.y >= BrickShape.MaxRows ||
+                        (_rowsAhead[c.y] & (1UL << col)) != 0 || OverlapsBoss(centre, cell))
+                    {
+                        fits = false;
+                        break;
+                    }
+                }
+                if (fits) return cells;
+            }
+            return null;
         }
 
         private bool OverlapsBoss(Vector2 position, Vector2 size)
@@ -855,8 +909,13 @@ namespace PaddleGame
 
         public Brick CreateBrick(Vector2 position, Vector2 size, int hp, bool isBoss)
         {
+            return CreateBrick(position, BrickShape.Get(BrickShape.SingleCell, size, Config.BrickChamfer), hp, isBoss);
+        }
+
+        public Brick CreateBrick(Vector2 position, BrickShape shape, int hp, bool isBoss)
+        {
             Brick brick = Instantiate(BrickPrefab, position, Quaternion.identity, PieceRoot);
-            brick.Setup(size, hp, isBoss);
+            brick.Setup(shape, hp, isBoss);
             _bricks.Add(brick);
             return brick;
         }
@@ -897,7 +956,9 @@ namespace PaddleGame
                 }
             }
 
-            CreateBrick(position, size, hp, true);
+            BrickShape bossShape = BrickShape.Get(BrickShape.Block(Config.BossColumns, Config.BossRows),
+                new Vector2(ColumnWidth, Config.RowHeight), Config.BossChamfer);
+            CreateBrick(position, bossShape, hp, true);
             // The next one is timed from this one's death.
             _nextBossTime = float.MaxValue;
             Hud.Message("Big brick", "Break it for a passive", Tone.Alert);
@@ -1296,7 +1357,7 @@ namespace PaddleGame
             foreach (Brick brick in _bricks)
             {
                 if (brick.IsDead || ball.Passing.Contains(brick)) continue;
-                float distance = brick.DistanceTo(ball.Position);
+                float distance = brick.DistanceTo(ball.Position, best);
                 if (distance < best)
                 {
                     best = distance;
@@ -1321,27 +1382,12 @@ namespace PaddleGame
             if (ball.IsCopy && ball.HitsLeft > 0 && --ball.HitsLeft <= 0) ball.Life = 0f;
         }
 
-        // Bounce off whichever face the ball has sunk into least, and push it back outside.
+        // Bounce off the outline at its nearest point (a flat side or a cut corner) and push the ball back outside.
         private void Reflect(BallState ball, Brick brick)
         {
-            float r = Config.BallRadius;
-            Vector2 center = brick.transform.position;
-            Vector2 delta = ball.Position - center;
-            float overlapX = brick.Size.x * 0.5f + r - Mathf.Abs(delta.x);
-            float overlapY = brick.Size.y * 0.5f + r - Mathf.Abs(delta.y);
-
-            if (overlapX < overlapY)
-            {
-                float side = delta.x >= 0f ? 1f : -1f;
-                ball.Direction.x = side * Mathf.Abs(ball.Direction.x);
-                ball.Position.x = center.x + side * (brick.Size.x * 0.5f + r);
-            }
-            else
-            {
-                float side = delta.y >= 0f ? 1f : -1f;
-                ball.Direction.y = side * Mathf.Abs(ball.Direction.y);
-                ball.Position.y = center.y + side * (brick.Size.y * 0.5f + r);
-            }
+            brick.Nearest(ball.Position, out Vector2 closest, out Vector2 normal);
+            ball.Position = closest + normal * Config.BallRadius;
+            if (Vector2.Dot(ball.Direction, normal) < 0f) ball.Direction = Vector2.Reflect(ball.Direction, normal);
 
             if (Mathf.Abs(ball.Direction.y) < Config.MinVertical)
             {
@@ -1609,7 +1655,7 @@ namespace PaddleGame
             for (int i = 0; i < _bricks.Count; i++)
             {
                 Brick brick = _bricks[i];
-                if (!brick.IsDead && Mathf.Abs(brick.transform.position.x - x) <= brick.Size.x * 0.5f + 0.1f) DamageBrick(brick, damage);
+                if (!brick.IsDead && brick.CoversX(x, 0.1f)) DamageBrick(brick, damage);
             }
         }
 
@@ -1851,7 +1897,7 @@ namespace PaddleGame
                 for (int i = 0; i < _bricks.Count; i++)
                 {
                     Brick brick = _bricks[i];
-                    if (!brick.IsDead && Mathf.Abs(brick.transform.position.y - y) < brick.Size.y * 0.5f) DamageBrick(brick, damage);
+                    if (!brick.IsDead && brick.CoversY(y)) DamageBrick(brick, damage);
                 }
             }
         }
@@ -1919,7 +1965,7 @@ namespace PaddleGame
                 for (int i = 0; i < _bricks.Count; i++)
                 {
                     Brick brick = _bricks[i];
-                    if (!brick.IsDead && Mathf.Abs(brick.transform.position.x - x) <= brick.Size.x * 0.5f) DamageBrick(brick, damage);
+                    if (!brick.IsDead && brick.CoversX(x, 0f)) DamageBrick(brick, damage);
                 }
             }
         }

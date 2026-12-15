@@ -10,11 +10,13 @@ namespace PaddleGame
     /// </summary>
     public class Brick : MonoBehaviour
     {
-        public SpriteRenderer Body;
-        public SpriteRenderer Ring;
+        public MeshRenderer Body;
+        public MeshRenderer Ring;
         public TMP_Text HpText;
 
+        /// <summary>The box around the whole piece (joined bricks are bigger than one cell).</summary>
         public Vector2 Size { get; private set; }
+        public BrickShape Shape { get; private set; }
         public int Hp { get; private set; }
         public bool IsBoss { get; private set; }
         public bool IsDead => Hp <= 0;
@@ -45,16 +47,23 @@ namespace PaddleGame
 
         private float _flash;
 
-        public void Setup(Vector2 size, int hp, bool isBoss)
+        public void Setup(BrickShape shape, int hp, bool isBoss)
         {
-            Size = size;
+            Shape = shape;
+            Size = shape.Size;
             Hp = hp;
             IsBoss = isBoss;
-            Vector2 face = new Vector2(size.x - 0.06f, size.y - 0.06f);
-            Body.size = face;
-            Ring.size = face;
-            HpText.rectTransform.sizeDelta = new Vector2(size.x - 0.1f, size.y - 0.08f);
-            HpText.fontSizeMax = isBoss ? 8f : 3.5f;
+            Body.GetComponent<MeshFilter>().sharedMesh = shape.Fill;
+            Ring.GetComponent<MeshFilter>().sharedMesh = shape.Rim;
+
+            // The number sits in the middle of the piece; a joined piece has room for a bigger one.
+            int cells = shape.Cells.Length;
+            Vector2 cell = shape.CellRects[0].size;
+            HpText.rectTransform.localPosition = shape.TextAt;
+            HpText.rectTransform.sizeDelta = isBoss
+                ? new Vector2(shape.Size.x - 0.1f, shape.Size.y - 0.08f)
+                : new Vector2(cell.x * (cells > 1 ? 1.3f : 1f) - 0.1f, cell.y - 0.08f);
+            HpText.fontSizeMax = isBoss ? 8f : (cells > 1 ? 4.5f : 3.5f);
             Refresh();
         }
 
@@ -90,25 +99,72 @@ namespace PaddleGame
             Apply();
         }
 
+        private static MaterialPropertyBlock _block;
+
+        // A mesh has no colour of its own: tint it through the material's _Color.
+        private static void Paint(MeshRenderer renderer, Color color)
+        {
+            if (_block == null) _block = new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(_block);
+            _block.SetColor("_Color", color);
+            renderer.SetPropertyBlock(_block);
+        }
+
         // Dark panel, bright border; a hit pulls the panel towards white.
         private void Apply()
         {
             Color panel = Color.Lerp(new Color(Tint.r * 0.32f, Tint.g * 0.32f, Tint.b * 0.32f, 1f), Color.white, _flash * 0.85f);
-            Body.color = panel;
-            Ring.color = Color.Lerp(Tint, Color.white, 0.25f + _flash * 0.6f);
-            if (Infected) Ring.color = Color.Lerp(new Color32(180, 255, 40, 255), Color.white, _flash * 0.6f);
-            if (Marked) Ring.color = Color.Lerp(new Color32(165, 94, 234, 255), Color.white, _flash * 0.6f);
-            if (Mined) Ring.color = Color.Lerp(new Color32(255, 165, 2, 255), Color.white, _flash * 0.6f);
+            Paint(Body, panel);
+            Color rim = Color.Lerp(Tint, Color.white, 0.25f + _flash * 0.6f);
+            if (Infected) rim = Color.Lerp(new Color32(180, 255, 40, 255), Color.white, _flash * 0.6f);
+            if (Marked) rim = Color.Lerp(new Color32(165, 94, 234, 255), Color.white, _flash * 0.6f);
+            if (Mined) rim = Color.Lerp(new Color32(255, 165, 2, 255), Color.white, _flash * 0.6f);
+            Paint(Ring, rim);
             HpText.color = Color.Lerp(Tint, Color.white, 0.55f);
         }
 
-        /// <summary>Distance from a point to this brick's rectangle (0 inside).</summary>
-        public float DistanceTo(Vector2 point)
+        /// <summary>
+        /// Distance from a point to this brick (0 inside). When the box around the brick is already `limit`
+        /// or more away, that box distance is returned instead of the exact one: it is cheaper and still "too far".
+        /// </summary>
+        public float DistanceTo(Vector2 point, float limit = float.MaxValue)
         {
-            Vector2 center = transform.position;
-            float dx = Mathf.Max(Mathf.Abs(point.x - center.x) - Size.x * 0.5f, 0f);
-            float dy = Mathf.Max(Mathf.Abs(point.y - center.y) - Size.y * 0.5f, 0f);
-            return Mathf.Sqrt(dx * dx + dy * dy);
+            Vector2 local = point - (Vector2)transform.position;
+            float dx = Mathf.Max(Mathf.Abs(local.x) - Size.x * 0.5f, 0f);
+            float dy = Mathf.Max(Mathf.Abs(local.y) - Size.y * 0.5f, 0f);
+            float box = Mathf.Sqrt(dx * dx + dy * dy);
+            if (box >= limit) return box;
+            return Shape.DistanceTo(local);
+        }
+
+        /// <summary>The point on the outline nearest to `point`, and the outline's outward direction there (world space).</summary>
+        public void Nearest(Vector2 point, out Vector2 closest, out Vector2 normal)
+        {
+            Vector2 centre = transform.position;
+            Shape.Nearest(point - centre, out Vector2 local, out normal);
+            closest = local + centre;
+        }
+
+        /// <summary>True when a vertical line at x (give or take `pad`) crosses one of this brick's cells.</summary>
+        public bool CoversX(float x, float pad)
+        {
+            Vector2 centre = transform.position;
+            foreach (Rect cell in Shape.CellRects)
+            {
+                if (x >= centre.x + cell.xMin - pad && x <= centre.x + cell.xMax + pad) return true;
+            }
+            return false;
+        }
+
+        /// <summary>True when a row whose middle is at y crosses one of this brick's cells.</summary>
+        public bool CoversY(float y)
+        {
+            Vector2 centre = transform.position;
+            foreach (Rect cell in Shape.CellRects)
+            {
+                if (Mathf.Abs(centre.y + cell.center.y - y) < cell.height * 0.5f) return true;
+            }
+            return false;
         }
     }
 }

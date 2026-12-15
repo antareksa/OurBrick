@@ -219,3 +219,11 @@ The ball deck and the skill deck are **queues**, shown in the loadout panel as s
 - A lost ball costs **1 HP** (was 5). A brick reaching the paddle still costs 5.
 - The HP drop heals **5 HP** and is much more common (about 13% of drops, was a rare full heal).
 - **Catch-up:** if the lowest brick is high up, or the field is empty, the bricks come down up to 8x faster, easing back to normal speed as the lowest brick nears the middle of the field. A strong early game never waits for rows.
+
+## Brick shapes
+- Every brick is an **octagon** (each outer corner cut; `BrickChamfer` in the config, 0 = square). The ball bounces off the real outline, so a cut corner sends it off at an angle.
+- **Joined bricks:** some bricks are several cells joined into one piece with one hp and one number: a bar of 2 or 3 (across or standing), an L of 3, or a 2x2 square. Not the Tetris set: no 4-cell pieces except the square, and nothing falls, turns or clears lines.
+- A joined brick is stronger: normal hp x (1 + 0.6 per extra cell). It appears rarely early (10% of bricks) and more later (35% after 3 minutes). Turn it off with `JoinedBricks`.
+- A joined brick spawns with its lowest row in the new row and grows upwards into the space above the top wall, so no row ever has to wait for the next one.
+- Lasers, the sweep and the other line skills hit a joined brick when the line crosses any of its cells.
+- Code: `BrickShape` (cells, outline, meshes, collision), `Brick`, and `SpawnRow` in the controller.

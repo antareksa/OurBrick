@@ -139,8 +139,10 @@ namespace PaddleGame.EditorTools
         {
             GameObject root = new GameObject("Brick");
 
-            SpriteRenderer body = NewPlate(root.transform, "Body", ReEndKit.CutFill, 1);
-            SpriteRenderer ring = NewPlate(root.transform, "Ring", ReEndKit.CutRing, 2);
+            // Their meshes come from the brick's shape at runtime (octagon, or several cells joined).
+            Material material = BrickMaterial();
+            MeshRenderer body = NewMesh(root.transform, "Body", material, 1);
+            MeshRenderer ring = NewMesh(root.transform, "Ring", material, 2);
 
             GameObject textObject = new GameObject("Hp");
             textObject.transform.SetParent(root.transform, false);
@@ -159,6 +161,31 @@ namespace PaddleGame.EditorTools
             brick.Ring = ring;
             brick.HpText = text;
             return SavePrefab(root, "Brick").GetComponent<Brick>();
+        }
+
+        // The flat, tintable material the brick meshes share (the sprite shader reads _Color).
+        private static Material BrickMaterial()
+        {
+            string path = PrefabFolder + "/BrickMesh.mat";
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(Shader.Find("Sprites/Default"));
+                AssetDatabase.CreateAsset(material, path);
+            }
+            return material;
+        }
+
+        private static MeshRenderer NewMesh(Transform parent, string name, Material material, int order)
+        {
+            GameObject go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(parent, false);
+            MeshRenderer renderer = go.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.sortingOrder = order;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            return renderer;
         }
 
         // A sliced sprite child, drawn at the size the owner sets.
