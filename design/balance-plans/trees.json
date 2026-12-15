@@ -1,1 +1,1 @@
-{"label":"trees","runs":20,"seedStart":1,"maxMinutes":20,"botSkills":[0.8],"policy":"owned","decks":[0,1,2,3,4,5],"trees":["none","spine","lane","all"],"overrides":[],"sweepField":"","sweepValues":[],"maxWallSeconds":550}
+{"label":"trees","runs":8,"seedStart":1,"maxMinutes":18,"botSkills":[0.8],"policy":"owned","decks":[0,5],"trees":["none","spine","all"],"overrides":[],"sweepField":"","sweepValues":[],"maxWallSeconds":330}

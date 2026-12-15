@@ -53,15 +53,20 @@ MonoBehaviour:
   CellFillChance: 0.85
   FillRampSeconds: 180
   DescendSpeed: 0.14
-  SpeedGrowthPerMinute: 0.3
   StartingBrickHp: 1
   BrickHpSpread: 1
-  SecondsPerBrickHp: 15
+  DifficultyMinutes: 15
+  CurveLinearShare: 0.2
+  CurvePower: 4
+  BrickHpAtEnd: 60
+  SpeedAtEnd: 3
+  SpeedCurvePower: 2
+  OvertimeDoubleSeconds: 25
   BossInterval: 120
   BossColumns: 3
   BossRows: 3
-  BossHp: 30
-  BossHpAddedEach: 30
+  BossHpMultiple: 7
+  BossHp: 25
   BallDamagePerLevel: 1
   BombRadius: 0.9
   BombRadiusPerLevel: 0.2

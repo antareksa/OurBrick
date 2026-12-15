@@ -1,0 +1,25 @@
+{
+    "label": "default",
+    "runs": 10,
+    "seedStart": 1,
+    "maxMinutes": 20.0,
+    "botSkills": [
+        0.5
+    ],
+    "policy": "owned",
+    "decks": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+    ],
+    "trees": [
+        "none"
+    ],
+    "overrides": [],
+    "sweepField": "",
+    "sweepValues": [],
+    "maxWallSeconds": 540.0
+}

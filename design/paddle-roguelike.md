@@ -270,3 +270,24 @@ A permanent tree between runs (SKILL TREE button on the main menu), laid out lik
 - **One ability each** (`Bosses.cs`, numbers in `PaddleConfig`): Summon (4 bricks in the row under it every 7 s), Shield (takes no damage for 3 s every 10 s; pale blue while up), Regen (heals 10% of its HP every 4 s). The first three bosses use them in that order, later ones pick at random.
 - Names in order: Warden, Monolith, Hive, Sentinel, Breaker, Titan.
 - Not doing: weak points, a fight timer, hovering. More boss types are still open.
+
+## Difficulty curve (balance pass, 2026-12-16)
+
+Target: a session is at most 15 minutes; weak builds die around 10 to 12, strong builds reach about 15, and nothing lasts past about 17.
+
+- One curve `c(x) = 0.2·x + 0.8·x^4`, where `x = time / 15 min` (config `DifficultyMinutes`, `CurveLinearShare`, `CurvePower`).
+- Base brick hp = `1 + (BrickHpAtEnd - 1) · c(x)`; `BrickHpAtEnd` = 60. Joined pieces and the random spread come on top as before.
+- Big brick hp = `BossHpMultiple` (7) x the base brick hp at that moment, never below `BossHp` (25). It no longer adds a fixed 30 per big brick.
+- Scroll speed = `DescendSpeed · (1 + (SpeedAtEnd - 1) · x^2)`; `SpeedAtEnd` = 3.
+- Overtime: after 15:00 brick hp doubles every `OvertimeDoubleSeconds` (25) and scroll speed every twice as long. This is the wall for strong builds.
+- Replaced `SecondsPerBrickHp` (was a straight line, 1 hp per 15 s) and `SpeedGrowthPerMinute`.
+
+Measured with the balance bot (skill 0.8, 8 to 20 runs per variant, see `design/balance-plans/` and `BalanceReports/`):
+
+| build | median | reach 15:00 |
+|---|---|---|
+| Classic, no tree | 9.8 min | 25% |
+| Plague, no tree | 11.9 min | 38% |
+| Classic, whole tree | 16.6 min (p90 16.9) | 88% |
+
+Open: Swarm (median 5.5 min). Its Multiball and Satellite launch real balls and every lost real ball costs 1 hp, so it bleeds out whatever the bot's skill (0.5, 0.8, 1.0 give 7.3, 5.5, 6.2). This is a rule question (do skill balls cost hp?), not a number.

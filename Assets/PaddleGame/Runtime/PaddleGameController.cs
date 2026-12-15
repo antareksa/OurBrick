@@ -904,9 +904,29 @@ namespace PaddleGame
 
         // ---- Bricks ----
 
+        // The session's difficulty: 0 at the start, 1 at DifficultyMinutes, and it keeps rising after that.
+        private float DifficultyX => Elapsed / Mathf.Max(1f, Config.DifficultyMinutes * 60f);
+
+        /// <summary>Base hp of a new brick at this moment (before the random spread and joined-piece bonus).</summary>
+        public int BaseBrickHp()
+        {
+            float x = DifficultyX;
+            float curve = Config.CurveLinearShare * x + (1f - Config.CurveLinearShare) * Mathf.Pow(x, Config.CurvePower);
+            return Config.StartingBrickHp + Mathf.FloorToInt((Config.BrickHpAtEnd - Config.StartingBrickHp) * curve * Overtime());
+        }
+
+        // 1 until the session length is over, then doubling.
+        private float Overtime()
+        {
+            float over = Elapsed - Config.DifficultyMinutes * 60f;
+            return over <= 0f || Config.OvertimeDoubleSeconds <= 0f ? 1f : Mathf.Pow(2f, over / Config.OvertimeDoubleSeconds);
+        }
+
+        private float SpeedMultiple() => (1f + (Config.SpeedAtEnd - 1f) * Mathf.Pow(DifficultyX, Config.SpeedCurvePower)) * Mathf.Sqrt(Overtime());
+
         private void StepDescent(float dt)
         {
-            float speed = Config.DescendSpeed * (1f + Config.SpeedGrowthPerMinute * Elapsed / 60f) * CatchUpFactor();
+            float speed = Config.DescendSpeed * SpeedMultiple() * CatchUpFactor();
             float moved = speed * dt;
             foreach (Brick brick in _bricks) brick.transform.position += Vector3.down * moved;
 
@@ -939,7 +959,7 @@ namespace PaddleGame
         // `maxUp`: how many rows above this one a joined brick may reach (the first rows of a run stop at the top wall).
         private void SpawnRow(float y, int maxUp = int.MaxValue)
         {
-            int baseHp = Config.StartingBrickHp + Mathf.FloorToInt(Elapsed / Config.SecondsPerBrickHp);
+            int baseHp = BaseBrickHp();
             Vector2 cell = new Vector2(ColumnWidth, Config.RowHeight);
 
             // Fewer bricks early on, so the top does not clog before the deck has grown.
@@ -1071,7 +1091,7 @@ namespace PaddleGame
 
             List<int> columns = new List<int>();
             for (int c = 0; c < Config.Columns; c++) columns.Add(c);
-            int baseHp = Config.StartingBrickHp + Mathf.FloorToInt(Elapsed / Config.SecondsPerBrickHp);
+            int baseHp = BaseBrickHp();
             int made = 0;
             while (columns.Count > 0 && made < Config.SummonCount)
             {
@@ -1129,7 +1149,8 @@ namespace PaddleGame
             // On the row grid: the rows scroll, so the top is a fraction of a row below the wall, and the next row spawns right above it.
             Vector2 position = new Vector2(-Config.HalfWidth + (firstColumn + Config.BossColumns * 0.5f) * ColumnWidth, Config.TopY - size.y * 0.5f - _rowDistance);
             int index = _bossCount;
-            int hp = Config.BossHp + Config.BossHpAddedEach * _bossCount++;
+            _bossCount++;
+            int hp = Mathf.Max(Config.BossHp, Mathf.RoundToInt(Config.BossHpMultiple * BaseBrickHp()));
 
             // The big brick takes the place of whatever it lands on.
             for (int i = _bricks.Count - 1; i >= 0; i--)

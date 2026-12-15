@@ -75,12 +75,23 @@ namespace PaddleGame
         [Range(0f, 1f)] public float CellFillChance = 0.85f;
         public float FillRampSeconds = 180f;
         public float DescendSpeed = 0.14f;
-        [Tooltip("Descend speed added per minute, as a fraction of the starting speed.")]
-        public float SpeedGrowthPerMinute = 0.3f;
         public int StartingBrickHp = 1;
         [Tooltip("Each brick gets the current base hp plus a random 0 to this much, so the rows are mixed (1 or 2 at the start, then 2 or 3, ...).")]
         public int BrickHpSpread = 1;
-        public float SecondsPerBrickHp = 15f;
+
+        [Header("Difficulty curve (one curve for brick hp, big brick hp and scroll speed)")]
+        [Tooltip("The target length of a session. The curve reaches its end values here and keeps climbing after it, so a run cannot go on for ever.")]
+        public float DifficultyMinutes = 15f;
+        [Tooltip("How much of the curve is a straight line; the rest is x^CurvePower (x = time / DifficultyMinutes). 0.2 = slow start, steep end.")]
+        [Range(0f, 1f)] public float CurveLinearShare = 0.2f;
+        public float CurvePower = 4f;
+        [Tooltip("Base brick hp when the curve is at its end (at the start it is StartingBrickHp).")]
+        public float BrickHpAtEnd = 60f;
+        [Tooltip("Scroll speed at the end of the curve, as a multiple of DescendSpeed. Uses SpeedCurvePower, not the hp curve.")]
+        public float SpeedAtEnd = 3f;
+        public float SpeedCurvePower = 2f;
+        [Tooltip("After DifficultyMinutes, brick hp doubles every this many seconds (and the scroll speed every twice as long), so a run cannot go on.")]
+        public float OvertimeDoubleSeconds = 25f;
 
         [Header("Brick shapes")]
         [Tooltip("How much each outer corner of a brick is cut, in world units (a brick is about 1 wide). 0 = square corners.")]
@@ -102,7 +113,9 @@ namespace PaddleGame
         public float BossInterval = 120f;
         public int BossColumns = 3;
         public int BossRows = 3;
-        public int BossHp = 30;
+        [Tooltip("A big brick has this many times the base brick hp of that moment, but never less than BossHp.")]
+        public float BossHpMultiple = 7f;
+        public int BossHp = 25;
         [Header("Big brick acts and intro")]
         [Tooltip("The sim runs at a fraction of its speed for this long when a big brick appears.")]
         public float BossIntroSeconds = 1.8f;
@@ -116,7 +129,6 @@ namespace PaddleGame
         [Tooltip("Regen: every this many seconds it heals this share of its HP.")]
         public float RegenEvery = 4f;
         public float RegenShare = 0.1f;
-        public int BossHpAddedEach = 30;
 
         [Header("Balls: effect at level 1 and growth per chest upgrade")]
         public int BallDamagePerLevel = 1;
