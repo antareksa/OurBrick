@@ -134,7 +134,7 @@ paddle or lose it.
 |---|---|---|
 | Sweet Spot | Hitting with the paddle's center makes the ball glow and deal triple damage until it returns | Bigger center zone, more damage |
 | Combo Heat | Each brick a ball breaks without touching the paddle adds damage | Higher damage limit |
-| Split | A paddle bounce can split a ball into two short-lived copies | Higher chance, longer life |
+| Split | A paddle bounce can split a ball into two short-lived copies: 10% chance, +5% per level | Higher chance, longer life |
 | Wall Charge | Each wall bounce powers up the ball's next hit | More power per bounce |
 | Echo | A skill sometimes triggers twice | Higher chance |
 | Chain Reaction | Broken bricks sometimes explode into their neighbors | Higher chance, more damage |

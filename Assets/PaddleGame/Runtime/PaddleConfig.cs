@@ -270,8 +270,8 @@ namespace PaddleGame
         [Tooltip("Combo Heat: +1 damage per brick broken since the last paddle touch, up to this.")]
         public int ComboCap = 3;
         public int ComboCapPerLevel = 2;
-        public float SplitChance = 0.15f;
-        public float SplitChancePerLevel = 0.07f;
+        public float SplitChance = 0.10f;
+        public float SplitChancePerLevel = 0.05f;
         public float SplitSeconds = 5f;
         public float SplitSecondsPerLevel = 1f;
         public float SplitAngle = 25f;
