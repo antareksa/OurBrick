@@ -12,6 +12,8 @@ namespace PaddleGame
     {
         public MeshRenderer Body;
         public MeshRenderer Ring;
+        /// <summary>A scrolling pattern over the panel while the brick burns or is infected.</summary>
+        public MeshRenderer Fx;
         public TMP_Text HpText;
 
         /// <summary>The box around the whole piece (joined bricks are bigger than one cell).</summary>
@@ -55,6 +57,11 @@ namespace PaddleGame
             IsBoss = isBoss;
             Body.GetComponent<MeshFilter>().sharedMesh = shape.Fill;
             Ring.GetComponent<MeshFilter>().sharedMesh = shape.Rim;
+            if (Fx != null)
+            {
+                Fx.GetComponent<MeshFilter>().sharedMesh = shape.Fill;
+                _fxPhase = new Vector2(Random.value, Random.value);
+            }
 
             // The number sits in the middle of the piece; a joined piece has room for a bigger one.
             int cells = shape.Cells.Length;
@@ -100,6 +107,112 @@ namespace PaddleGame
         }
 
         private static MaterialPropertyBlock _block;
+        private static Texture2D _fireTexture, _virusTexture;
+        private Vector2 _fxPhase;
+        private int _fxKind;   // 0 none, 1 fire, 2 virus
+
+        // Fire and virus slide a pattern over the panel: flames rising, or toxic bubbles drifting.
+        private void ApplyStatusFx()
+        {
+            if (Fx == null) return;
+            int kind = Infected ? 2 : BurnTime > 0f ? 1 : 0;
+            if (kind == 0)
+            {
+                Fx.enabled = false;
+                _fxKind = 0;
+                return;
+            }
+
+            if (_block == null) _block = new MaterialPropertyBlock();
+            Fx.GetPropertyBlock(_block);
+            if (kind != _fxKind)
+            {
+                _fxKind = kind;
+                _block.SetTexture("_MainTex", kind == 1 ? FireTexture() : VirusTexture());
+                _block.SetVector("_Scroll", kind == 1 ? new Vector4(0f, 0.7f, _fxPhase.x, _fxPhase.y) : new Vector4(0.18f, 0.28f, _fxPhase.x, _fxPhase.y));
+            }
+            _block.SetColor("_Color", new Color(1f, 1f, 1f, 1f));
+            Fx.SetPropertyBlock(_block);
+            Fx.enabled = true;
+        }
+
+        private static Texture2D FireTexture()
+        {
+            if (_fireTexture == null) _fireTexture = MakePattern("BrickFire", 6, 2, new[]
+            {
+                (0.50f, new Color32(190, 40, 10, 150)),
+                (0.62f, new Color32(255, 110, 20, 200)),
+                (0.74f, new Color32(255, 190, 50, 230)),
+                (0.86f, new Color32(255, 245, 160, 255)),
+            }, 11);
+            return _fireTexture;
+        }
+
+        private static Texture2D VirusTexture()
+        {
+            if (_virusTexture == null) _virusTexture = MakePattern("BrickVirus", 4, 4, new[]
+            {
+                (0.52f, new Color32(40, 120, 20, 120)),
+                (0.64f, new Color32(90, 190, 30, 175)),
+                (0.76f, new Color32(160, 240, 60, 225)),
+                (0.88f, new Color32(225, 255, 150, 255)),
+            }, 37);
+            return _virusTexture;
+        }
+
+        // A 32 x 32 tileable pattern from value noise (`cellsX` x `cellsY` lattice cells, plus a finer layer), cut into a few
+        // flat bands of colour so it stays pixel art. Below the first threshold a pixel is clear.
+        private static Texture2D MakePattern(string name, int cellsX, int cellsY, (float, Color32)[] bands, int seed)
+        {
+            const int size = 32;
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = name,
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Repeat,
+            };
+            Color32[] pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float u = x / (float)size, v = y / (float)size;
+                    float n = Lattice(u * cellsX, v * cellsY, cellsX, cellsY, seed) * 0.65f
+                            + Lattice(u * cellsX * 2f, v * cellsY * 2f, cellsX * 2, cellsY * 2, seed + 7) * 0.35f;
+                    Color32 color = new Color32(0, 0, 0, 0);
+                    foreach ((float threshold, Color32 band) in bands) if (n >= threshold) color = band;
+                    pixels[y * size + x] = color;
+                }
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return texture;
+        }
+
+        // Smooth value noise on a lattice that wraps every `periodX` x `periodY` cells.
+        private static float Lattice(float x, float y, int periodX, int periodY, int seed)
+        {
+            int x0 = Mathf.FloorToInt(x), y0 = Mathf.FloorToInt(y);
+            float fx = x - x0, fy = y - y0;
+            fx = fx * fx * (3f - 2f * fx);
+            fy = fy * fy * (3f - 2f * fy);
+            float a = Hash(x0, y0, periodX, periodY, seed), b = Hash(x0 + 1, y0, periodX, periodY, seed);
+            float c = Hash(x0, y0 + 1, periodX, periodY, seed), d = Hash(x0 + 1, y0 + 1, periodX, periodY, seed);
+            return Mathf.Lerp(Mathf.Lerp(a, b, fx), Mathf.Lerp(c, d, fx), fy);
+        }
+
+        private static float Hash(int x, int y, int periodX, int periodY, int seed)
+        {
+            x = ((x % periodX) + periodX) % periodX;
+            y = ((y % periodY) + periodY) % periodY;
+            unchecked
+            {
+                uint h = (uint)(x * 374761393 + y * 668265263 + seed * 2246822519u);
+                h = (h ^ (h >> 13)) * 1274126177u;
+                h ^= h >> 16;
+                return (h & 0xFFFF) / 65535f;
+            }
+        }
 
         // A mesh has no colour of its own: tint it through the material's _Color.
         private static void Paint(MeshRenderer renderer, Color color)
@@ -120,6 +233,7 @@ namespace PaddleGame
             if (Marked) rim = Color.Lerp(new Color32(165, 94, 234, 255), Color.white, _flash * 0.6f);
             if (Mined) rim = Color.Lerp(new Color32(255, 165, 2, 255), Color.white, _flash * 0.6f);
             Paint(Ring, rim);
+            ApplyStatusFx();
             HpText.color = Color.Lerp(Tint, Color.white, 0.55f);
         }
 

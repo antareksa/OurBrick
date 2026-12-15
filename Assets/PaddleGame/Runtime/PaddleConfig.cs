@@ -84,7 +84,9 @@ namespace PaddleGame
 
         [Header("Brick shapes")]
         [Tooltip("How much each outer corner of a brick is cut, in world units (a brick is about 1 wide). 0 = square corners.")]
-        public float BrickChamfer = 0.22f;
+        public float BrickChamfer = 0.12f;
+        [Tooltip("The same for the bricks of a special stage (which also touch each other), so the picture behind is not shown through gaps and corners.")]
+        public float SpecialChamfer = 0.03f;
         [Tooltip("The same for the big brick.")]
         public float BossChamfer = 0.4f;
         [Tooltip("Some bricks are 2 or 3 cells joined into one long, L or square piece with a single hp.")]

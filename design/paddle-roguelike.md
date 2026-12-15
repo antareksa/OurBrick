@@ -239,3 +239,7 @@ The chest window plays pixel effects from [pixelfx](https://github.com/patch-gg/
 
 ## Test keys
 `CheatKeys` in the config (on by default; turn off for a release). While playing, **C** drops a treasure chest onto the paddle. Chests are otherwise rare: about one per 94 bricks.
+
+## Brick polish
+- Octagon corners are smaller (`BrickChamfer` 0.12, was 0.22). Special-stage bricks use `SpecialChamfer` (0.03) and touch each other with no gap, so the picture behind only shows where bricks are cleared.
+- **Status layers:** a burning brick shows scrolling flames over its panel, an infected one drifting toxic bubbles (shader `PaddleGame/ScrollingFx`, patterns made at run time in `Brick`). Chain Mark and Minefield still only recolour the border; the same layer can be used for them.

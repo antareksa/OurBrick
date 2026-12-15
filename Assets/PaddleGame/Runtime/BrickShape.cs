@@ -29,7 +29,7 @@ namespace PaddleGame
         };
         public static readonly float[] Weights = { 4f, 3f, 2f, 1.5f, 1f, 1f, 1f, 1f, 1f };
 
-                private const float Gap = 0.03f;     // the face is this much smaller than its cells, so neighbours do not touch
+                private const float DefaultGap = 0.03f; // the face is this much smaller than its cells, so neighbours do not touch
         private const float Border = 0.07f;  // width of the bright border
 
         public static readonly Vector2Int[] SingleCell = { Vector2Int.zero };
@@ -78,22 +78,22 @@ namespace PaddleGame
         }
 
         /// <summary>The shape for these cells; `cell` is one cell's world size, `chamfer` how much each outer corner is cut.</summary>
-        public static BrickShape Get(Vector2Int[] cells, Vector2 cell, float chamfer)
+        public static BrickShape Get(Vector2Int[] cells, Vector2 cell, float chamfer, float gap = DefaultGap)
         {
             StringBuilder key = new StringBuilder();
             foreach (Vector2Int c in cells) key.Append(c.x).Append(',').Append(c.y).Append(';');
-            key.Append(cell.x.ToString("F3")).Append('x').Append(cell.y.ToString("F3")).Append('c').Append(chamfer.ToString("F3"));
+            key.Append(cell.x.ToString("F3")).Append('x').Append(cell.y.ToString("F3")).Append('c').Append(chamfer.ToString("F3")).Append('g').Append(gap.ToString("F3"));
 
             string id = key.ToString();
             if (Cache.TryGetValue(id, out BrickShape shape) && shape.Fill != null) return shape;
 
             shape = new BrickShape();
-            shape.Build(cells, cell, chamfer);
+            shape.Build(cells, cell, chamfer, gap);
             Cache[id] = shape;
             return shape;
         }
 
-        private void Build(Vector2Int[] cells, Vector2 cell, float chamfer)
+        private void Build(Vector2Int[] cells, Vector2 cell, float chamfer, float gap)
         {
             Cells = cells;
             int maxX = 0, maxY = 0;
@@ -118,7 +118,7 @@ namespace PaddleGame
             TextAt = sum / cells.Length;
 
             List<Vector2> outline = ToWorld(Outline(cells), cell, half);
-            Face = Offset(Cut(outline, Mathf.Min(chamfer, 0.45f * Mathf.Min(cell.x, cell.y))), Gap);
+            Face = Offset(Cut(outline, Mathf.Min(chamfer, 0.45f * Mathf.Min(cell.x, cell.y))), gap);
             Vector2[] inner = Offset(Face, Border);
 
             // The number goes in the middle of the piece; where that is too near the edge (the notch of an L) it
@@ -232,6 +232,10 @@ namespace PaddleGame
             Fill = new Mesh { name = "BrickFill" };
             Fill.vertices = ToVertices(outer);
             Fill.triangles = Triangulate(outer);
+            // One texture repeat per world unit, for the scrolling status layer.
+            Vector2[] uv = new Vector2[outer.Length];
+            for (int i = 0; i < uv.Length; i++) uv[i] = outer[i];
+            Fill.uv = uv;
             Fill.RecalculateBounds();
 
             // The border: a band between the outline and the same outline pulled in.

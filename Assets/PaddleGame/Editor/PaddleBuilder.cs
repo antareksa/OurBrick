@@ -143,6 +143,11 @@ namespace PaddleGame.EditorTools
             Material material = BrickMaterial();
             MeshRenderer body = NewMesh(root.transform, "Body", material, 1);
             MeshRenderer ring = NewMesh(root.transform, "Ring", material, 2);
+            // The scrolling fire / virus layer: over the panel, under the border and number (same order as the panel,
+            // a hair closer to the camera so it draws after it).
+            MeshRenderer fx = NewMesh(root.transform, "Fx", BrickFxMaterial(), 1);
+            fx.transform.localPosition = new Vector3(0f, 0f, -0.01f);
+            fx.enabled = false;
 
             GameObject textObject = new GameObject("Hp");
             textObject.transform.SetParent(root.transform, false);
@@ -159,6 +164,7 @@ namespace PaddleGame.EditorTools
             Brick brick = root.AddComponent<Brick>();
             brick.Body = body;
             brick.Ring = ring;
+            brick.Fx = fx;
             brick.HpText = text;
             return SavePrefab(root, "Brick").GetComponent<Brick>();
         }
@@ -171,6 +177,18 @@ namespace PaddleGame.EditorTools
             if (material == null)
             {
                 material = new Material(Shader.Find("Sprites/Default"));
+                AssetDatabase.CreateAsset(material, path);
+            }
+            return material;
+        }
+
+        private static Material BrickFxMaterial()
+        {
+            string path = PrefabFolder + "/BrickFx.mat";
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(Shader.Find("PaddleGame/ScrollingFx"));
                 AssetDatabase.CreateAsset(material, path);
             }
             return material;

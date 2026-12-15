@@ -716,7 +716,7 @@ namespace PaddleGame
                 {
                     if (!mask[column, row]) continue;
                     Vector2 position = new Vector2(-Config.HalfWidth + (column + 0.5f) * size.x, Config.TopY - (row + 0.5f) * size.y);
-                    CreateBrick(position, size, 1, false);
+                    CreateBrick(position, BrickShape.Get(BrickShape.SingleCell, size, Config.SpecialChamfer, 0f), 1, false);
                 }
             }
 
