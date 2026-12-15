@@ -148,6 +148,8 @@ namespace PaddleGame
             _fx = new GameObject("Sparks").AddComponent<Sparks>();
             _fx.Init(Square, Ring);
             Hud.Bind(this);
+            _pixel = new GameObject("PixelField").AddComponent<PixelField>();
+            _pixel.Init(Camera, Hud.transform);
         }
 
         /// <summary>Shakes the camera for a moment; bigger numbers shake harder (world units).</summary>
@@ -159,7 +161,8 @@ namespace PaddleGame
         // The camera shake and the paddle's flash when it hits a ball.
         private void LateUpdate()
         {
-            Camera.transform.position = new Vector3(0f, 0f, -10f) + (Vector3)(Random.insideUnitCircle * _shake);
+            Vector3 cameraAt = new Vector3(0f, 0f, -10f) + (Vector3)(Random.insideUnitCircle * _shake);
+            Camera.transform.position = _pixel != null ? _pixel.Snap(cameraAt, Camera.orthographicSize) : cameraAt;
             _shake = Mathf.MoveTowards(_shake, 0f, Time.deltaTime * 0.9f);
 
             if (_paddleBody == null) _paddleBody = Paddle.GetComponent<SpriteRenderer>();
@@ -170,6 +173,7 @@ namespace PaddleGame
         private void Update()
         {
             FitCamera();
+            if (_pixel != null) _pixel.Apply(Config.PixelField, Config.FieldPixelsPerUnit, Camera.orthographicSize);
             ReadKeys();
             if (State == RunState.Playing)
             {
@@ -188,7 +192,17 @@ namespace PaddleGame
         // The whole field width always fits, on any phone aspect.
         private void FitCamera()
         {
-            Camera.orthographicSize = Mathf.Max(Config.MinCameraSize, (Config.HalfWidth + 0.15f) / Camera.aspect);
+            // While the field is drawn into a small texture, the camera's own aspect is the texture's: go by the screen's.
+            float aspect = _pixel != null && _pixel.Active ? Screen.width / (float)Screen.height : Camera.aspect;
+            Camera.orthographicSize = Mathf.Max(Config.MinCameraSize, (Config.HalfWidth + 0.15f) / aspect);
+        }
+
+        private PixelField _pixel;
+
+        // A screen position as a world position; the field camera measures in texture pixels while it is pixelated.
+        private Vector3 ScreenToWorld(Vector2 screen)
+        {
+            return Camera.ScreenToWorldPoint(_pixel != null ? _pixel.ToFieldPixels(screen) : screen);
         }
 
         // A phone drags; a PC follows the mouse, and A / D or the arrow keys also steer.
@@ -219,7 +233,7 @@ namespace PaddleGame
             {
                 Vector2 position = mouse.position.ReadValue();
                 bool inside = position.x >= 0f && position.x <= Screen.width && position.y >= 0f && position.y <= Screen.height;
-                if (inside && position != _lastMouse) MovePaddle(Camera.ScreenToWorldPoint(position).x);
+                if (inside && position != _lastMouse) MovePaddle(ScreenToWorld(position).x);
                 _lastMouse = position;
             }
 
@@ -314,7 +328,7 @@ namespace PaddleGame
                 return;
             }
 
-            float x = Camera.ScreenToWorldPoint(PointerInput.Position).x;
+            float x = ScreenToWorld(PointerInput.Position).x;
             if (_dragging) MovePaddle(_paddleX + x - _lastPointerX);
             _dragging = true;
             _lastPointerX = x;

@@ -127,6 +127,12 @@ namespace PaddleGame
         [Tooltip("Descent speed multiplier at its fastest (an empty field, or the lowest brick more than 2 units above the line).")]
         public float CatchUpSpeed = 8f;
 
+        [Header("Pixel look")]
+        [Tooltip("Draws the playfield (bricks, balls, paddle, sparks) as chunky pixels. The HUD stays sharp. Off = the smooth look.")]
+        public bool PixelField = true;
+        [Tooltip("How many pixels one world unit is across (a brick is about one unit). Lower = bigger pixels. It snaps to a whole number of screen pixels per pixel.")]
+        public float FieldPixelsPerUnit = 32f;
+
         [Header("Run start")]
         [Tooltip("Pick one of three passives (with a free reroll per card) before the run starts.")]
         public bool StartWithPassivePick = true;
