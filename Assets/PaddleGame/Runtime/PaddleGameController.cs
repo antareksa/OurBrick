@@ -42,6 +42,18 @@ namespace PaddleGame
         };
 
         public RunState State { get; private set; } = RunState.Start;
+
+        // ---- For the balance bot (Editor tool): it steps the game itself and reads what is on the field ----
+        /// <summary>When true the game does not run its own steps; the balance bot does.</summary>
+        public bool Automated;
+        public IReadOnlyList<BallState> Balls => _balls;
+        public IReadOnlyList<DropState> Drops => _drops;
+        public string GameOverReason { get; private set; } = "";
+        /// <summary>Real balls lost this run (outside the special stage) and bricks that reached the line.</summary>
+        public int BallsLost { get; private set; }
+        public int BrickBreaches { get; private set; }
+        public Brick CurrentBoss => _boss;
+        public BossAbility CurrentBossAbility => _bossAbility;
         public Loadout Loadout { get; private set; }
         public float Hp { get; private set; }
         public float Elapsed { get; private set; }
@@ -185,6 +197,8 @@ namespace PaddleGame
 
         private void Update()
         {
+            // The balance bot drives the simulation itself.
+            if (Automated) return;
             FitCamera();
             if (_pixel != null) _pixel.Apply(Config.PixelField, Config.FieldPixelsPerUnit, Camera.orthographicSize);
             ReadKeys();
@@ -450,6 +464,15 @@ namespace PaddleGame
             Hud.ShowState(false);
         }
 
+        /// <summary>The balance bot's way back to the menu from any state.</summary>
+        public void ForceMenu()
+        {
+            ClearField();
+            InSpecial = false;
+            State = RunState.Start;
+            Hud.ShowState(false);
+        }
+
         public void ToMenu()
         {
             if (State != RunState.GameOver && State != RunState.Paused) return;
@@ -492,6 +515,7 @@ namespace PaddleGame
             Character = Characters.All[CharacterIndex];
             Loadout.Reset(Character);
             Coins = Mathf.RoundToInt(SkillTree.Sum(Perk.StartCoins));
+            BallsLost = BrickBreaches = 0;
             _xpPart = 0f;
             _phoenixUsed = false;
             RerollsThisScreen = 0;
@@ -706,6 +730,7 @@ namespace PaddleGame
         private void GameOver(string reason)
         {
             State = RunState.GameOver;
+            GameOverReason = reason;
             Hud.ShowGameOver(reason);
         }
 
@@ -1177,6 +1202,7 @@ namespace PaddleGame
                 }
 
                 Hp = Mathf.Max(0f, Hp - ReachDamage);
+                BrickBreaches++;
                 Hud.Log("ERR", "Brick breached -" + ReachDamage.ToString("0") + " HP", Tone.Alert);
                 _fx.Burst(brick.transform.position, Red, 18, 6f, 0.12f, 0.5f, 8f);
                 Shake(0.2f);
@@ -1411,6 +1437,7 @@ namespace PaddleGame
                     else if (!ball.IsCopy)
                     {
                         Hp = Mathf.Max(0f, Hp - Config.MissDamage);
+                        BallsLost++;
                         Hud.Log("WRN", "Ball lost -" + Config.MissDamage.ToString("0") + " HP", Tone.Warn);
                     }
                     _fx.Burst(new Vector2(ball.Position.x, Config.MissY + 0.3f), Red, ball.IsCopy ? 4 : 14, 5f, 0.1f, 0.5f, 8f, 90f, 70f);

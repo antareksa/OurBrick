@@ -48,6 +48,9 @@ namespace PaddleGame
     {
         private const float Duration = 0.25f;
 
+        /// <summary>Balance testing runs a whole run in one frame: make no effect objects then.</summary>
+        public static bool Silent;
+
         private SpriteRenderer _sprite;
         private Color _color;
         private float _age;
@@ -55,6 +58,7 @@ namespace PaddleGame
         /// <summary>A box of the given size, rotated by angle degrees.</summary>
         public static void Box(Sprite sprite, Vector2 center, Vector2 size, float angle, Color color, Transform parent)
         {
+            if (Silent) return;
             Fx fx = new GameObject("Fx").AddComponent<Fx>();
             fx.transform.SetParent(parent, false);
             fx.transform.SetPositionAndRotation(center, Quaternion.Euler(0f, 0f, angle));

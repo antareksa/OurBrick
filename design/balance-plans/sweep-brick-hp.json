@@ -1,0 +1,1 @@
+{"label":"sweep-brick-hp","runs":10,"seedStart":1,"maxMinutes":20,"botSkills":[0.8],"policy":"owned","decks":[0],"trees":["none"],"overrides":[],"sweepField":"SecondsPerBrickHp","sweepValues":[10,15,20,30,45],"maxWallSeconds":400}

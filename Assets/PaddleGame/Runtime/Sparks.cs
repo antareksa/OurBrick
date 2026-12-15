@@ -41,6 +41,7 @@ namespace PaddleGame
         public void Burst(Vector2 position, Color color, int count, float speed, float size, float life,
             float gravity = 0f, float angle = 90f, float spread = 180f)
         {
+            if (Fx.Silent) return;
             for (int i = 0; i < count && _live.Count < MaxLive; i++)
             {
                 Bit bit = Take(false);
@@ -63,6 +64,7 @@ namespace PaddleGame
         /// <summary>A ring that grows from one size to another (diameters, world units) while fading.</summary>
         public void Ring(Vector2 position, Color color, float from, float to, float life)
         {
+            if (Fx.Silent) return;
             if (_live.Count >= MaxLive) return;
 
             Bit bit = Take(true);
