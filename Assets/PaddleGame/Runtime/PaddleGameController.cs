@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using BrickbreakerBase;
-using PixelFx;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -155,43 +154,6 @@ namespace PaddleGame
         public void Shake(float amount)
         {
             _shake = Mathf.Max(_shake, amount);
-        }
-
-        // ---- Pixel effects (the PixelFx folder); all of them are display only ----
-
-        // One effect at a point, `width` world units wide. maxSeconds cuts a long tail short.
-        private void Pix(string name, Vector2 at, float width, Color tint, float rotation = 0f, float maxSeconds = 0f, int order = 8)
-        {
-            if (!Config.PixelFxEnabled) return;
-            PixelFxOptions options = PixelFxOptions.Default;
-            options.Width = width * Config.PixelFxScale;
-            options.Tint = tint;
-            options.Rotation = rotation;
-            options.MaxSeconds = maxSeconds;
-            options.SortingOrder = order;
-            PixelFxStage.Play(name, at, options);
-        }
-
-        // Burning and infection show as a loop on the brick for as long as they last.
-        private void SyncStatusFx(Brick brick)
-        {
-            if (!Config.PixelFxEnabled) return;
-            bool burning = !brick.IsDead && brick.BurnTime > 0f;
-            if (burning && !brick.BurnFx.IsPlaying) brick.BurnFx = StatusLoop("burning", brick, brick.Size.x * 0.9f, -brick.Size.y * 0.25f);
-            else if (!burning && brick.BurnFx.IsPlaying) brick.BurnFx.Stop();
-
-            bool infected = !brick.IsDead && brick.Infected;
-            if (infected && !brick.InfectFx.IsPlaying) brick.InfectFx = StatusLoop("infected", brick, brick.Size.x * 0.9f, -brick.Size.y * 0.25f);
-            else if (!infected && brick.InfectFx.IsPlaying) brick.InfectFx.Stop();
-        }
-
-        private PixelFxHandle StatusLoop(string name, Brick brick, float width, float offsetY)
-        {
-            PixelFxOptions options = PixelFxOptions.Default;
-            options.Width = width * Config.PixelFxScale;
-            options.Follow = brick.transform;
-            options.Offset = new Vector2(0f, offsetY);
-            return PixelFxStage.Play(name, brick.transform.position, options);
         }
 
         // The camera shake and the paddle's flash when it hits a ball.
@@ -423,7 +385,6 @@ namespace PaddleGame
 
         private void ClearField()
         {
-            PixelFxStage.StopAll();
             foreach (Brick brick in _bricks) Destroy(brick.gameObject);
             foreach (BallState ball in _balls) Destroy(ball.View.gameObject);
             foreach (DropState drop in _drops) Destroy(drop.View.gameObject);
@@ -591,16 +552,8 @@ namespace PaddleGame
 
         private void Resume()
         {
-            if (_levelUpFx)
-            {
-                // The level-up screen covers the field, so the effect plays once play is back.
-                _levelUpFx = false;
-                Pix("level-up", new Vector2(_paddleX, Config.PaddleY + 1.4f), 3.4f, Color.white, 0f, 0f, 12);
-            }
             if (!TryOpenChoice()) State = RunState.Playing;
         }
-
-        private bool _levelUpFx;
 
         // The chest window's OPEN button: rolls the upgrades and applies them. The window plays them out.
         public List<ChestResult> OpenChest() => State == RunState.Chest ? Loadout.OpenChest() : new List<ChestResult>();
@@ -648,7 +601,6 @@ namespace PaddleGame
         private void OpenBoons()
         {
             RerollsThisScreen = 0;
-            _levelUpFx = true;
             _offers = Loadout.RollBoons();
             State = RunState.ChoosingBoon;
         }
@@ -942,7 +894,6 @@ namespace PaddleGame
             for (int i = 0; i < _bricks.Count; i++)
             {
                 Brick brick = _bricks[i];
-                SyncStatusFx(brick);
                 if (!brick.IsDead && brick.Infected)
                 {
                     brick.InfectTick -= dt;
@@ -1000,7 +951,6 @@ namespace PaddleGame
             {
                 brick.Hit();
                 _fx.Burst(at + Random.insideUnitCircle * (brick.Size * 0.3f), brick.Tint, brick.IsBoss ? 6 : 4, 4f, 0.07f, 0.3f, 6f);
-                Pix("hit-spark", at + Random.insideUnitCircle * (brick.Size * 0.25f), brick.IsBoss ? 1.8f : 1.1f, Color.white, Random.Range(0f, 360f));
                 return;
             }
 
@@ -1008,15 +958,6 @@ namespace PaddleGame
             // RemoveDeadBricks, after the loops that may hold it.
             _fx.Burst(at, brick.Tint, brick.IsBoss ? 70 : 14, brick.IsBoss ? 9f : 5.5f, brick.IsBoss ? 0.16f : 0.1f, 0.6f, 8f);
             _fx.Ring(at, brick.Tint, 0.4f, brick.IsBoss ? 5f : 1.8f, 0.35f);
-            if (brick.IsBoss)
-            {
-                Pix("poof", at, 4.5f, Color.Lerp(brick.Tint, Color.white, 0.5f));
-                Pix("explosion", at, 6f, Color.white, 0f, 1.1f, 10);
-            }
-            else
-            {
-                Pix("poof", at, brick.Size.x * 1.7f, Color.Lerp(brick.Tint, Color.white, 0.55f));
-            }
             Shake(brick.IsBoss ? 0.4f : 0.04f);
             brick.gameObject.SetActive(false);
             if (InSpecial)
@@ -1436,7 +1377,6 @@ namespace PaddleGame
                 Color flash = color;
                 flash.a = 0.55f;
                 Fx.Box(Circle, at, Vector2.one * radius * 2f, 0f, flash, PieceRoot);
-                Pix("explosion", at, radius * 2.4f, Color.white, 0f, 1f, 10);
                 bool napalm = Loadout.ComboActive(ComboType.Napalm);
                 for (int i = 0; i < _bricks.Count; i++)
                 {
@@ -1498,9 +1438,6 @@ namespace PaddleGame
             {
                 Vector2 to = others[i].transform.position;
                 Fx.Line(Square, from, to, color, PieceRoot);
-                // The bolt in the sheet arrives from the left, so turn it to come from the last brick.
-                Vector2 back = from - to;
-                Pix("zap", to, 1.5f, Color.white, Mathf.Atan2(back.y, back.x) * Mathf.Rad2Deg - 180f, 0f, 9);
                 from = to;
                 DamageBrick(others[i], damage);
                 if (explode) Splash(to, Config.ComboBlastRadius, damage, others[i], color);
@@ -1721,8 +1658,6 @@ namespace PaddleGame
             Vector2 caughtAt = new Vector2(_paddleX, Config.PaddleY + 0.3f);
             _fx.Burst(caughtAt, DropColors[(int)type], 12, 5f, 0.09f, 0.5f, 6f, 90f, 70f);
             _fx.Ring(caughtAt, DropColors[(int)type], 0.3f, 1.4f, 0.3f);
-            if (type == DropType.Health) Pix("heal", new Vector2(_paddleX, Config.PaddleY + 0.1f), 2.8f, Color.white);
-            else Pix("collect", caughtAt + Vector2.up * 0.2f, 1.5f, DropColors[(int)type]);
             _paddleFlash = 1f;
 
             switch (type)
@@ -1947,10 +1882,7 @@ namespace PaddleGame
                     WideTime += Config.WideSeconds + Config.TimedSecondsPerLevel * extra;
                     MovePaddle(_paddleX);
                     break;
-                case SkillType.Freeze:
-                    FreezeTime += Config.FreezeSeconds + Config.TimedSecondsPerLevel * extra;
-                    Pix("frost-nova", new Vector2(0f, Mathf.Lerp(Config.PaddleY, Config.TopY, 0.55f)), 7f, Color.white, 0f, 1.4f, 10);
-                    break;
+                case SkillType.Freeze: FreezeTime += Config.FreezeSeconds + Config.TimedSecondsPerLevel * extra; break;
                 case SkillType.SafetyFloor:
                     FloorTime += Config.FloorSeconds + Config.TimedSecondsPerLevel * extra;
                     SafetyFloor.enabled = true;

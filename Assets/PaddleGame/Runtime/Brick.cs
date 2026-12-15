@@ -27,9 +27,6 @@ namespace PaddleGame
         public bool Mined;
         /// <summary>Virus: takes damage every second and infects its neighbours when it breaks.</summary>
         public bool Infected;
-        /// <summary>Pixel effects that loop on the brick while it burns or is infected.</summary>
-        public PixelFx.PixelFxHandle BurnFx;
-        public PixelFx.PixelFxHandle InfectFx;
         public float InfectTick;
         public int InfectDamage;
         public int InfectSpread;
