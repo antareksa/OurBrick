@@ -117,7 +117,7 @@ namespace PaddleGame
 
         private static MaterialPropertyBlock _block;
         /// <summary>How see-through the fire / virus layer is (1 = the pattern as drawn, 0 = invisible).</summary>
-        private const float StatusFxOpacity = 0.5f;
+        private const float StatusFxOpacity = 0.08f;
         private static Texture2D _fireTexture, _virusTexture;
         private Vector2 _fxPhase;
         private int _fxKind;   // 0 none, 1 fire, 2 virus
@@ -149,7 +149,7 @@ namespace PaddleGame
 
         private static Texture2D FireTexture()
         {
-            if (_fireTexture == null) _fireTexture = MakePattern("BrickFire", 6, 2, new[]
+            if (_fireTexture == null) _fireTexture = MakePattern("BrickFire", 4, 2, new[]
             {
                 (0.50f, new Color32(190, 40, 10, 150)),
                 (0.62f, new Color32(255, 110, 20, 200)),
@@ -161,7 +161,7 @@ namespace PaddleGame
 
         private static Texture2D VirusTexture()
         {
-            if (_virusTexture == null) _virusTexture = MakePattern("BrickVirus", 4, 4, new[]
+            if (_virusTexture == null) _virusTexture = MakePattern("BrickVirus", 3, 3, new[]
             {
                 (0.52f, new Color32(40, 120, 20, 120)),
                 (0.64f, new Color32(90, 190, 30, 175)),
@@ -175,7 +175,8 @@ namespace PaddleGame
         // flat bands of colour so it stays pixel art. Below the first threshold a pixel is clear.
         private static Texture2D MakePattern(string name, int cellsX, int cellsY, (float, Color32)[] bands, int seed)
         {
-            const int size = 32;
+            // 16 texels across one brick cell: chunky 2-pixel squares on the pixelated field.
+            const int size = 16;
             Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
             {
                 name = name,

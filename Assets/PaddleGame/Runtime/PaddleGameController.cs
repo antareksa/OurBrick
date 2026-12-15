@@ -1101,7 +1101,8 @@ namespace PaddleGame
             Vector2 size = new Vector2(ColumnWidth * Config.BossColumns, Config.RowHeight * Config.BossRows);
             // Any spot across the field that fits, not just the middle.
             int firstColumn = Random.Range(0, Mathf.Max(1, Config.Columns - Config.BossColumns + 1));
-            Vector2 position = new Vector2(-Config.HalfWidth + (firstColumn + Config.BossColumns * 0.5f) * ColumnWidth, Config.TopY - size.y * 0.5f);
+            // On the row grid: the rows scroll, so the top is a fraction of a row below the wall, and the next row spawns right above it.
+            Vector2 position = new Vector2(-Config.HalfWidth + (firstColumn + Config.BossColumns * 0.5f) * ColumnWidth, Config.TopY - size.y * 0.5f - _rowDistance);
             int index = _bossCount;
             int hp = Config.BossHp + Config.BossHpAddedEach * _bossCount++;
 
