@@ -116,7 +116,7 @@ namespace PaddleGame
             foreach (SkillType unused in _skills) _skillIds.Add(_nextId++);
             for (int i = 0; i < _ballLevels.Length; i++) _ballLevels[i] = 1;
             for (int i = 0; i < _skillLevels.Length; i++) _skillLevels[i] = 1;
-            BallLimit = SkillLimit = _config.DeckLimit;
+            BallLimit = SkillLimit = _config.DeckLimit + Mathf.RoundToInt(SkillTree.Sum(Perk.DeckSlot));
             _ballSlotsBought = _skillSlotsBought = 0;
             Xp = 0;
             Level = 1;
@@ -127,12 +127,15 @@ namespace PaddleGame
             Version++;
         }
 
+        /// <summary>Highest level a ball or skill can reach (the skill tree can raise it).</summary>
+        public int MaxLevel => _config.MaxUpgradeLevel + Mathf.RoundToInt(SkillTree.Sum(Perk.UpgradeCap));
+
         public int Limit(bool skills) => skills ? SkillLimit : BallLimit;
 
         /// <summary>Coin price of the next slot for that deck; -1 once the deck is at its largest.</summary>
         public int SlotCost(bool skills)
         {
-            if (Limit(skills) >= _config.MaxDeckLimit) return -1;
+            if (Limit(skills) >= _config.MaxDeckLimit + Mathf.RoundToInt(SkillTree.Sum(Perk.DeckSlot))) return -1;
             return _config.SlotCostBase + _config.SlotCostStep * (skills ? _skillSlotsBought : _ballSlotsBought);
         }
 
@@ -159,7 +162,7 @@ namespace PaddleGame
             for (int i = 0; i < PassiveNames.Length; i++)
             {
                 PassiveType type = (PassiveType)i;
-                if (_passiveLevels[i] >= _config.MaxPassiveLevel) continue;
+                if (_passiveLevels[i] >= _config.MaxPassiveLevel || !SkillTree.PassiveUnlocked(type)) continue;
                 if (full && !_passives.Contains(type)) continue;
                 pool.Add(type);
             }
@@ -259,7 +262,7 @@ namespace PaddleGame
         public List<Boon> RollBoons()
         {
             List<Boon> pool = new List<Boon>();
-            for (int i = 0; i < BallNames.Length; i++) pool.Add(new Boon { IsSkill = false, Type = i });
+            for (int i = 0; i < BallNames.Length; i++) if (SkillTree.BallUnlocked((BallType)i)) pool.Add(new Boon { IsSkill = false, Type = i });
             for (int i = 0; i < SkillNames.Length; i++) pool.Add(new Boon { IsSkill = true, Type = i });
 
             List<Boon> offers = new List<Boon>();
@@ -277,7 +280,7 @@ namespace PaddleGame
         public bool RollBoonExcept(IList<Boon> exclude, out Boon boon)
         {
             List<Boon> pool = new List<Boon>();
-            for (int i = 0; i < BallNames.Length; i++) pool.Add(new Boon { IsSkill = false, Type = i });
+            for (int i = 0; i < BallNames.Length; i++) if (SkillTree.BallUnlocked((BallType)i)) pool.Add(new Boon { IsSkill = false, Type = i });
             for (int i = 0; i < SkillNames.Length; i++) pool.Add(new Boon { IsSkill = true, Type = i });
             pool.RemoveAll(b => exclude.Contains(b));
             boon = pool.Count > 0 ? pool[Random.Range(0, pool.Count)] : default;
@@ -292,7 +295,7 @@ namespace PaddleGame
             for (int i = 0; i < PassiveNames.Length; i++)
             {
                 PassiveType type = (PassiveType)i;
-                if (_passiveLevels[i] >= _config.MaxPassiveLevel || exclude.Contains(type)) continue;
+                if (_passiveLevels[i] >= _config.MaxPassiveLevel || exclude.Contains(type) || !SkillTree.PassiveUnlocked(type)) continue;
                 if (full && !_passives.Contains(type)) continue;
                 pool.Add(type);
             }
@@ -326,12 +329,12 @@ namespace PaddleGame
             foreach (BallType type in _balls)
             {
                 Boon boon = new Boon { IsSkill = false, Type = (int)type };
-                if (_ballLevels[(int)type] < _config.MaxUpgradeLevel && !owned.Contains(boon)) owned.Add(boon);
+                if (_ballLevels[(int)type] < MaxLevel && !owned.Contains(boon)) owned.Add(boon);
             }
             foreach (SkillType type in _skills)
             {
                 Boon boon = new Boon { IsSkill = true, Type = (int)type };
-                if (_skillLevels[(int)type] < _config.MaxUpgradeLevel && !owned.Contains(boon)) owned.Add(boon);
+                if (_skillLevels[(int)type] < MaxLevel && !owned.Contains(boon)) owned.Add(boon);
             }
 
             float total = 0f;

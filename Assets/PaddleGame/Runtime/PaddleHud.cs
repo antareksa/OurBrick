@@ -135,6 +135,10 @@ namespace PaddleGame
         public HudCard[] CharacterCards;
         public TMP_Text CharacterInfo;
         public Button GalleryButton;
+        public Button TreeButton;
+        public TMP_Text TreeButtonText;
+        public GameObject TreePanel;
+        public SkillTreeScreen Tree;
         public TMP_Text GalleryButtonText;
 
         // The gallery: every special-stage picture, dark until it has been cleared once.
@@ -257,6 +261,8 @@ namespace PaddleGame
                 CharacterCards[i].Button.onClick.AddListener(() => game.SelectCharacter(index));
             }
             GalleryButton.onClick.AddListener(OpenGallery);
+            TreeButton.onClick.AddListener(() => OpenTree(null));
+            Tree.OnClose = CloseTree;
             GalleryBack.onClick.AddListener(CloseGallery);
             GalleryPreviewClose.onClick.AddListener(() => GalleryPreview.SetActive(false));
             PauseMenuButton.onClick.AddListener(game.ToMenu);
@@ -340,9 +346,10 @@ namespace PaddleGame
         public void ShowState(bool animate = true)
         {
             RunState state = _game.State;
-            if (state != RunState.Start) _galleryOpen = false;
-            StartPanel.SetActive(state == RunState.Start && !_galleryOpen);
+            if (state != RunState.Start) { _galleryOpen = false; _treeOpen = false; }
+            StartPanel.SetActive(state == RunState.Start && !_galleryOpen && !_treeOpen);
             GalleryPanel.SetActive(state == RunState.Start && _galleryOpen);
+            TreePanel.SetActive(state == RunState.Start && _treeOpen);
             BoonPanel.SetActive(state == RunState.ChoosingBoon);
             PassivePanel.SetActive(state == RunState.ChoosingPassive);
             RemovePanel.SetActive(state == RunState.Removing);
@@ -366,6 +373,26 @@ namespace PaddleGame
             _deckVersion = -1;
             _activeCombos.Clear();
             ClearLog();
+        }
+
+        private bool _treeOpen;
+
+        public bool TreeOpen => _treeOpen;
+
+        /// <summary>Opens the skill tree on the main menu; a node id puts that node in the middle.</summary>
+        public void OpenTree(string focusId)
+        {
+            if (_game.State != RunState.Start) return;
+            _treeOpen = true;
+            _galleryOpen = false;
+            ShowState(false);
+            Tree.Open(focusId);
+        }
+
+        public void CloseTree()
+        {
+            _treeOpen = false;
+            ShowState(false);
         }
 
         private bool _galleryOpen;
@@ -454,11 +481,13 @@ namespace PaddleGame
                 CharacterDef def = Characters.All[i];
                 bool selected = i == _game.CharacterIndex;
                 card.Title.text = def.Name.ToUpperInvariant();
+                bool locked = !SkillTree.DeckUnlocked(i);
                 card.Title.color = selected ? Color.white : new Color32(170, 170, 170, 255);
-                card.Sub.text = Characters.DeckText(def) + "\n\n" + def.TraitText;
-                card.Tag.text = selected ? "SELECTED" : "CHARACTER";
-                Tint(card, selected ? def.Color : Color.Lerp(def.Color, new Color32(60, 60, 60, 255), 0.65f));
+                card.Sub.text = locked ? "Locked.\nUnlock it in the Skill Tree.\n\n" + def.TraitText : Characters.DeckText(def) + "\n\n" + def.TraitText;
+                card.Tag.text = locked ? "LOCKED" : selected ? "SELECTED" : "CHARACTER";
+                Tint(card, locked ? new Color32(48, 48, 52, 255) : selected ? def.Color : Color.Lerp(def.Color, new Color32(60, 60, 60, 255), 0.65f));
             }
+            TreeButtonText.text = "SKILL TREE  " + SkillTree.OwnedCount + "/" + (SkillTree.Nodes.Count - 1);
             GalleryButtonText.text = "GALLERY  " + CountUnlocked() + "/" + SpecialStages.All.Count;
             CharacterDef current = _game.Character;
             CharacterInfo.text = "<color=#" + ColorUtility.ToHtmlStringRGB(current.Color) + ">" + current.Name.ToUpperInvariant() + "</color>   " + current.Tagline;

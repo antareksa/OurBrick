@@ -67,12 +67,12 @@ namespace PaddleGame
         public CharacterDef Character { get; private set; } = Characters.All[0];
         public int CharacterIndex { get; private set; }
         /// <summary>Max HP of this run (a character may add to it).</summary>
-        public float MaxHp => Config.MaxHp + (Character.Trait == CharacterTrait.Vitality ? 20f : 0f);
+        public float MaxHp => Config.MaxHp + (Character.Trait == CharacterTrait.Vitality ? 20f : 0f) + SkillTree.Sum(Perk.MaxHp);
         private float DropMultiplier => Character.Trait == CharacterTrait.Vitality ? 0.8f : 1f;
-        private float CoinMultiplier => Character.Trait == CharacterTrait.Fortune ? 1.5f : 1f;
+        private float CoinMultiplier => (Character.Trait == CharacterTrait.Fortune ? 1.5f : 1f) * (1f + SkillTree.Sum(Perk.Coins));
         /// <summary>Rerolls bought on the choice screen that is open; each one costs more.</summary>
         public int RerollsThisScreen { get; private set; }
-        public int RerollCost => Config.RerollBaseCost + Config.RerollCostStep * RerollsThisScreen;
+        public int RerollCost => Mathf.Max(0, Config.RerollBaseCost + Config.RerollCostStep * RerollsThisScreen - Mathf.RoundToInt(SkillTree.Sum(Perk.RerollDiscount)));
         public IReadOnlyList<PassiveType> PassiveOffers => _passiveOffers;
         /// <summary>One big brick killed ends one phase.</summary>
         public int Phase => BossesDestroyed + 1;
@@ -103,6 +103,8 @@ namespace PaddleGame
         private int _bossCount;
         private int _bricksSinceBallDrop;
         private int _pendingChests;
+        private float _xpPart;
+        private bool _phoenixUsed;
         private Sparks _fx;
         private float _shake;
         private float _paddleFlash;
@@ -128,9 +130,14 @@ namespace PaddleGame
         public int DropCount => _drops.Count;
         public float PaddleX => _paddleX;
 
-        private float PaddleWidth => WideTime > 0f
+        private float PaddleWidth => (WideTime > 0f
             ? Config.PaddleWidth * (Config.WideMultiplier + Config.WideMultiplierPerLevel * (Loadout.SkillLevel(SkillType.Wide) - 1))
-            : Config.PaddleWidth;
+            : Config.PaddleWidth) * (1f + SkillTree.Sum(Perk.PaddleWidth));
+
+        // Skill tree bonuses that change a config number.
+        private int SplitCap => Config.MaxSplitCopies + Mathf.RoundToInt(SkillTree.Sum(Perk.SplitCap));
+        private float FireSecs => Config.FireSeconds + SkillTree.Sum(Perk.FireSeconds);
+        private float ReachDamage => Mathf.Max(1f, Config.BrickReachDamage - SkillTree.Sum(Perk.ReachDamage));
 
         private void Awake()
         {
@@ -266,10 +273,15 @@ namespace PaddleGame
                         if (back) Hud.CloseGallery();
                         break;
                     }
+                    if (Hud.TreeOpen)
+                    {
+                        if (back) Hud.CloseTree();
+                        break;
+                    }
                     if (confirm) Begin();
                     for (int i = 0; i < Characters.All.Length; i++) if (keyboard[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) SelectCharacter(i);
-                    if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame) SelectCharacter((CharacterIndex + 1) % Characters.All.Length);
-                    if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame) SelectCharacter((CharacterIndex + Characters.All.Length - 1) % Characters.All.Length);
+                    if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame) SelectCharacter(NextDeck(1));
+                    if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame) SelectCharacter(NextDeck(-1));
                     break;
                 case RunState.GameOver:
                     if (confirm || keyboard.rKey.wasPressedThisFrame) Begin();
@@ -386,10 +398,29 @@ namespace PaddleGame
         // ---- Run flow ----
 
         /// <summary>Picks the starter deck for the next run (main menu).</summary>
+        // The next deck in that direction that is unlocked (the arrow keys skip locked ones).
+        private int NextDeck(int step)
+        {
+            int count = Characters.All.Length;
+            int index = CharacterIndex;
+            for (int i = 0; i < count; i++)
+            {
+                index = (index + step + count) % count;
+                if (SkillTree.DeckUnlocked(index)) return index;
+            }
+            return CharacterIndex;
+        }
+
         public void SelectCharacter(int index)
         {
             if (State != RunState.Start) return;
-            CharacterIndex = Mathf.Clamp(index, 0, Characters.All.Length - 1);
+            index = Mathf.Clamp(index, 0, Characters.All.Length - 1);
+            if (!SkillTree.DeckUnlocked(index))
+            {
+                Hud.OpenTree(SkillTree.DeckNode(index)?.Id);
+                return;
+            }
+            CharacterIndex = index;
             Character = Characters.All[CharacterIndex];
             PaddleSave.Character = CharacterIndex;
             Hud.ShowState(false);
@@ -431,9 +462,12 @@ namespace PaddleGame
         public void BeginRun(bool passivePick)
         {
             ClearField();
+            if (!SkillTree.DeckUnlocked(CharacterIndex)) CharacterIndex = 0;
             Character = Characters.All[CharacterIndex];
             Loadout.Reset(Character);
-            Coins = 0;
+            Coins = Mathf.RoundToInt(SkillTree.Sum(Perk.StartCoins));
+            _xpPart = 0f;
+            _phoenixUsed = false;
             RerollsThisScreen = 0;
             _pendingChests = 0;
             Hp = MaxHp;
@@ -627,6 +661,22 @@ namespace PaddleGame
             State = RunState.ChoosingBoon;
         }
 
+        // Skill tree: Phoenix revives the run once; Regeneration heals at the start of each phase.
+        private bool TryPhoenix()
+        {
+            if (_phoenixUsed || SkillTree.Sum(Perk.Phoenix) <= 0f) return false;
+            _phoenixUsed = true;
+            Hp = MaxHp * 0.3f;
+            Hud.Message("Phoenix", "Revived at 30% HP", Tone.Good);
+            return true;
+        }
+
+        private void PhaseCleared()
+        {
+            float regen = SkillTree.Sum(Perk.Regen);
+            if (regen > 0f) Hp = Mathf.Min(MaxHp, Hp + regen);
+        }
+
         private void GameOver(string reason)
         {
             State = RunState.GameOver;
@@ -657,6 +707,7 @@ namespace PaddleGame
 
             if (Hp <= 0f)
             {
+                if (TryPhoenix()) return;
                 GameOver("HP depleted");
                 return;
             }
@@ -934,6 +985,7 @@ namespace PaddleGame
                 // A deleted big brick: the phase is won without a fight, and the passive is still earned.
                 _bossSkips--;
                 BossesDestroyed++;
+                PhaseCleared();
                 _nextBossTime = Elapsed + Config.BossInterval;
                 Loadout.AddPendingPassive();
                 Hud.Message("Big brick deleted", "Phase " + Phase, Tone.Good);
@@ -1012,8 +1064,8 @@ namespace PaddleGame
                     return false;
                 }
 
-                Hp = Mathf.Max(0f, Hp - Config.BrickReachDamage);
-                Hud.Log("ERR", "Brick breached -" + Config.BrickReachDamage.ToString("0") + " HP", Tone.Alert);
+                Hp = Mathf.Max(0f, Hp - ReachDamage);
+                Hud.Log("ERR", "Brick breached -" + ReachDamage.ToString("0") + " HP", Tone.Alert);
                 _fx.Burst(brick.transform.position, Red, 18, 6f, 0.12f, 0.5f, 8f);
                 Shake(0.2f);
                 Destroy(brick.gameObject);
@@ -1052,6 +1104,7 @@ namespace PaddleGame
             if (brick.IsBoss)
             {
                 BossesDestroyed++;
+                PhaseCleared();
                 _nextBossTime = Elapsed + Config.BossInterval;
                 Loadout.AddPendingPassive();
                 _specialPending = Config.SpecialStageEnabled && SpecialStages.All.Count > 0;
@@ -1061,7 +1114,10 @@ namespace PaddleGame
                     SpawnDrop(DropType.Coin, at + new Vector2(Random.Range(-0.8f, 0.8f), Random.Range(-0.3f, 0.5f)), Mathf.RoundToInt(Random.Range(Config.BossCoinMin, Config.BossCoinMax + 1) * CoinMultiplier));
                 }
             }
-            Loadout.AddXp(Config.XpPerBrick);
+            _xpPart += Config.XpPerBrick * (1f + SkillTree.Sum(Perk.Xp));
+            int xp = Mathf.FloorToInt(_xpPart);
+            _xpPart -= xp;
+            if (xp > 0) Loadout.AddXp(xp);
             RollDrop(brick.transform.position);
             RollChainReaction(brick);
         }
@@ -1325,7 +1381,7 @@ namespace PaddleGame
             int level = Loadout.PassiveLevel(PassiveType.Split);
             if (level == 0 || source.IsCopy) return;
             if (Random.value >= Config.SplitChance + Config.SplitChancePerLevel * (level - 1)) return;
-            if (_balls.Count - RealBallCount + 2 > Config.MaxSplitCopies) return;
+            if (_balls.Count - RealBallCount + 2 > SplitCap) return;
 
             for (int side = -1; side <= 1; side += 2)
             {
@@ -1439,7 +1495,7 @@ namespace PaddleGame
 
             if (type == BallType.Bomb)
             {
-                float radius = Config.BombRadius + Config.BombRadiusPerLevel * (level - 1);
+                float radius = (Config.BombRadius + Config.BombRadiusPerLevel * (level - 1)) * (1f + SkillTree.Sum(Perk.BombRadius));
                 Color flash = color;
                 flash.a = 0.55f;
                 Fx.Box(Circle, at, Vector2.one * radius * 2f, 0f, flash, PieceRoot);
@@ -1448,9 +1504,9 @@ namespace PaddleGame
                 {
                     if (_bricks[i] == brick || _bricks[i].IsDead || _bricks[i].DistanceTo(at) > radius) continue;
                     DamageBrick(_bricks[i], damage);
-                    if (napalm) Ignite(_bricks[i], damage, Config.FireSeconds);
+                    if (napalm) Ignite(_bricks[i], damage, FireSecs);
                 }
-                if (napalm) Ignite(brick, damage, Config.FireSeconds);
+                if (napalm) Ignite(brick, damage, FireSecs);
             }
             else if (type == BallType.Lightning)
             {
@@ -1466,7 +1522,7 @@ namespace PaddleGame
             else if (type == BallType.Fire && !brick.IsDead)
             {
                 if (brick.BurnTime <= 0f) brick.BurnTick = 1f;
-                brick.BurnTime = Config.FireSeconds + Config.FireSecondsPerLevel * (level - 1);
+                brick.BurnTime = FireSecs + Config.FireSecondsPerLevel * (level - 1);
                 brick.BurnDamage = damage;
                 brick.Refresh();
             }
@@ -1476,7 +1532,7 @@ namespace PaddleGame
                 int broken = BricksDestroyed - brokenBefore;
                 if (broken > 0)
                 {
-                    float heal = (Config.VampireHeal + Config.VampireHealPerLevel * (level - 1)) * broken;
+                    float heal = (Config.VampireHeal + Config.VampireHealPerLevel * (level - 1) + SkillTree.Sum(Perk.VampireHeal)) * broken;
                     Hp = Mathf.Min(MaxHp, Hp + heal);
                     _fx.Ring(new Vector2(_paddleX, Config.PaddleY), color, 0.3f, 1.2f, 0.3f);
                 }
@@ -1488,7 +1544,7 @@ namespace PaddleGame
             }
             else if (type == BallType.Virus && !brick.IsDead)
             {
-                Infect(brick, Config.VirusDamage + (level - 1) / 2, Config.VirusSpread + (level - 1) / 2);
+                Infect(brick, Config.VirusDamage + (level - 1) / 2 + Mathf.RoundToInt(SkillTree.Sum(Perk.VirusDamage)), Config.VirusSpread + (level - 1) / 2 + Mathf.RoundToInt(SkillTree.Sum(Perk.VirusSpread)));
             }
 
             if (ball != null) ball.Combo += BricksDestroyed - brokenBefore;
@@ -1554,7 +1610,7 @@ namespace PaddleGame
             }
 
             int level = Loadout.BallLevel(BallType.Satellite);
-            int count = Config.SatelliteCount + (level - 1) / 2;
+            int count = Config.SatelliteCount + (level - 1) / 2 + Mathf.RoundToInt(SkillTree.Sum(Perk.Satellite));
             while (ball.Satellites.Count < count)
             {
                 GameObject go = new GameObject("Satellite");
@@ -1622,11 +1678,11 @@ namespace PaddleGame
             if (source.Effect != BallType.Split || source.IsCopy) return;
 
             int level = Loadout.BallLevel(BallType.Split);
-            int copies = Config.SplitBallCopies + (level - 1) / 2;
+            int copies = Config.SplitBallCopies + (level - 1) / 2 + Mathf.RoundToInt(SkillTree.Sum(Perk.SplitBallCopies));
             int hits = Config.SplitBallHits + Config.SplitBallHitsPerLevel * (level - 1);
             for (int i = 0; i < copies; i++)
             {
-                if (_balls.Count - RealBallCount >= Config.MaxSplitCopies) break;
+                if (_balls.Count - RealBallCount >= SplitCap) break;
 
                 float spread = copies == 1 ? 0f : Mathf.Lerp(-1f, 1f, i / (copies - 1f));
                 Vector2 direction = Quaternion.Euler(0f, 0f, spread * Config.SplitAngle * 1.6f) * source.Direction;
@@ -1676,7 +1732,7 @@ namespace PaddleGame
             }
             if (Random.value >= Config.DropChance * DropMultiplier) return;
 
-            DropType type = _bricksSinceBallDrop > Config.BallPityBricks ? DropType.Ball : RandomDropType();
+            DropType type = _bricksSinceBallDrop > Config.BallPityBricks - SkillTree.Sum(Perk.BallPity) ? DropType.Ball : RandomDropType();
             if (type == DropType.Ball) _bricksSinceBallDrop = 0;
             SpawnDrop(type, position);
         }
@@ -1686,11 +1742,13 @@ namespace PaddleGame
             // No skill drops until the skill deck holds something.
             // Skills come from the skill meter now, not from drops.
             const float skillWeight = 0f;
-            float roll = Random.value * (Config.BallDropWeight + skillWeight + Config.HealthDropWeight + Config.ChestDropWeight);
+            float health = Config.HealthDropWeight * (1f + SkillTree.Sum(Perk.HealDrop));
+            float chest = Config.ChestDropWeight * (1f + SkillTree.Sum(Perk.ChestDrop));
+            float roll = Random.value * (Config.BallDropWeight + skillWeight + health + chest);
 
             if ((roll -= Config.BallDropWeight) < 0f) return DropType.Ball;
             if ((roll -= skillWeight) < 0f) return DropType.Skill;
-            if ((roll -= Config.HealthDropWeight) < 0f) return DropType.Health;
+            if ((roll -= health) < 0f) return DropType.Health;
             return DropType.Chest;
         }
 
@@ -1788,7 +1846,7 @@ namespace PaddleGame
         private void ChargeSkill()
         {
             if (SkillReady || Loadout.Skills.Count == 0) return;
-            if (++SkillCharge < Config.SkillMeterBricks) return;
+            if (++SkillCharge < Mathf.Max(4, Config.SkillMeterBricks - Mathf.RoundToInt(SkillTree.Sum(Perk.SkillMeter)))) return;
 
             SkillReady = true;
             SkillType next = NextSkill;
@@ -1852,7 +1910,7 @@ namespace PaddleGame
 
         private void LaunchMultiball(int extra)
         {
-            int count = Config.MultiballCount + Config.MultiballCountPerLevel * extra;
+            int count = Config.MultiballCount + Config.MultiballCountPerLevel * extra + Mathf.RoundToInt(SkillTree.Sum(Perk.Multiball));
             int made = 0;
             for (int i = 0; i < count; i++)
             {
@@ -1992,7 +2050,7 @@ namespace PaddleGame
                 if (Loadout.ComboActive(ComboType.Firestorm))
                 {
                     Vector2 at = target.transform.position;
-                    foreach (Brick near in _bricks.FindAll(b => !b.IsDead && b.DistanceTo(at) <= Config.ComboBlastRadius)) Ignite(near, damage, Config.FireSeconds);
+                    foreach (Brick near in _bricks.FindAll(b => !b.IsDead && b.DistanceTo(at) <= Config.ComboBlastRadius)) Ignite(near, damage, FireSecs);
                 }
             }
         }

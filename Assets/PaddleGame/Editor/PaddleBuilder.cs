@@ -370,6 +370,11 @@ namespace PaddleGame.EditorTools
             hud.GalleryButton = ReEndKit.MakeButton(start.Content, "GalleryButton", "GALLERY", new Vector2(400f, 100f), ButtonStyle.Secondary, out hud.GalleryButtonText, 32f);
             UIFactory.Anchor((RectTransform)hud.GalleryButton.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-480f, 0f), new Vector2(400f, 100f));
 
+            hud.TreeButton = ReEndKit.MakeButton(start.Content, "TreeButton", "SKILL TREE", new Vector2(400f, 100f), ButtonStyle.Secondary, out hud.TreeButtonText, 26f);
+            UIFactory.Anchor((RectTransform)hud.TreeButton.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(480f, 0f), new Vector2(400f, 100f));
+
+            BuildTreePanel(root, hud);
+
             // Gallery: the special-stage pictures.
             PanelParts gallery = Overlay(root, "Gallery", "GALLERY", new Vector2(1640f, 900f), "SPECIAL STAGES");
             hud.GalleryCount = Subtitle(gallery.Content, "");
@@ -482,7 +487,7 @@ namespace PaddleGame.EditorTools
             UIFactory.Stretch(scan.rectTransform);
             scan.rectTransform.SetAsLastSibling();
 
-            foreach (GameObject panel in new[] { hud.StartPanel, hud.GalleryPanel, hud.GalleryPreview, hud.BoonPanel, hud.PassivePanel, hud.RemovePanel, hud.PausePanel, hud.OverPanel, hud.ChestPanel })
+            foreach (GameObject panel in new[] { hud.StartPanel, hud.TreePanel, hud.GalleryPanel, hud.GalleryPreview, hud.BoonPanel, hud.PassivePanel, hud.RemovePanel, hud.PausePanel, hud.OverPanel, hud.ChestPanel })
             {
                 panel.SetActive(false);
             }
@@ -490,6 +495,45 @@ namespace PaddleGame.EditorTools
         }
 
                 // The notice: dark see-through box, a 5 unit edge in the tone colour, a title and a line under it.
+        // Skill tree: a view you can drag and zoom, a detail bar and the BUY, RESET, NAMES and BACK buttons.
+        private static void BuildTreePanel(Transform root, PaddleHud hud)
+        {
+            PanelParts tree = Overlay(root, "SkillTree", "SKILL TREE", new Vector2(1760f, 980f), "UPGRADES");
+            SkillTreeScreen screen = tree.Content.gameObject.AddComponent<SkillTreeScreen>();
+
+            RectTransform viewport = UIFactory.CreateRect("Viewport", tree.Content);
+            UIFactory.SetAnchors(viewport, Vector2.zero, Vector2.one, new Vector2(0f, 200f), new Vector2(0f, -44f));
+            Image back = viewport.gameObject.AddComponent<Image>();
+            back.color = new Color(0.035f, 0.04f, 0.055f, 1f);
+            viewport.gameObject.AddComponent<RectMask2D>();
+            RectTransform world = UIFactory.CreateRect("World", viewport);
+            world.anchorMin = world.anchorMax = world.pivot = new Vector2(0.5f, 0.5f);
+            world.sizeDelta = Vector2.zero;
+            screen.Viewport = viewport;
+            screen.World = world;
+
+            screen.PointsText = ReEndKit.Label(tree.Content, "Points", "", 24f, ReEndKit.Muted, TextAlignmentOptions.TopLeft, false);
+            UIFactory.SetAnchors(screen.PointsText.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -40f), Vector2.zero);
+            screen.Font = screen.PointsText.font;
+
+            screen.DetailTitle = ReEndKit.Label(tree.Content, "DetailTitle", "", 40f, ReEndKit.Yellow, TextAlignmentOptions.TopLeft, false, 4f, true);
+            UIFactory.SetAnchors(screen.DetailTitle.rectTransform, Vector2.zero, new Vector2(0.62f, 0f), new Vector2(0f, 120f), new Vector2(0f, 190f));
+            screen.DetailText = ReEndKit.Label(tree.Content, "DetailText", "", 26f, ReEndKit.Text, TextAlignmentOptions.TopLeft, true);
+            UIFactory.SetAnchors(screen.DetailText.rectTransform, Vector2.zero, new Vector2(0.62f, 0f), new Vector2(0f, 0f), new Vector2(0f, 118f));
+
+            screen.Buy = ReEndKit.MakeButton(tree.Content, "Buy", "BUY", new Vector2(520f, 90f), ButtonStyle.Primary, out screen.BuyText, 38f);
+            UIFactory.Anchor((RectTransform)screen.Buy.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0f, 100f), new Vector2(520f, 90f));
+            screen.Reset = ReEndKit.MakeButton(tree.Content, "Reset", "RESET", new Vector2(170f, 70f), ButtonStyle.Secondary, out _, 28f);
+            UIFactory.Anchor((RectTransform)screen.Reset.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(170f, 70f));
+            screen.Names = ReEndKit.MakeButton(tree.Content, "Names", "NAMES", new Vector2(190f, 70f), ButtonStyle.Secondary, out screen.NamesText, 24f);
+            UIFactory.Anchor((RectTransform)screen.Names.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-185f, 0f), new Vector2(190f, 70f));
+            screen.Back = ReEndKit.MakeButton(tree.Content, "Back", "BACK", new Vector2(160f, 70f), ButtonStyle.Primary, out _, 28f);
+            UIFactory.Anchor((RectTransform)screen.Back.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-390f, 0f), new Vector2(160f, 70f));
+
+            hud.Tree = screen;
+            hud.TreePanel = tree.Root.parent.gameObject;
+        }
+
         private static void BuildToast(Transform root, PaddleHud hud)
         {
             Image box = ReEndKit.Box(root, "Toast", new Color(ReEndKit.Surface1.r, ReEndKit.Surface1.g, ReEndKit.Surface1.b, 0.9f));

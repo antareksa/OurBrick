@@ -243,3 +243,16 @@ The chest window plays pixel effects from [pixelfx](https://github.com/patch-gg/
 ## Brick polish
 - Octagon corners are smaller (`BrickChamfer` 0.12, was 0.22). Special-stage bricks use `SpecialChamfer` (0.03) and touch each other with no gap, so the picture behind only shows where bricks are cleared.
 - **Status layers:** a burning brick shows scrolling flames over its panel, an infected one drifting toxic bubbles (shader `PaddleGame/ScrollingFx`, patterns made at run time in `Brick`). Chain Mark and Minefield still only recolour the border; the same layer can be used for them.
+
+## Skill tree
+
+A permanent tree between runs (SKILL TREE button on the main menu), laid out like a web: one origin on the left, a spine of general upgrades, and five deck lanes. Code: `SkillTree.cs` (nodes, save, bonuses), `SkillTreeScreen.cs` (the screen).
+
+- Take a node only if you own a node next to it. Free reset. Every node costs 0 for now (`SkillTree.CostOf`), and nothing earns points yet.
+- **Spine:** max HP, paddle width, skill meter, deck slots, Rubber and Charge balls, Wall Charge and Echo passives, level cap +1.
+- **Lanes** (each: 3 nodes, the deck node in the middle, 2 nodes, then a pair of capstones where you take one):
+  Pyro (fire, bombs, Chain Reaction passive), Plague (virus spread and damage, Virus ball), Medic (HP, heal drops, Vampire ball, Phoenix or Regeneration), Gambler (coins, reroll cost, Gambler ball, Jackpot or House Edge), Swarm (Split copies, Split passive and ball, Satellite ball, Multiball, Hive or Constellation).
+- **Bridges:** Toxic Smoke (Pyro-Plague), Lucky Heal (Medic-Gambler), Lucky Draw (Gambler-Swarm) can be reached from either lane.
+- **Unlocks:** the decks Pyro, Medic, Gambler, Swarm and Plague start locked (Classic is free). Balls Split, Charge, Gambler, Vampire, Satellite, Rubber and Virus, and passives Split, Wall Charge, Echo and Chain Reaction, stay out of level-up cards until their node is taken. A deck's starter balls still work.
+- Every upgrade applies to every deck.
+- Screen: drag to pan, mouse wheel or two fingers to zoom, tap a node, BUY. Gold = owned, white = can take, grey = out of reach. NAMES toggles the labels.
