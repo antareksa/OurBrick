@@ -166,6 +166,39 @@ namespace PaddleGame
             Add("x1", "Toxic Smoke", "FIRE", "Burning lasts 1 s longer", NodeKind.Notable, Lane.Bridge, 5.5f, 3, "p5,g5", Perk.FireSeconds, 1);
             Add("x2", "Lucky Heal", "HEAL", "+25% heal drops", NodeKind.Notable, Lane.Bridge, 5.5f, -3, "m5,b5", Perk.HealDrop, 0.25f);
             Add("x3", "Lucky Draw", "BALL", "A ball drop is guaranteed 4 bricks sooner", NodeKind.Notable, Lane.Bridge, 5.5f, -5, "b5,w5", Perk.BallPity, 4);
+
+            // Past the capstones: each lane goes on for three more nodes, whichever capstone you took.
+            Add("pc1", "Fuel", "FIRE", "Burning lasts 1 s longer", NodeKind.Small, Lane.Pyro, 8, 4, "pa,pb", Perk.FireSeconds, 1);
+            Add("pc2", "Shockwave", "BOMB", "+15% bomb radius", NodeKind.Small, Lane.Pyro, 9, 4, "pc1", Perk.BombRadius, 0.15f);
+            Add("pc3", "Pyromaniac", "FIRE", "Burning lasts 2 s longer", NodeKind.Capstone, Lane.Pyro, 10, 4, "pc2", Perk.FireSeconds, 2);
+            Add("gc1", "Mutation", "DMG", "+1 virus damage", NodeKind.Small, Lane.Plague, 8, 2, "ga,gb", Perk.VirusDamage, 1);
+            Add("gc2", "Contagion", "SPR", "A virus jumps to 1 more brick", NodeKind.Small, Lane.Plague, 9, 2, "gc1", Perk.VirusSpread, 1);
+            Add("gc3", "Plague Lord", "DMG", "+2 virus damage", NodeKind.Capstone, Lane.Plague, 10, 2, "gc2", Perk.VirusDamage, 2);
+            Add("mc1", "Vigor", "HP", "+10 max HP", NodeKind.Small, Lane.Medic, 8, -2, "ma,mb", Perk.MaxHp, 10);
+            Add("mc2", "Field Medic", "HEAL", "+25% heal drops", NodeKind.Small, Lane.Medic, 9, -2, "mc1", Perk.HealDrop, 0.25f);
+            Add("mc3", "Immortal", "HP", "+20 max HP", NodeKind.Capstone, Lane.Medic, 10, -2, "mc2", Perk.MaxHp, 20);
+            Add("bc1", "Loaded Dice", "COIN", "+15% coins", NodeKind.Small, Lane.Gambler, 8, -4, "ba,bb", Perk.Coins, 0.15f);
+            Add("bc2", "Haggler", "ROLL", "Rerolls cost 3 less", NodeKind.Small, Lane.Gambler, 9, -4, "bc1", Perk.RerollDiscount, 3);
+            Add("bc3", "Lady Luck", "BOX", "+50% chest drops", NodeKind.Capstone, Lane.Gambler, 10, -4, "bc2", Perk.ChestDrop, 0.5f);
+            Add("wc1", "More Copies", "SPL", "Split balls throw 1 more copy", NodeKind.Small, Lane.Swarm, 8, -6, "wa,wb", Perk.SplitBallCopies, 1);
+            Add("wc2", "Reinforcements", "MUL", "Multiball launches 1 more ball", NodeKind.Small, Lane.Swarm, 9, -6, "wc1", Perk.Multiball, 1);
+            Add("wc3", "Endless Swarm", "SPL", "Up to 10 more Split copies at once", NodeKind.Capstone, Lane.Swarm, 10, -6, "wc2", Perk.SplitCap, 10);
+
+            // The spine goes on.
+            Add("s11", "Tougher", "HP", "+10 max HP", NodeKind.Small, Lane.Spine, 11, 0, "s10", Perk.MaxHp, 10);
+            Add("s12", "Wider Still", "WID", "+5% paddle width", NodeKind.Small, Lane.Spine, 12, 0, "s11", Perk.PaddleWidth, 0.05f);
+            Add("s13", "Overdrive", "MTR", "The skill meter fills 1 brick sooner", NodeKind.Capstone, Lane.Spine, 13, 0, "s12", Perk.SkillMeter, 1);
+
+            // More bridges, early (next to the spine and between lanes) and late.
+            Add("x4", "Gas Leak", "BOMB", "+10% bomb radius", NodeKind.Notable, Lane.Bridge, 2.5f, 3, "p2,g2", Perk.BombRadius, 0.1f);
+            Add("x5", "Quick Study", "EXP", "+10% EXP from bricks", NodeKind.Notable, Lane.Bridge, 2.5f, 1, "s2,g2", Perk.Xp, 0.1f);
+            Add("x6", "First Aid", "HEAL", "+25% heal drops", NodeKind.Notable, Lane.Bridge, 2.5f, -1, "s2,m2", Perk.HealDrop, 0.25f);
+            Add("x7", "Pay Day", "COIN", "+10% coins", NodeKind.Notable, Lane.Bridge, 2.5f, -3, "m2,b2", Perk.Coins, 0.1f);
+            Add("x8", "Hot Streak", "BALL", "A ball drop is guaranteed 3 bricks sooner", NodeKind.Notable, Lane.Bridge, 2.5f, -5, "b2,w2", Perk.BallPity, 3);
+            Add("x9", "Wildfire Virus", "FIRE", "Burning lasts 1 s longer", NodeKind.Notable, Lane.Bridge, 9.5f, 3, "pc2,gc2", Perk.FireSeconds, 1);
+            Add("x10", "Toxic Boost", "SPR", "A virus jumps to 1 more brick", NodeKind.Notable, Lane.Bridge, 9.5f, 1, "gc2,s9", Perk.VirusSpread, 1);
+            Add("x11", "Treasure Medic", "BOX", "+25% chest drops", NodeKind.Notable, Lane.Bridge, 9.5f, -3, "mc2,bc2", Perk.ChestDrop, 0.25f);
+            Add("x12", "Windfall", "COIN", "+10% coins", NodeKind.Notable, Lane.Bridge, 9.5f, -5, "bc2,wc2", Perk.Coins, 0.1f);
         }
 
         // ---- Lookup ----
