@@ -277,6 +277,12 @@ namespace PaddleGame
                 case RunState.Playing:
                     if (back) SetPaused(true);
                     else if (keyboard.spaceKey.wasPressedThisFrame || keyboard.eKey.wasPressedThisFrame) UseReadySkill();
+                    // Test key: a chest falls onto the paddle from just above it.
+                    if (Config.CheatKeys && keyboard.cKey.wasPressedThisFrame)
+                    {
+                        SpawnDrop(DropType.Chest, new Vector2(_paddleX, Config.PaddleY + 3f));
+                        Hud.Log("SYS", "Cheat: chest dropped", Tone.Warn);
+                    }
                     break;
                 case RunState.Paused:
                     if (back || confirm) SetPaused(false);

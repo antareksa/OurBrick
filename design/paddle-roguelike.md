@@ -236,3 +236,6 @@ The chest window plays pixel effects from [pixelfx](https://github.com/patch-gg/
 - **Each upgrade:** a pop (`collect-burst`, tinted with the upgrade's colour) as it lands in its slot.
 - **Finished:** confetti from both bottom corners before the title and DONE appear.
 - Pressing OPEN or DONE to skip also speeds the effects up.
+
+## Test keys
+`CheatKeys` in the config (on by default; turn off for a release). While playing, **C** drops a treasure chest onto the paddle. Chests are otherwise rare: about one per 94 bricks.

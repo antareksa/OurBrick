@@ -48,6 +48,10 @@ namespace PaddleGame
         public int XpAddedPerLevel = 4;
         public int BoonChoices = 3;
 
+        [Header("Cheats")]
+        [Tooltip("Keyboard test keys while playing: C drops a treasure chest onto the paddle. Turn off for a release.")]
+        public bool CheatKeys = true;
+
         [Header("Drops")]
         [Range(0f, 1f)] public float DropChance = 0.26f;
         public float DropFallSpeed = 2.5f;
