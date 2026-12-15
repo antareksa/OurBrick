@@ -281,9 +281,6 @@ namespace PaddleGame
                 RemoveCards[i].Button.onClick.AddListener(() => game.RemoveCopy(index));
             }
 
-            StartHint.text = HasKeyboard
-                ? "Welcome back, Endministrator.\nSteer with the mouse or A / D. ESC pauses."
-                : "Welcome back, Endministrator.\nDrag anywhere to steer the paddle.";
             _toastBase = ToastRoot.anchoredPosition;
             ApplyLayout(true);
             ShowState();

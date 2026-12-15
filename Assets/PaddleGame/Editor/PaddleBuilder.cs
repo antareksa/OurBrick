@@ -361,6 +361,8 @@ namespace PaddleGame.EditorTools
             Top(title.rectTransform, 0f, 1f, 0f, 0f, -40f, -190f);
             hud.StartHint = ReEndKit.Label(start.Content, "Hint", "", 24f, ReEndKit.Muted, TextAlignmentOptions.Center, true);
             Top(hud.StartHint.rectTransform, 0f, 1f, 0f, 0f, -200f, -272f);
+            // No welcome text on the menu. The label stays (hidden) because other runtime text copies its font.
+            hud.StartHint.gameObject.SetActive(false);
             hud.PlayButton = ReEndKit.MakeButton(start.Content, "PlayButton", "PLAY", new Vector2(640f, 130f), ButtonStyle.Primary, out _, 56f);
             UIFactory.Anchor((RectTransform)hud.PlayButton.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -70f), new Vector2(640f, 130f));
             hud.TreeButton = ReEndKit.MakeButton(start.Content, "TreeButton", "SKILL TREE", new Vector2(640f, 100f), ButtonStyle.Secondary, out hud.TreeButtonText, 34f);

@@ -165,7 +165,7 @@ namespace PaddleGame
             bool big = node.Kind == NodeKind.Deck || node.Kind == NodeKind.Origin;
             view.Inside = NewText("Inside", rect, big ? node.Name : node.Short, node.Kind == NodeKind.Deck ? 24f : big ? 22f : 22f, Color.white, TextAlignmentOptions.Center);
             UIStretch(view.Inside.rectTransform, 4f);
-            view.Inside.enableWordWrapping = false;
+            view.Inside.textWrappingMode = TextWrappingModes.NoWrap;
             view.Inside.raycastTarget = false;
             if (node.Kind == NodeKind.Origin) view.Inside.text = "START";
 
@@ -175,7 +175,7 @@ namespace PaddleGame
             view.Label.rectTransform.pivot = new Vector2(0.5f, 1f);
             view.Label.rectTransform.anchoredPosition = new Vector2(0f, -4f);
             view.Label.rectTransform.sizeDelta = new Vector2(230f, 34f);
-            view.Label.enableWordWrapping = false;
+            view.Label.textWrappingMode = TextWrappingModes.NoWrap;
             view.Label.raycastTarget = false;
             view.Label.gameObject.SetActive(node.Kind != NodeKind.Origin && node.Kind != NodeKind.Deck);
             return view;
